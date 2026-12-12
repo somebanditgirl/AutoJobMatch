@@ -87,6 +87,7 @@ import {
 import { buildCoverLetterFilename } from './lib/coverLetterFilename.mjs';
 import { buildCoverLetterDocxParts } from './lib/coverLetterDocx.mjs';
 import { populateCoverLetterPdf } from './lib/coverLetterPdf.mjs';
+import { normalizeAnthropicModel } from './src/core/llm/anthropicModels';
 
 // Pure helpers for the H1B lookup cache (TTL check + LRU eviction). The
 // chrome.storage.local I/O lives below; these stay testable in isolation.
@@ -135,6 +136,11 @@ async function getSettings() {
   // Settings (with API keys) live in an IndexedDB store only this worker
   // opens; the first read moves any legacy chrome.storage.local copy there.
   const migrated = migrateAiSettings(await getStoredAiSettings());
+  if (migrated && migrated.provider === 'anthropic') {
+    // A saved model the API has retired would 404 on every call. Swap in the
+    // current default at read time; the next Save in Settings persists it.
+    return { ...migrated, model: normalizeAnthropicModel(migrated.model) };
+  }
   return migrated || {
     provider: DEFAULT_PROVIDER,
     apiKey: '',

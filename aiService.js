@@ -28,10 +28,18 @@
  * uses ES module exports and must not be included in a regular <script> tag context.
  */
 
+import {
+  ANTHROPIC_DEFAULT_MODEL,
+  ANTHROPIC_MODELS,
+  normalizeAnthropicModel,
+  supportsEffort,
+  supportsServerFallback,
+} from './src/core/llm/anthropicModels';
+
 // ─── Global constants ────────────────────────────────────────────────
 
 /** Default model ID used when no provider-specific model is requested. */
-const DEFAULT_MODEL = 'claude-sonnet-4-20250514';
+const DEFAULT_MODEL = ANTHROPIC_DEFAULT_MODEL;
 
 /**
  * Default sampling temperature applied to all providers unless overridden.
@@ -96,12 +104,8 @@ const PROVIDERS = {
     hint: 'Get key at console.anthropic.com',
     keyUrl: 'https://console.anthropic.com',
     free: false,
-    models: [
-      { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4' },
-      { id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5' },
-      { id: 'claude-opus-4-20250514', name: 'Claude Opus 4' },
-    ],
-    defaultModel: 'claude-sonnet-4-20250514',
+    models: ANTHROPIC_MODELS.map((m) => ({ ...m })),
+    defaultModel: ANTHROPIC_DEFAULT_MODEL,
     listModels: fetchAnthropicModels,
   },
 
@@ -690,7 +694,8 @@ async function callAI(provider, apiKey, messages, options = {}) {
     } catch (e) {
       lastError = e;
       // Retry on rate-limit (429) and transient server errors (5xx)
-      if (e.status === 429 || e.status === 500 || e.status === 502 || e.status === 503) continue;
+      // (529: Anthropic's "overloaded".)
+      if (e.status === 429 || e.status === 500 || e.status === 502 || e.status === 503 || e.status === 529) continue;
       throw wrapAIError(e);
     }
   }
@@ -715,7 +720,7 @@ function wrapAIError(e) {
   if (e.status === 429) {
     return new Error('Rate limit exceeded. Please wait a moment and try again.');
   }
-  if (e.status === 500 || e.status === 502 || e.status === 503) {
+  if (e.status === 500 || e.status === 502 || e.status === 503 || e.status === 529) {
     return new Error('AI provider is temporarily unavailable. Please try again later.');
   }
   // Fallback for any other error
@@ -779,8 +784,76 @@ function throwAPIError(status, body) {
 //     calling the API directly from a browser/extension context because
 //     Anthropic's SDK normally blocks non-server origins as a CSRF safeguard.
 //   - Request body uses 'max_tokens' (same name as OpenAI, different position).
-//   - Response text lives at data.content[0].text (an array of content blocks).
+//   - Current Claude models (Opus 5.5, Sonnet 5.5, Haiku 5.5) reject
+//     'temperature', so it is not sent. Opus 5.5 always thinks, and its
+//     response starts with a 'thinking' block, so the answer is the first
+//     'text' block, not content[0]. Thinking tokens count against max_tokens.
 //
+
+/** Floor for max_tokens, so thinking can't use up a small answer budget. */
+const ANTHROPIC_MIN_MAX_TOKENS = 4096;
+/** Thinking adds latency, so Claude gets a longer timeout than other providers. */
+const ANTHROPIC_TIMEOUT_MS = 120000;
+
+/**
+ * Builds the Anthropic request headers and body. Exported for tests.
+ *
+ * @param {string} apiKey
+ * @param {Array}  messages - Messages in OpenAI role/content format.
+ * @param {Object} params   - Resolved call params (model, maxTokens). Temperature is ignored.
+ * @returns {{headers: Object<string, string>, body: Object}}
+ */
+export function buildAnthropicRequest(apiKey, messages, params) {
+  const model = normalizeAnthropicModel(params.model);
+  const headers = {
+    'Content-Type': 'application/json',
+    // Anthropic uses a custom 'x-api-key' header, not the standard 'Authorization: Bearer'.
+    'x-api-key': apiKey,
+    // Required header to pin the API contract version for Anthropic's Messages API.
+    'anthropic-version': '2023-06-01',
+    // Required when calling Anthropic directly from a browser/extension context.
+    // Without this, Anthropic's CORS policy blocks the request.
+    'anthropic-dangerous-direct-browser-access': 'true'
+  };
+  const body = {
+    model,
+    max_tokens: Math.max(params.maxTokens || 0, ANTHROPIC_MIN_MAX_TOKENS),
+    messages
+  };
+  // These calls are short extraction and generation tasks; low effort keeps
+  // thinking (and its latency and cost) small. The P1 router will set effort
+  // per tier.
+  if (supportsEffort(model)) body.output_config = { effort: 'low' };
+  // If the model declines on safety grounds, Anthropic re-runs the request on
+  // a fallback Claude model inside the same call.
+  if (supportsServerFallback(model)) {
+    headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+    body.fallbacks = 'default';
+  }
+  return { headers, body };
+}
+
+/**
+ * Extracts the answer text from an Anthropic Messages response.
+ * Exported for tests.
+ *
+ * @param {Object} data - Parsed response JSON.
+ * @returns {string}
+ * @throws {Error} When Claude declined, or the answer was cut off before any text.
+ */
+export function readAnthropicText(data) {
+  if (data?.stop_reason === 'refusal') {
+    throw new Error('Claude declined this request. Try rephrasing it, or pick a different model in Settings.');
+  }
+  const text = (data?.content || [])
+    .filter(b => b?.type === 'text' && typeof b.text === 'string')
+    .map(b => b.text)
+    .join('');
+  if (!text && data?.stop_reason === 'max_tokens') {
+    throw new Error('The response was cut off before any answer was written. Please try again.');
+  }
+  return text;
+}
 
 /**
  * Calls the Anthropic Claude Messages API.
@@ -788,38 +861,23 @@ function throwAPIError(status, body) {
  * @param {Object} config   - Anthropic provider config from PROVIDERS.
  * @param {string} apiKey   - Anthropic API key (format: sk-ant-api03-...).
  * @param {Array}  messages - Messages in OpenAI role/content format.
- * @param {Object} params   - Resolved call params (model, temperature, maxTokens).
- * @returns {Promise<string>} The text from the first content block of the response.
+ * @param {Object} params   - Resolved call params (model, maxTokens).
+ * @returns {Promise<string>} The text of the response's text blocks.
  */
 async function fetchAnthropic(config, apiKey, messages, params) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 60000);
+  const timeoutId = setTimeout(() => controller.abort(), ANTHROPIC_TIMEOUT_MS);
   try {
+    const { headers, body } = buildAnthropicRequest(apiKey, messages, params);
     const resp = await fetch(config.endpoint, {
       method: 'POST',
       signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        // Anthropic uses a custom 'x-api-key' header, not the standard 'Authorization: Bearer'.
-        'x-api-key': apiKey,
-        // Required header to pin the API contract version for Anthropic's Messages API.
-        'anthropic-version': '2023-06-01',
-        // Required when calling Anthropic directly from a browser/extension context.
-        // Without this, Anthropic's CORS policy blocks the request.
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify({
-        model: params.model,
-        max_tokens: params.maxTokens,
-        temperature: params.temperature,
-        messages
-      })
+      headers,
+      body: JSON.stringify(body)
     });
     clearTimeout(timeoutId);
     if (!resp.ok) throwAPIError(resp.status, await resp.text());
-    const data = await resp.json();
-    // Anthropic returns an array of content blocks; extract the text of the first.
-    return data.content?.[0]?.text || '';
+    return readAnthropicText(await resp.json());
   } catch (e) {
     clearTimeout(timeoutId);
     if (e.name === 'AbortError') throw new Error('AI request timed out. Please try again.');
