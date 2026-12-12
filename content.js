@@ -257,7 +257,196 @@
 
     const panel = document.createElement('div');
     panel.id = 'jm-panel';
-    panel.innerHTML = getPanelHTML();
+    // Static markup only (no interpolation): sections that start hidden are
+    // shown, and filled with text, after analysis / autofill completes.
+    panel.innerHTML = `
+      <div class="jm-header">
+        <h2>
+          <span class="jm-icon">&#9733;</span>
+          <div class="jm-title-text">
+            <span class="jm-main-title">JobMatch AI</span>
+            <span class="jm-subtitle">Resume &amp; Job Analyzer</span>
+          </div>
+        </h2>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="jm-theme-btn" id="jmThemeToggle" title="Switch theme">&#9728;&#65039;</button>
+        </div>
+      </div>
+      <div class="jm-nav">
+        <button class="jm-nav-btn" data-nav="profile">Profile</button>
+        <button class="jm-nav-btn" data-nav="qa">Q&A</button>
+        <button class="jm-nav-btn" data-nav="saved">Saved</button>
+        <button class="jm-nav-btn" data-nav="settings">Settings</button>
+      </div>
+      <div class="jm-body">
+        <!-- Saved Jobs tab -->
+        <div class="jm-tab-content" id="jmSavedTab">
+          <div class="jm-saved-list" id="jmSavedList">
+            <div class="jm-saved-empty" id="jmSavedEmpty">No saved jobs yet. Click 'Save Job' on any job posting to bookmark it.</div>
+          </div>
+        </div>
+
+        <!-- Main content (default) -->
+        <div class="jm-tab-content active" id="jmMainTab">
+        <div class="jm-status" id="jmStatus"></div>
+
+        <div class="jm-job-info" id="jmJobInfo">
+          <div class="jm-job-title" id="jmJobTitle"></div>
+          <div class="jm-job-company" id="jmJobCompany"></div>
+          <div class="jm-job-meta">
+            <span id="jmJobLocation" style="display:none">&#128205;&nbsp;<span id="jmJobLocationText"></span></span>
+            <span id="jmJobSalary" style="display:none">&#128176;&nbsp;<span id="jmJobSalaryText"></span></span>
+            <span id="jmJobId" style="display:none">&#128196;&nbsp;ID: <span id="jmJobIdText"></span></span>
+          </div>
+        </div>
+
+        <!-- Visa & H1B info collapsed into one section so users who
+             don't need this info aren't visually distracted by it. The
+             whole <details> is hidden when neither sub-chip has data;
+             open/closed state persists per-user under jm_visaOpen. -->
+        <details class="jm-visa-section" id="jmVisaSection" style="display:none">
+          <summary class="jm-visa-summary">
+            <span class="jm-visa-summary-text">Visa Sponsorship</span>
+            <span class="jm-visa-summary-hint" id="jmVisaSummaryHint"></span>
+          </summary>
+          <!-- Visa-phrase signal chip (filled by scanVisaSignal). Hidden
+               by default; revealed when the JD contains explicit
+               sponsorship language. -->
+          <div class="jm-visa-chip" id="jmVisaChip" style="display:none" title=""></div>
+
+          <!-- H1B history chip (filled by scanH1bSignal). Shows only when
+               USCIS has approved petitions for this employer. Click
+               opens the USCIS Employer Data Hub. -->
+          <a class="jm-h1b-chip" id="jmH1bChip" href="https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub" target="_blank" rel="noopener noreferrer" style="display:none" title=""></a>
+        </details>
+
+        <!-- Resume slot switcher -->
+        <div class="jm-resume-switcher" id="jmResumeSwitch">
+          <span class="jm-switch-label">Resume:</span>
+          <div class="jm-switch-pills" id="jmSwitchPills"></div>
+        </div>
+
+        <div class="jm-actions">
+          <button class="jm-btn jm-btn-primary" id="jmAnalyze">Analyze Job</button>
+          <button class="jm-btn jm-btn-secondary" id="jmAutofill">AutoFill Application</button>
+          <button class="jm-btn jm-btn-success" id="jmSaveJob" style="display:none">Save Job</button>
+          <button class="jm-btn jm-btn-applied" id="jmMarkApplied" style="display:none">Mark as Applied</button>
+          <button class="jm-btn jm-btn-outline" id="jmCoverLetterBtn" style="display:none">&#9993; Cover Letter</button>
+          <button class="jm-btn jm-btn-outline" id="jmRewriteBulletsBtn" style="display:none">&#9997; Improve Resume Bullets</button>
+          <button class="jm-btn jm-btn-outline" id="jmTailoredResumeBtn" style="display:none">&#128196; Generate Tailored Resume</button>
+        </div>
+
+        <div class="jm-autofill-warning" id="jmAutofillWarning" style="display:none">
+          <button class="jm-autofill-warning-close" id="jmAutofillWarningClose" title="Dismiss">&#10005;</button>
+          <div class="jm-autofill-warning-icon">&#9888;</div>
+          <div class="jm-autofill-warning-text">
+            <strong>Review before submitting</strong>
+            <span>AI can make mistakes. Please check every autofilled answer on the form before hitting Submit.</span>
+          </div>
+        </div>
+
+        <!-- Autofill preview gate (C5). Shown after the AI returns proposed
+             answers; the user reviews each and approves before any field is
+             actually written to. Default state is display:none. -->
+        <div class="jm-section" id="jmAutofillPreview" style="display:none">
+          <h3>Review before fill <span id="jmPreviewCount" style="font-weight:400;color:var(--jm-text-secondary);text-transform:none;letter-spacing:0"></span></h3>
+          <div class="jm-preview-list" id="jmPreviewList"></div>
+          <div class="jm-preview-actions">
+            <button class="jm-btn jm-btn-primary" id="jmApplyFill" style="flex:1">Apply Selected</button>
+            <button class="jm-btn jm-btn-secondary" id="jmCancelFill">Cancel</button>
+          </div>
+        </div>
+
+        <div class="jm-score-section" id="jmScoreSection">
+          <div class="jm-score-circle" id="jmScoreCircle">--</div>
+          <div class="jm-score-label">Match Score</div>
+        </div>
+
+        <div class="jm-section" id="jmMatchingSection">
+          <h3>Matching Skills</h3>
+          <div class="jm-tags" id="jmMatchingSkills"></div>
+        </div>
+
+        <div class="jm-section" id="jmMissingSection">
+          <h3>Missing Skills</h3>
+          <div class="jm-tags" id="jmMissingSkills"></div>
+        </div>
+
+        <div class="jm-section" id="jmRecsSection">
+          <h3>Recommendations</h3>
+          <ul class="jm-recs" id="jmRecs"></ul>
+        </div>
+
+        <div class="jm-section" id="jmInsightsSection">
+          <h3>Insights</h3>
+          <div id="jmInsights"></div>
+        </div>
+
+        <div class="jm-section" id="jmKeywordsSection">
+          <h3>ATS Keywords</h3>
+          <div class="jm-tags" id="jmKeywords"></div>
+        </div>
+
+        <!-- Truncation notice -->
+        <div class="jm-trunc-notice" id="jmTruncNotice">
+          &#9888; Job description was too long and was trimmed — match score may be approximate.
+        </div>
+        <div class="jm-trunc-notice" id="jmResumeTruncNotice">
+          &#9888; Note: Your resume was truncated for analysis. Consider shortening it for better results.
+        </div>
+
+        <!-- Cover letter output -->
+        <div class="jm-section" id="jmCoverLetterSection" style="display:none">
+          <div class="jm-section-head">
+            <h3>Cover Letter</h3>
+            <div class="jm-section-head-actions">
+              <button class="jm-btn jm-btn-secondary jm-copy-btn" id="jmCopyCoverLetter">Copy</button>
+              <div class="jm-download-wrap">
+                <button class="jm-btn jm-btn-secondary" id="jmDownloadCoverLetter" type="button" aria-haspopup="menu" aria-expanded="false">Download &#9662;</button>
+                <div class="jm-download-menu" id="jmDownloadCoverLetterMenu" role="menu" hidden>
+                  <button class="jm-download-item" type="button" data-fmt="docx" role="menuitem">.docx</button>
+                  <button class="jm-download-item" type="button" data-fmt="pdf"  role="menuitem">.pdf</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="jm-cover-letter" id="jmCoverLetterText"></div>
+        </div>
+
+        <!-- Bullet rewriter output -->
+        <div class="jm-section" id="jmBulletSection" style="display:none">
+          <h3>Improved Resume Bullets</h3>
+          <div id="jmBulletList"></div>
+          <div class="jm-add-bullet-area" id="jmAddBulletArea" style="display:none;">
+            <button class="jm-add-bullet-trigger" id="jmAddBulletTrigger">+ Add Custom Bullet</button>
+            <div class="jm-add-bullet-form" id="jmAddBulletForm">
+              <label style="font-size:11px;font-weight:600;color:var(--jm-text-secondary);display:block;margin-bottom:4px;">Add under:</label>
+              <select class="jm-add-bullet-select" id="jmAddBulletTarget"></select>
+              <label style="font-size:11px;font-weight:600;color:var(--jm-text-secondary);display:block;margin-bottom:4px;">Describe what you did:</label>
+              <textarea class="jm-add-bullet-input" id="jmAddBulletInput" placeholder="e.g. built a dashboard for tracking sales metrics using React and D3..."></textarea>
+              <div class="jm-add-bullet-actions">
+                <button class="jm-btn jm-btn-primary" id="jmAddBulletGenerate" style="font-size:11px;padding:5px 14px;">Generate</button>
+                <button class="jm-btn jm-btn-secondary" id="jmAddBulletCancel" style="font-size:11px;padding:5px 14px;">Cancel</button>
+              </div>
+            </div>
+          </div>
+          <button class="jm-btn jm-btn-outline" id="jmTailoredResumeBtnBottom" style="display:none;margin-top:10px;width:100%;">&#128196; Generate Tailored Resume</button>
+        </div>
+
+        <!-- Tailored resume output -->
+        <div class="jm-section" id="jmTailoredResumeSection" style="display:none">
+          <h3>Tailored Resume</h3>
+          <div id="jmTailoredResumeStatus" class="jm-resume-status-card"></div>
+        </div>
+
+        <!-- Job notes (always visible) -->
+        <div class="jm-notes-section">
+          <h3>Notes</h3>
+          <textarea class="jm-notes-textarea" id="jmNotesInput" placeholder="Add notes about this job — saved automatically..."></textarea>
+        </div>
+        </div><!-- end jmMainTab -->
+      </div>
+    `;
     shadowRoot.appendChild(panel);
 
     // Wire up event listeners inside shadow DOM
@@ -1546,203 +1735,6 @@
   }
 
   /**
-   * Returns the static inner HTML string for the side panel.
-   * Sections that are initially hidden (display:none) are shown
-   * programmatically after analysis / autofill completes.
-   * @returns {string} HTML markup for the panel body.
-   */
-  function getPanelHTML() {
-    return `
-      <div class="jm-header">
-        <h2>
-          <span class="jm-icon">&#9733;</span>
-          <div class="jm-title-text">
-            <span class="jm-main-title">JobMatch AI</span>
-            <span class="jm-subtitle">Resume &amp; Job Analyzer</span>
-          </div>
-        </h2>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <button class="jm-theme-btn" id="jmThemeToggle" title="Switch theme">&#9728;&#65039;</button>
-        </div>
-      </div>
-      <div class="jm-nav">
-        <button class="jm-nav-btn" data-nav="profile">Profile</button>
-        <button class="jm-nav-btn" data-nav="qa">Q&A</button>
-        <button class="jm-nav-btn" data-nav="saved">Saved</button>
-        <button class="jm-nav-btn" data-nav="settings">Settings</button>
-      </div>
-      <div class="jm-body">
-        <!-- Saved Jobs tab -->
-        <div class="jm-tab-content" id="jmSavedTab">
-          <div class="jm-saved-list" id="jmSavedList">
-            <div class="jm-saved-empty" id="jmSavedEmpty">No saved jobs yet. Click 'Save Job' on any job posting to bookmark it.</div>
-          </div>
-        </div>
-
-        <!-- Main content (default) -->
-        <div class="jm-tab-content active" id="jmMainTab">
-        <div class="jm-status" id="jmStatus"></div>
-
-        <div class="jm-job-info" id="jmJobInfo">
-          <div class="jm-job-title" id="jmJobTitle"></div>
-          <div class="jm-job-company" id="jmJobCompany"></div>
-          <div class="jm-job-meta">
-            <span id="jmJobLocation" style="display:none">&#128205;&nbsp;<span id="jmJobLocationText"></span></span>
-            <span id="jmJobSalary" style="display:none">&#128176;&nbsp;<span id="jmJobSalaryText"></span></span>
-            <span id="jmJobId" style="display:none">&#128196;&nbsp;ID: <span id="jmJobIdText"></span></span>
-          </div>
-        </div>
-
-        <!-- Visa & H1B info collapsed into one section so users who
-             don't need this info aren't visually distracted by it. The
-             whole <details> is hidden when neither sub-chip has data;
-             open/closed state persists per-user under jm_visaOpen. -->
-        <details class="jm-visa-section" id="jmVisaSection" style="display:none">
-          <summary class="jm-visa-summary">
-            <span class="jm-visa-summary-text">Visa Sponsorship</span>
-            <span class="jm-visa-summary-hint" id="jmVisaSummaryHint"></span>
-          </summary>
-          <!-- Visa-phrase signal chip (filled by scanVisaSignal). Hidden
-               by default; revealed when the JD contains explicit
-               sponsorship language. -->
-          <div class="jm-visa-chip" id="jmVisaChip" style="display:none" title=""></div>
-
-          <!-- H1B history chip (filled by scanH1bSignal). Shows only when
-               USCIS has approved petitions for this employer. Click
-               opens the USCIS Employer Data Hub. -->
-          <a class="jm-h1b-chip" id="jmH1bChip" href="https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub" target="_blank" rel="noopener noreferrer" style="display:none" title=""></a>
-        </details>
-
-        <!-- Resume slot switcher -->
-        <div class="jm-resume-switcher" id="jmResumeSwitch">
-          <span class="jm-switch-label">Resume:</span>
-          <div class="jm-switch-pills" id="jmSwitchPills"></div>
-        </div>
-
-        <div class="jm-actions">
-          <button class="jm-btn jm-btn-primary" id="jmAnalyze">Analyze Job</button>
-          <button class="jm-btn jm-btn-secondary" id="jmAutofill">AutoFill Application</button>
-          <button class="jm-btn jm-btn-success" id="jmSaveJob" style="display:none">Save Job</button>
-          <button class="jm-btn jm-btn-applied" id="jmMarkApplied" style="display:none">Mark as Applied</button>
-          <button class="jm-btn jm-btn-outline" id="jmCoverLetterBtn" style="display:none">&#9993; Cover Letter</button>
-          <button class="jm-btn jm-btn-outline" id="jmRewriteBulletsBtn" style="display:none">&#9997; Improve Resume Bullets</button>
-          <button class="jm-btn jm-btn-outline" id="jmTailoredResumeBtn" style="display:none">&#128196; Generate Tailored Resume</button>
-        </div>
-
-        <div class="jm-autofill-warning" id="jmAutofillWarning" style="display:none">
-          <button class="jm-autofill-warning-close" id="jmAutofillWarningClose" title="Dismiss">&#10005;</button>
-          <div class="jm-autofill-warning-icon">&#9888;</div>
-          <div class="jm-autofill-warning-text">
-            <strong>Review before submitting</strong>
-            <span>AI can make mistakes. Please check every autofilled answer on the form before hitting Submit.</span>
-          </div>
-        </div>
-
-        <!-- Autofill preview gate (C5). Shown after the AI returns proposed
-             answers; the user reviews each and approves before any field is
-             actually written to. Default state is display:none. -->
-        <div class="jm-section" id="jmAutofillPreview" style="display:none">
-          <h3>Review before fill <span id="jmPreviewCount" style="font-weight:400;color:var(--jm-text-secondary);text-transform:none;letter-spacing:0"></span></h3>
-          <div class="jm-preview-list" id="jmPreviewList"></div>
-          <div class="jm-preview-actions">
-            <button class="jm-btn jm-btn-primary" id="jmApplyFill" style="flex:1">Apply Selected</button>
-            <button class="jm-btn jm-btn-secondary" id="jmCancelFill">Cancel</button>
-          </div>
-        </div>
-
-        <div class="jm-score-section" id="jmScoreSection">
-          <div class="jm-score-circle" id="jmScoreCircle">--</div>
-          <div class="jm-score-label">Match Score</div>
-        </div>
-
-        <div class="jm-section" id="jmMatchingSection">
-          <h3>Matching Skills</h3>
-          <div class="jm-tags" id="jmMatchingSkills"></div>
-        </div>
-
-        <div class="jm-section" id="jmMissingSection">
-          <h3>Missing Skills</h3>
-          <div class="jm-tags" id="jmMissingSkills"></div>
-        </div>
-
-        <div class="jm-section" id="jmRecsSection">
-          <h3>Recommendations</h3>
-          <ul class="jm-recs" id="jmRecs"></ul>
-        </div>
-
-        <div class="jm-section" id="jmInsightsSection">
-          <h3>Insights</h3>
-          <div id="jmInsights"></div>
-        </div>
-
-        <div class="jm-section" id="jmKeywordsSection">
-          <h3>ATS Keywords</h3>
-          <div class="jm-tags" id="jmKeywords"></div>
-        </div>
-
-        <!-- Truncation notice -->
-        <div class="jm-trunc-notice" id="jmTruncNotice">
-          &#9888; Job description was too long and was trimmed — match score may be approximate.
-        </div>
-        <div class="jm-trunc-notice" id="jmResumeTruncNotice">
-          &#9888; Note: Your resume was truncated for analysis. Consider shortening it for better results.
-        </div>
-
-        <!-- Cover letter output -->
-        <div class="jm-section" id="jmCoverLetterSection" style="display:none">
-          <div class="jm-section-head">
-            <h3>Cover Letter</h3>
-            <div class="jm-section-head-actions">
-              <button class="jm-btn jm-btn-secondary jm-copy-btn" id="jmCopyCoverLetter">Copy</button>
-              <div class="jm-download-wrap">
-                <button class="jm-btn jm-btn-secondary" id="jmDownloadCoverLetter" type="button" aria-haspopup="menu" aria-expanded="false">Download &#9662;</button>
-                <div class="jm-download-menu" id="jmDownloadCoverLetterMenu" role="menu" hidden>
-                  <button class="jm-download-item" type="button" data-fmt="docx" role="menuitem">.docx</button>
-                  <button class="jm-download-item" type="button" data-fmt="pdf"  role="menuitem">.pdf</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="jm-cover-letter" id="jmCoverLetterText"></div>
-        </div>
-
-        <!-- Bullet rewriter output -->
-        <div class="jm-section" id="jmBulletSection" style="display:none">
-          <h3>Improved Resume Bullets</h3>
-          <div id="jmBulletList"></div>
-          <div class="jm-add-bullet-area" id="jmAddBulletArea" style="display:none;">
-            <button class="jm-add-bullet-trigger" id="jmAddBulletTrigger">+ Add Custom Bullet</button>
-            <div class="jm-add-bullet-form" id="jmAddBulletForm">
-              <label style="font-size:11px;font-weight:600;color:var(--jm-text-secondary);display:block;margin-bottom:4px;">Add under:</label>
-              <select class="jm-add-bullet-select" id="jmAddBulletTarget"></select>
-              <label style="font-size:11px;font-weight:600;color:var(--jm-text-secondary);display:block;margin-bottom:4px;">Describe what you did:</label>
-              <textarea class="jm-add-bullet-input" id="jmAddBulletInput" placeholder="e.g. built a dashboard for tracking sales metrics using React and D3..."></textarea>
-              <div class="jm-add-bullet-actions">
-                <button class="jm-btn jm-btn-primary" id="jmAddBulletGenerate" style="font-size:11px;padding:5px 14px;">Generate</button>
-                <button class="jm-btn jm-btn-secondary" id="jmAddBulletCancel" style="font-size:11px;padding:5px 14px;">Cancel</button>
-              </div>
-            </div>
-          </div>
-          <button class="jm-btn jm-btn-outline" id="jmTailoredResumeBtnBottom" style="display:none;margin-top:10px;width:100%;">&#128196; Generate Tailored Resume</button>
-        </div>
-
-        <!-- Tailored resume output -->
-        <div class="jm-section" id="jmTailoredResumeSection" style="display:none">
-          <h3>Tailored Resume</h3>
-          <div id="jmTailoredResumeStatus" class="jm-resume-status-card"></div>
-        </div>
-
-        <!-- Job notes (always visible) -->
-        <div class="jm-notes-section">
-          <h3>Notes</h3>
-          <textarea class="jm-notes-textarea" id="jmNotesInput" placeholder="Add notes about this job — saved automatically..."></textarea>
-        </div>
-        </div><!-- end jmMainTab -->
-      </div>
-    `;
-  }
-
-  /**
    * Attaches all button click listeners and tab-switch handlers to the panel.
    * Called once after the panel HTML is injected into the Shadow DOM.
    * @param {HTMLElement} panel - The #jm-panel element inside the Shadow DOM.
@@ -2448,24 +2440,28 @@
 
     if (sig.kind === 'no-sponsor') {
       chip.className = 'jm-visa-chip jm-visa-chip-no';
-      chip.innerHTML = `<span class="jm-visa-chip-icon">&#9888;</span>
-        <span class="jm-visa-chip-text">No sponsorship indicated
-          <span class="jm-visa-chip-quote">JD says: &ldquo;${escapeHTML(sig.match)}&rdquo;</span>
-        </span>`;
+      chip.replaceChildren(
+        h('span', { className: 'jm-visa-chip-icon' }, '\u26A0'),
+        h('span', { className: 'jm-visa-chip-text' },
+          'No sponsorship indicated ',
+          h('span', { className: 'jm-visa-chip-quote' }, `JD says: \u201C${sig.match}\u201D`)),
+      );
       chip.title = 'This posting appears to exclude visa sponsorship. Click Analyze for the full match if you still want to apply.';
       chip.style.display = 'flex';
     } else if (sig.kind === 'sponsor') {
       chip.className = 'jm-visa-chip jm-visa-chip-yes';
-      chip.innerHTML = `<span class="jm-visa-chip-icon">&#10003;</span>
-        <span class="jm-visa-chip-text">Visa sponsorship offered
-          <span class="jm-visa-chip-quote">JD says: &ldquo;${escapeHTML(sig.match)}&rdquo;</span>
-        </span>`;
+      chip.replaceChildren(
+        h('span', { className: 'jm-visa-chip-icon' }, '\u2713'),
+        h('span', { className: 'jm-visa-chip-text' },
+          'Visa sponsorship offered ',
+          h('span', { className: 'jm-visa-chip-quote' }, `JD says: \u201C${sig.match}\u201D`)),
+      );
       chip.title = 'This posting explicitly mentions sponsorship.';
       chip.style.display = 'flex';
     } else {
       chip.style.display = 'none';
       chip.className = 'jm-visa-chip';
-      chip.innerHTML = '';
+      chip.replaceChildren();
       chip.title = '';
     }
     updateVisaSection();
@@ -2528,52 +2524,62 @@
     const total = (m.h1b && m.h1b.total) || 0;
     if (total <= 0) { chip.style.display = 'none'; updateVisaSection(); return; }
 
-    const dateLine = `H1B sponsor &mdash; data through ${escapeHTML(_h1bLastUpdated || 'n/a')}`;
+    // Everything here comes from the third-party H1B endpoint, so it is
+    // rendered as text only, and counts are coerced to numbers.
+    const count = (n) => (Number(n) || 0).toLocaleString();
+    const dateLine = `H1B sponsor \u2014 data through ${_h1bLastUpdated || 'n/a'} `;
     let tabsOrName;
     if (_h1bMatches.length > 1) {
       // Numbered pill tabs + active company name on its own row.
-      const tabs = _h1bMatches.map((mm, i) => {
-        const cls = i === _h1bActiveIdx ? ' is-active' : '';
-        const tip = `${prettyEntityName(mm.displayName)} — ${(mm.h1b.total || 0).toLocaleString()} approved`;
-        return `<button type="button" class="jm-h1b-tab${cls}" data-h1b-idx="${i}" title="${escapeHTML(tip)}">${i + 1}</button>`;
-      }).join('');
+      const tabs = _h1bMatches.map((mm, i) => h('button', {
+        type: 'button',
+        className: 'jm-h1b-tab' + (i === _h1bActiveIdx ? ' is-active' : ''),
+        dataset: { h1bIdx: String(i) },
+        title: `${prettyEntityName(mm.displayName)} \u2014 ${count(mm.h1b && mm.h1b.total)} approved`,
+      }, String(i + 1)));
       const activeName  = prettyEntityName(m.displayName || '');
-      const activeCount = (m.h1b && m.h1b.total) ? `<span class="jm-h1b-active-count">&middot; ${(m.h1b.total).toLocaleString()} approved</span>` : '';
-      tabsOrName = `<span class="jm-h1b-tabs">${tabs}</span>
-        <span class="jm-h1b-active-name">${escapeHTML(activeName)}${activeCount}</span>`;
+      const activeCount = (m.h1b && m.h1b.total)
+        ? h('span', { className: 'jm-h1b-active-count' }, `\u00B7 ${count(m.h1b.total)} approved`)
+        : null;
+      tabsOrName = [
+        h('span', { className: 'jm-h1b-tabs' }, tabs),
+        h('span', { className: 'jm-h1b-active-name' }, activeName, activeCount),
+      ];
     } else {
-      tabsOrName = `<span class="jm-h1b-detail">${escapeHTML(prettyEntityName(m.displayName || ''))}</span>`;
+      tabsOrName = h('span', { className: 'jm-h1b-detail' }, prettyEntityName(m.displayName || ''));
     }
 
-    chip.innerHTML = `
-      <span class="jm-h1b-icon">&#127760;</span>
-      <span class="jm-h1b-text">${dateLine}
-        ${tabsOrName}
-        ${renderH1bGraph(m.h1b.history || [])}
-      </span>`;
+    chip.replaceChildren(
+      h('span', { className: 'jm-h1b-icon' }, '\u{1F310}'),
+      h('span', { className: 'jm-h1b-text' }, dateLine, tabsOrName, renderH1bGraph(m.h1b.history || [])),
+    );
     chip.title = 'Click bars or this chip to view the full H1B history on the USCIS Employer Data Hub.';
     chip.style.display = 'flex';
     updateVisaSection();
   }
 
-  /** Reverse-sorted history → bar markup. Returns '' when history is empty. */
+  /**
+   * Reverse-sorted history → bar elements. Returns null when history is
+   * empty. Values come from the third-party H1B endpoint: numbers are
+   * coerced and labels are text only.
+   */
   function renderH1bGraph(history) {
-    if (!Array.isArray(history) || history.length === 0) return '';
+    if (!Array.isArray(history) || history.length === 0) return null;
     const oldestFirst = history.slice().reverse();
-    const max = oldestFirst.reduce((m, r) => Math.max(m, r.approved || 0), 0);
-    if (max === 0) return '';
-    const bars = oldestFirst.map(r => {
-      const pct = Math.max(8, Math.round(((r.approved || 0) / max) * 100));
-      const cls = (r.approved || 0) === 0 ? ' jm-h1b-bar-empty' : '';
-      const ttl = `FY${r.fy}: ${(r.approved || 0).toLocaleString()} approved`;
-      return `<span class="jm-h1b-bar${cls}" style="height:${pct}%" title="${escapeHTML(ttl)}"></span>`;
-    }).join('');
-    return `
-      <span class="jm-h1b-graph">${bars}</span>
-      <span class="jm-h1b-axis">
-        <span>FY${oldestFirst[0].fy}</span>
-        <span>FY${oldestFirst[oldestFirst.length - 1].fy}</span>
-      </span>`;
+    const approved = (r) => Number(r && r.approved) || 0;
+    const max = oldestFirst.reduce((m, r) => Math.max(m, approved(r)), 0);
+    if (max === 0) return null;
+    const bars = oldestFirst.map(r => h('span', {
+      className: 'jm-h1b-bar' + (approved(r) === 0 ? ' jm-h1b-bar-empty' : ''),
+      style: { height: `${Math.max(8, Math.round((approved(r) / max) * 100))}%` },
+      title: `FY${r.fy}: ${approved(r).toLocaleString()} approved`,
+    }));
+    return [
+      h('span', { className: 'jm-h1b-graph' }, bars),
+      h('span', { className: 'jm-h1b-axis' },
+        h('span', null, `FY${oldestFirst[0].fy}`),
+        h('span', null, `FY${oldestFirst[oldestFirst.length - 1].fy}`)),
+    ];
   }
 
   /**
@@ -3082,9 +3088,8 @@
     const matchingSection = shadowRoot.getElementById('jmMatchingSection');
     const matchingEl = shadowRoot.getElementById('jmMatchingSkills');
     if (data.matchingSkills && data.matchingSkills.length) {
-      matchingEl.innerHTML = data.matchingSkills.map(s =>
-        `<span class="jm-tag jm-tag-match">${escapeHTML(s)}</span>`
-      ).join('');
+      matchingEl.replaceChildren(...data.matchingSkills.map(s =>
+        h('span', { className: 'jm-tag jm-tag-match' }, s)));
       matchingSection.style.display = 'block';
     }
 
@@ -3092,9 +3097,8 @@
     const missingSection = shadowRoot.getElementById('jmMissingSection');
     const missingEl = shadowRoot.getElementById('jmMissingSkills');
     if (data.missingSkills && data.missingSkills.length) {
-      missingEl.innerHTML = data.missingSkills.map(s =>
-        `<span class="jm-tag jm-tag-missing">${escapeHTML(s)}</span>`
-      ).join('');
+      missingEl.replaceChildren(...data.missingSkills.map(s =>
+        h('span', { className: 'jm-tag jm-tag-missing' }, s)));
       missingSection.style.display = 'block';
     }
 
@@ -3102,9 +3106,7 @@
     const recsSection = shadowRoot.getElementById('jmRecsSection');
     const recsEl = shadowRoot.getElementById('jmRecs');
     if (data.recommendations && data.recommendations.length) {
-      recsEl.innerHTML = data.recommendations.map(r =>
-        `<li>${escapeHTML(r)}</li>`
-      ).join('');
+      recsEl.replaceChildren(...data.recommendations.map(r => h('li', null, r)));
       recsSection.style.display = 'block';
     }
 
@@ -3112,23 +3114,20 @@
     const insightsSection = shadowRoot.getElementById('jmInsightsSection');
     const insightsEl = shadowRoot.getElementById('jmInsights');
     if (data.insights) {
-      let html = '';
-      if (data.insights.strengths) {
-        html += `<div class="jm-insight-block"><h4>Strengths</h4><p>${escapeHTML(data.insights.strengths)}</p></div>`;
-      }
-      if (data.insights.gaps) {
-        html += `<div class="jm-insight-block"><h4>Gaps</h4><p>${escapeHTML(data.insights.gaps)}</p></div>`;
-      }
-      insightsEl.innerHTML = html;
+      const insightBlock = (heading, text) =>
+        h('div', { className: 'jm-insight-block' }, h('h4', null, heading), h('p', null, text));
+      insightsEl.replaceChildren(
+        data.insights.strengths ? insightBlock('Strengths', data.insights.strengths) : '',
+        data.insights.gaps ? insightBlock('Gaps', data.insights.gaps) : '',
+      );
       insightsSection.style.display = 'block';
 
       // Keywords
       if (data.insights.keywords && data.insights.keywords.length) {
         const keySection = shadowRoot.getElementById('jmKeywordsSection');
         const keyEl = shadowRoot.getElementById('jmKeywords');
-        keyEl.innerHTML = data.insights.keywords.map(k =>
-          `<span class="jm-tag jm-tag-keyword">${escapeHTML(k)}</span>`
-        ).join('');
+        keyEl.replaceChildren(...data.insights.keywords.map(k =>
+          h('span', { className: 'jm-tag jm-tag-keyword' }, k)));
         keySection.style.display = 'block';
       }
     }
@@ -3366,20 +3365,21 @@
       row.className = 'jm-preview-row' + (isNeeded ? ' jm-needs-input' : '');
       row.dataset.qid = ans.question_id;
 
+      // label comes from the page's form and val from the AI: text only.
       if (isNeeded) {
-        row.innerHTML = `
-          <div style="flex:1">
-            <div class="jm-preview-label">${escapeHTML(label)}</div>
-            <div class="jm-preview-val">&#9888; Needs manual input</div>
-          </div>`;
+        row.replaceChildren(
+          h('div', { style: { flex: '1' } },
+            h('div', { className: 'jm-preview-label' }, label),
+            h('div', { className: 'jm-preview-val' }, '\u26A0 Needs manual input')),
+        );
       } else {
         const displayVal = val.length > 70 ? val.substring(0, 70) + '…' : val;
-        row.innerHTML = `
-          <input type="checkbox" checked data-qid="${escapeHTML(ans.question_id)}">
-          <div style="flex:1;min-width:0">
-            <div class="jm-preview-label">${escapeHTML(label)}</div>
-            <div class="jm-preview-val" title="${escapeHTML(val)}">${escapeHTML(displayVal)}</div>
-          </div>`;
+        row.replaceChildren(
+          h('input', { type: 'checkbox', checked: true, dataset: { qid: String(ans.question_id) } }),
+          h('div', { style: { flex: '1', minWidth: '0' } },
+            h('div', { className: 'jm-preview-label' }, label),
+            h('div', { className: 'jm-preview-val', title: val }, displayVal)),
+        );
       }
       list.appendChild(row);
     });
@@ -4254,7 +4254,8 @@
 
     const downloadBtn  = shadowRoot.getElementById('jmDownloadCoverLetter');
     const items        = shadowRoot.querySelectorAll('.jm-download-item');
-    const originalLabel = downloadBtn ? downloadBtn.innerHTML : '';
+    // Keep the label's nodes (not its HTML) so it can be restored as-is.
+    const originalLabel = downloadBtn ? [...downloadBtn.childNodes] : [];
 
     // Disable while building
     if (downloadBtn) { downloadBtn.disabled = true; downloadBtn.innerHTML = '<span class="jm-spinner"></span> Working...'; }
@@ -4301,7 +4302,7 @@
     } catch (err) {
       setStatus('Could not generate cover letter file: ' + (err?.message || err), 'error');
     } finally {
-      if (downloadBtn) { downloadBtn.disabled = false; downloadBtn.innerHTML = originalLabel; }
+      if (downloadBtn) { downloadBtn.disabled = false; downloadBtn.replaceChildren(...originalLabel); }
       items.forEach(i => { i.disabled = false; });
       // Close menu after action (mirrors success and error paths).
       const menu = shadowRoot.getElementById('jmDownloadCoverLetterMenu');
@@ -4386,28 +4387,29 @@
         bullets.forEach(b => {
           const item = document.createElement('div');
           item.className = 'jm-bullet-item';
-          // Build skill chips HTML from missing skills
-          const missingSkills = currentAnalysis.missingSkills || [];
-          const skillChipsHtml = missingSkills.map(s =>
-            `<span class="jm-skill-chip" data-skill="${escapeHTML(s)}">${escapeHTML(s)}</span>`
-          ).join('');
-
+          // Static skeleton only; the AI text is filled in by fillBulletCard.
           item.innerHTML = `
             <div class="jm-bullet-header">
               <span class="jm-bullet-toggle-wrap" data-tip="Uncheck to exclude from tailored resume"><input type="checkbox" class="jm-bullet-toggle" checked></span>
-              <div class="jm-bullet-job">${escapeHTML(b.job || '')}</div>
+              <div class="jm-bullet-job"></div>
               <button class="jm-bullet-skills-btn" title="Manage missing skills for this bullet">Skills</button>
             </div>
             <div class="jm-bullet-skills-panel">
               <div class="jm-bullet-skills-label">Missing skills to include (click to exclude)</div>
-              <div class="jm-bullet-skills-list">${skillChipsHtml}</div>
+              <div class="jm-bullet-skills-list"></div>
             </div>
-            <div class="jm-bullet-before">${escapeHTML(b.original || '')}</div>
-            <div class="jm-bullet-after" contenteditable="true" spellcheck="false" title="Click to edit — changes are used when regenerating or generating tailored resume">${escapeHTML(b.improved || '')}</div>
+            <div class="jm-bullet-before"></div>
+            <div class="jm-bullet-after" contenteditable="true" spellcheck="false" title="Click to edit — changes are used when regenerating or generating tailored resume"></div>
             <div class="jm-bullet-actions">
               <button class="jm-btn jm-btn-secondary jm-bullet-copy">Copy</button>
               <button class="jm-bullet-refresh" title="Regenerate this bullet">&#8635;</button>
             </div>`;
+          fillBulletCard(item, {
+            job: b.job || '',
+            before: b.original || '',
+            after: b.improved || '',
+            skills: currentAnalysis.missingSkills || [],
+          });
           // Include/exclude toggle
           item.querySelector('.jm-bullet-toggle').addEventListener('change', (e) => {
             item.classList.toggle('jm-excluded', !e.target.checked);
@@ -4482,7 +4484,7 @@
         shadowRoot.getElementById('jmTailoredResumeBtnBottom').style.display = 'flex';
       }
     } catch (err) {
-      list.innerHTML = `<p style="font-size:12px;color:#dc2626;">Error: ${escapeHTML(err.message)}</p>`;
+      list.replaceChildren(h('p', { style: { fontSize: '12px', color: '#dc2626' } }, `Error: ${err.message}`));
     } finally {
       scrollPanelTo(section);
       btn.disabled = false;
@@ -4590,30 +4592,33 @@
       status.className = 'jm-resume-status-card success';
       status.style.color = '';
 
-      let html = `
-        <div class="jm-resume-stat-row">
-          <span style="font-size:16px;">&#10003;</span>
-          <span><strong>Resume downloaded</strong> as <strong>${escapeHTML(downloadName)}</strong></span>
-        </div>
-        <div class="jm-resume-stat-row" style="color:var(--jm-text-secondary);font-size:12px;">
-          <span>Replaced <strong>${result.replacedCount}</strong> of <strong>${result.totalBullets}</strong> bullets</span>
-          ${result.insertedCount > 0 ? `<span>&middot; Inserted <strong>${result.insertedCount}</strong> new</span>` : ''}
-          ${skipped > 0 ? `<span>&middot; <strong>${skipped}</strong> excluded</span>` : ''}
-        </div>`;
-
-      if (result.replacedCount < result.totalBullets) {
-        html += `<div style="font-size:11px;color:var(--jm-text-secondary);margin-top:4px;">${result.totalBullets - result.replacedCount} bullet(s) could not be matched — the text may be split differently in the DOCX.</div>`;
-      }
-
-      html += `<div class="jm-resume-warn">&#9888; Review the downloaded resume for accuracy before submitting.</div>`;
-      status.innerHTML = html;
+      const replaced = Number(result.replacedCount) || 0;
+      const total    = Number(result.totalBullets) || 0;
+      const inserted = Number(result.insertedCount) || 0;
+      const strong   = (text) => h('strong', null, text);
+      status.replaceChildren(
+        h('div', { className: 'jm-resume-stat-row' },
+          h('span', { style: { fontSize: '16px' } }, '\u2713'),
+          h('span', null, strong('Resume downloaded'), ' as ', strong(downloadName))),
+        h('div', { className: 'jm-resume-stat-row', style: { color: 'var(--jm-text-secondary)', fontSize: '12px' } },
+          h('span', null, 'Replaced ', strong(replaced), ' of ', strong(total), ' bullets'),
+          inserted > 0 ? h('span', null, '\u00B7 Inserted ', strong(inserted), ' new') : null,
+          skipped > 0 ? h('span', null, '\u00B7 ', strong(skipped), ' excluded') : null),
+        replaced < total
+          ? h('div', { style: { fontSize: '11px', color: 'var(--jm-text-secondary)', marginTop: '4px' } },
+              `${total - replaced} bullet(s) could not be matched — the text may be split differently in the DOCX.`)
+          : null,
+        h('div', { className: 'jm-resume-warn' }, '\u26A0 Review the downloaded resume for accuracy before submitting.'),
+      );
     } catch (err) {
       status.className = 'jm-resume-status-card error';
       status.style.color = '';
       if (err.message === 'DOCX_REQUIRED' || err.message.includes('DOCX_REQUIRED')) {
         status.innerHTML = `<div class="jm-resume-stat-row"><span style="font-size:16px;">&#9888;</span><span>DOCX required — please upload your resume as <strong>.docx</strong> in <strong>Profile</strong>.</span></div>`;
       } else {
-        status.innerHTML = `<div class="jm-resume-stat-row"><span style="font-size:16px;">&#9888;</span><span style="color:#dc2626;">${escapeHTML(err.message)}</span></div>`;
+        status.replaceChildren(h('div', { className: 'jm-resume-stat-row' },
+          h('span', { style: { fontSize: '16px' } }, '\u26A0'),
+          h('span', { style: { color: '#dc2626' } }, err.message)));
       }
     } finally {
       scrollPanelTo(section);
@@ -4696,28 +4701,30 @@
       item.dataset.targetSection = selectedOption?.dataset.section || '';
       item.dataset.targetIdx = selectedOption?.dataset.idx || '';
 
-      const missingSkills = currentAnalysis?.missingSkills || [];
-      const skillChipsHtml = missingSkills.map(s =>
-        `<span class="jm-skill-chip" data-skill="${escapeHTML(s)}">${escapeHTML(s)}</span>`
-      ).join('');
-
+      // Static skeleton only; the text is filled in by fillBulletCard.
       item.innerHTML = `
         <div class="jm-bullet-header">
           <span class="jm-bullet-toggle-wrap" data-tip="Uncheck to exclude from tailored resume"><input type="checkbox" class="jm-bullet-toggle" checked></span>
-          <div class="jm-bullet-job">${escapeHTML(targetLabel)}</div>
+          <div class="jm-bullet-job"></div>
           <span class="jm-bullet-custom-tag">New</span>
           <button class="jm-bullet-skills-btn" title="Manage missing skills for this bullet">Skills</button>
         </div>
         <div class="jm-bullet-skills-panel">
           <div class="jm-bullet-skills-label">Missing skills to include (click to exclude)</div>
-          <div class="jm-bullet-skills-list">${skillChipsHtml}</div>
+          <div class="jm-bullet-skills-list"></div>
         </div>
-        <div class="jm-bullet-before" style="text-decoration:none;color:var(--jm-text-muted);font-style:italic;">${escapeHTML(description)}</div>
-        <div class="jm-bullet-after" contenteditable="true" spellcheck="false" title="Click to edit">${escapeHTML(polishedBullet)}</div>
+        <div class="jm-bullet-before" style="text-decoration:none;color:var(--jm-text-muted);font-style:italic;"></div>
+        <div class="jm-bullet-after" contenteditable="true" spellcheck="false" title="Click to edit"></div>
         <div class="jm-bullet-actions">
           <button class="jm-btn jm-btn-secondary jm-bullet-copy">Copy</button>
           <button class="jm-bullet-refresh" title="Regenerate this bullet">&#8635;</button>
         </div>`;
+      fillBulletCard(item, {
+        job: targetLabel,
+        before: description,
+        after: polishedBullet,
+        skills: currentAnalysis?.missingSkills || [],
+      });
 
       // Wire events (same as regular bullets)
       item.querySelector('.jm-bullet-toggle').addEventListener('change', (e) => {
@@ -4902,16 +4909,45 @@
   // ─── Utility ──────────────────────────────────────────────────
 
   /**
-   * Escapes a string for safe insertion into HTML via innerHTML.
-   * Uses the browser's own text node serialisation so all special characters
-   * (&, <, >, ", ') are correctly escaped without a manual replacement table.
-   * @param {string} str - The raw string to escape.
-   * @returns {string} HTML-safe string.
+   * Builds an element without parsing HTML (AGENTS Hard Rule 9). Use it, or a
+   * static markup literal plus textContent, whenever page, AI or profile data
+   * is rendered: those strings must never reach innerHTML.
+   *
+   * @param {string} tag
+   * @param {Object|null} [props] Element properties (className, title, type,
+   *   checked, ...), plus `dataset` and `style` objects. Null/undefined/false
+   *   values are skipped. innerHTML and outerHTML are refused.
+   * @param {...(Node|string|number|null|undefined|false|Array)} children
+   *   Strings and numbers become text nodes; null/undefined/false are skipped.
+   * @returns {HTMLElement}
    */
-  function escapeHTML(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+  function h(tag, props, ...children) {
+    const el = document.createElement(tag);
+    for (const [key, value] of Object.entries(props || {})) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key === 'innerHTML' || key === 'outerHTML') throw new Error('h(): HTML properties are not allowed');
+      if (key === 'dataset') Object.assign(el.dataset, value);
+      else if (key === 'style') Object.assign(el.style, value);
+      else el[key] = value;
+    }
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      el.append(child instanceof Node ? child : String(child));
+    }
+    return el;
+  }
+
+  /**
+   * Fills the dynamic parts of a bullet card whose static skeleton was just
+   * set (job label, before/after text, missing-skill chips). All of it is AI
+   * or profile text, so it goes in as text and dataset values only.
+   */
+  function fillBulletCard(item, { job, before, after, skills }) {
+    item.querySelector('.jm-bullet-job').textContent = job;
+    item.querySelector('.jm-bullet-skills-list').replaceChildren(...(skills || []).map(skill =>
+      h('span', { className: 'jm-skill-chip', dataset: { skill: String(skill) } }, skill)));
+    item.querySelector('.jm-bullet-before').textContent = before;
+    item.querySelector('.jm-bullet-after').textContent = after;
   }
 
   // ─── Initialize ───────────────────────────────────────────────

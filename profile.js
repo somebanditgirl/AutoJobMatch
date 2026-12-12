@@ -191,11 +191,11 @@ function setUploadStatus(text, type) {
 function showResumeLoaded(fileName) {
   const zone = document.getElementById('uploadZone');
   const name = fileName || 'Resume';
-  zone.innerHTML = `
-    <div class="icon" style="color: #059669;">&#9989;</div>
-    <div class="text" style="color: #059669; font-weight: 600;">${escapeHTML(name)}</div>
-    <div class="hint">Resume loaded. Click or drag to upload a different one.</div>
-  `;
+  zone.replaceChildren(
+    h('div', { className: 'icon', style: { color: '#059669' } }, '\u2705'),
+    h('div', { className: 'text', style: { color: '#059669', fontWeight: '600' } }, name),
+    h('div', { className: 'hint' }, 'Resume loaded. Click or drag to upload a different one.'),
+  );
 }
 
 // ─── Tab switching ────────────────────────────────────────────────────────────
@@ -432,7 +432,7 @@ function renderSkills() {
     const tag = document.createElement('span');
     tag.className = 'skill-tag';
     // Embed the array index in a data attribute so the remove handler knows what to splice
-    tag.innerHTML = `${escapeHTML(skill)} <span class="remove" data-idx="${i}">&times;</span>`;
+    tag.replaceChildren(`${skill} `, h('span', { className: 'remove', dataset: { idx: String(i) } }, '\u00D7'));
     container.appendChild(tag);
   });
   // Wire remove buttons after all tags exist in the DOM
@@ -481,7 +481,7 @@ function renderCerts() {
   (profileData.certifications || []).forEach((cert, i) => {
     const tag = document.createElement('span');
     tag.className = 'skill-tag';
-    tag.innerHTML = `${escapeHTML(cert)} <span class="remove" data-idx="${i}">&times;</span>`;
+    tag.replaceChildren(`${cert} `, h('span', { className: 'remove', dataset: { idx: String(i) } }, '\u00D7'));
     container.appendChild(tag);
   });
   container.querySelectorAll('.remove').forEach(btn => {
@@ -517,6 +517,24 @@ document.getElementById('certInput').addEventListener('keydown', (e) => {
 // ─── Experience ───────────────────────────────────────────────────────────────
 
 /**
+ * Fills an experience/education/project entry whose static skeleton was just
+ * set: heading, remove-button index, and each [data-field] input's value.
+ * Values are set as properties, never parsed as HTML.
+ *
+ * @param {HTMLElement} div
+ * @param {string} heading
+ * @param {number} idx
+ * @param {Object<string, string|undefined>} values Keyed by data-field name.
+ */
+function fillEntry(div, heading, idx, values) {
+  div.querySelector('.entry-header h4').textContent = heading;
+  div.querySelector('.remove-entry').dataset.idx = String(idx);
+  for (const [field, value] of Object.entries(values)) {
+    div.querySelector(`[data-field="${field}"]`).value = value || '';
+  }
+}
+
+/**
  * Clears and re-renders all experience entries from `profileData.experience`.
  */
 function renderExperience() {
@@ -541,16 +559,19 @@ function createExperienceEntry(exp, idx) {
   div.className = 'entry';
   div.innerHTML = `
     <div class="entry-header">
-      <h4>Experience #${idx + 1}</h4>
-      <button class="btn btn-danger btn-sm remove-entry" data-idx="${idx}">Remove</button>
+      <h4></h4>
+      <button class="btn btn-danger btn-sm remove-entry">Remove</button>
     </div>
     <div class="form-row">
-      <div><label>Job Title</label><input type="text" data-field="title" value="${escapeAttr(exp.title || '')}"></div>
-      <div><label>Company</label><input type="text" data-field="company" value="${escapeAttr(exp.company || '')}"></div>
+      <div><label>Job Title</label><input type="text" data-field="title"></div>
+      <div><label>Company</label><input type="text" data-field="company"></div>
     </div>
-    <label>Dates</label><input type="text" data-field="dates" value="${escapeAttr(exp.dates || '')}">
-    <label>Description</label><textarea data-field="description" rows="3">${escapeHTML(exp.description || '')}</textarea>
+    <label>Dates</label><input type="text" data-field="dates">
+    <label>Description</label><textarea data-field="description" rows="3"></textarea>
   `;
+  fillEntry(div, `Experience #${idx + 1}`, idx, {
+    title: exp.title, company: exp.company, dates: exp.dates, description: exp.description,
+  });
   // Remove button: splice this entry and re-render the entire list (indices shift)
   div.querySelector('.remove-entry').addEventListener('click', () => {
     profileData.experience.splice(idx, 1);
@@ -601,16 +622,19 @@ function createEducationEntry(edu, idx) {
   div.className = 'entry';
   div.innerHTML = `
     <div class="entry-header">
-      <h4>Education #${idx + 1}</h4>
-      <button class="btn btn-danger btn-sm remove-entry" data-idx="${idx}">Remove</button>
+      <h4></h4>
+      <button class="btn btn-danger btn-sm remove-entry">Remove</button>
     </div>
     <div class="form-row">
-      <div><label>Degree</label><input type="text" data-field="degree" value="${escapeAttr(edu.degree || '')}"></div>
-      <div><label>School</label><input type="text" data-field="school" value="${escapeAttr(edu.school || '')}"></div>
+      <div><label>Degree</label><input type="text" data-field="degree"></div>
+      <div><label>School</label><input type="text" data-field="school"></div>
     </div>
-    <label>Dates</label><input type="text" data-field="dates" value="${escapeAttr(edu.dates || '')}">
-    <label>Details</label><textarea data-field="details" rows="2">${escapeHTML(edu.details || '')}</textarea>
+    <label>Dates</label><input type="text" data-field="dates">
+    <label>Details</label><textarea data-field="details" rows="2"></textarea>
   `;
+  fillEntry(div, `Education #${idx + 1}`, idx, {
+    degree: edu.degree, school: edu.school, dates: edu.dates, details: edu.details,
+  });
   div.querySelector('.remove-entry').addEventListener('click', () => {
     profileData.education.splice(idx, 1);
     renderEducation();
@@ -659,16 +683,19 @@ function createProjectEntry(proj, idx) {
   div.className = 'entry';
   div.innerHTML = `
     <div class="entry-header">
-      <h4>Project #${idx + 1}</h4>
-      <button class="btn btn-danger btn-sm remove-entry" data-idx="${idx}">Remove</button>
+      <h4></h4>
+      <button class="btn btn-danger btn-sm remove-entry">Remove</button>
     </div>
     <label>Project Name</label>
-    <input type="text" data-field="name" value="${escapeAttr(proj.name || '')}">
+    <input type="text" data-field="name">
     <label>Description</label>
-    <textarea data-field="description" rows="2">${escapeHTML(proj.description || '')}</textarea>
+    <textarea data-field="description" rows="2"></textarea>
     <label>Technologies (comma-separated)</label>
-    <input type="text" data-field="technologies" value="${escapeAttr((proj.technologies || []).join(', '))}">
+    <input type="text" data-field="technologies">
   `;
+  fillEntry(div, `Project #${idx + 1}`, idx, {
+    name: proj.name, description: proj.description, technologies: (proj.technologies || []).join(', '),
+  });
   div.querySelector('.remove-entry').addEventListener('click', () => {
     profileData.projects.splice(idx, 1);
     renderProjects();
@@ -804,51 +831,42 @@ function renderQA() {
     const div = document.createElement('div');
     div.className = 'qa-entry' + (isCompact ? ' qa-compact' : '');
 
-    // Build the coloured category badge HTML (empty string if no category)
+    // The coloured category badge (null if no category)
     const badge = qa.category
-      ? `<span class="qa-category-badge qa-cat-${cat}">${categoryLabels[cat] || cat}</span>`
-      : '';
+      ? h('span', { className: `qa-category-badge qa-cat-${cat}` }, categoryLabels[cat] || cat)
+      : null;
+    // Header row: label text + badge + remove button
+    const header = (labelText) => h('div', { className: 'qa-compact-header' },
+      h('label', null, labelText, badge),
+      h('button', { className: 'btn btn-danger btn-sm remove-qa', dataset: { idx: String(i) } }, '\u00D7'));
 
     if (isCustom) {
       // Custom entries: both the question text and the answer are user-editable
-      div.innerHTML = `
-        <div class="qa-compact-header">
-          <label>Q&A #${i + 1}${badge}</label>
-          <button class="btn btn-danger btn-sm remove-qa" data-idx="${i}">&times;</button>
-        </div>
-        <input type="text" data-field="question" value="${escapeAttr(qa.question || '')}" placeholder="Enter your question...">
-        <textarea data-field="answer" rows="2" placeholder="Your answer...">${escapeHTML(qa.answer || '')}</textarea>
-      `;
+      div.replaceChildren(
+        header(`Q&A #${i + 1}`),
+        h('input', { type: 'text', dataset: { field: 'question' }, value: qa.question || '', placeholder: 'Enter your question...' }),
+        h('textarea', { dataset: { field: 'answer' }, rows: 2, placeholder: 'Your answer...', value: qa.answer || '' }),
+      );
     } else if (qType === 'dropdown') {
       // Dropdown: question is fixed, answer is chosen from a <select>
-      const optionsHTML = (qa.options || []).map(opt =>
-        `<option value="${escapeAttr(opt)}"${qa.answer === opt ? ' selected' : ''}>${escapeHTML(opt || '-- Select --')}</option>`
-      ).join('');
-      div.innerHTML = `
-        <div class="qa-compact-header">
-          <label>${escapeHTML(qa.question)}${badge}</label>
-          <button class="btn btn-danger btn-sm remove-qa" data-idx="${i}">&times;</button>
-        </div>
-        <select data-field="answer">${optionsHTML}</select>
-      `;
+      const options = (qa.options || []).map(opt =>
+        h('option', { value: opt, selected: qa.answer === opt }, opt || '-- Select --'));
+      div.replaceChildren(
+        header(qa.question),
+        h('select', { dataset: { field: 'answer' } }, options),
+      );
     } else if (qType === 'short') {
       // Short text: single-line input for brief answers (name, salary, dates, etc.)
-      div.innerHTML = `
-        <div class="qa-compact-header">
-          <label>${escapeHTML(qa.question)}${badge}</label>
-          <button class="btn btn-danger btn-sm remove-qa" data-idx="${i}">&times;</button>
-        </div>
-        <input type="text" data-field="answer" value="${escapeAttr(qa.answer || '')}" placeholder="Enter...">
-      `;
+      div.replaceChildren(
+        header(qa.question),
+        h('input', { type: 'text', dataset: { field: 'answer' }, value: qa.answer || '', placeholder: 'Enter...' }),
+      );
     } else {
       // Textarea (type === 'text'): multi-line input for longer free-text answers
-      div.innerHTML = `
-        <div class="qa-compact-header">
-          <label>${escapeHTML(qa.question)}${badge}</label>
-          <button class="btn btn-danger btn-sm remove-qa" data-idx="${i}">&times;</button>
-        </div>
-        <textarea data-field="answer" rows="2" placeholder="Your answer...">${escapeHTML(qa.answer || '')}</textarea>
-      `;
+      div.replaceChildren(
+        header(qa.question),
+        h('textarea', { dataset: { field: 'answer' }, rows: 2, placeholder: 'Your answer...', value: qa.answer || '' }),
+      );
     }
 
     // Remove: splice from qaList and re-render (all indices above i shift down by 1)
@@ -1263,10 +1281,13 @@ async function updateProviderUI(providerId, desiredModelId) {
   const hintEl = document.getElementById('providerHint');
   if (hintEl) {
     if (config.keyUrl) {
-      const freeBadge = config.free ? ' — Free tier' : '';
-      hintEl.innerHTML = `<a href="${config.keyUrl}" target="_blank" rel="noopener" style="color:#3b82f6;text-decoration:none;">Get your API key here &rarr;</a>${freeBadge}`;
+      hintEl.replaceChildren(
+        h('a', { href: config.keyUrl, target: '_blank', rel: 'noopener', style: { color: '#3b82f6', textDecoration: 'none' } },
+          'Get your API key here \u2192'),
+        config.free ? ' — Free tier' : '',
+      );
     } else {
-      hintEl.innerHTML = config.hint || '';
+      hintEl.textContent = config.hint || '';
     }
   }
 
@@ -1655,27 +1676,48 @@ async function init() {
 // ─── HTML escaping utilities ──────────────────────────────────────────────────
 
 /**
- * Escapes a string for safe insertion as HTML text content.
- * Uses the browser's own serialiser to avoid hand-rolled regex escaping.
+ * Builds an element without parsing HTML (AGENTS Hard Rule 9). Use it, or a
+ * static markup literal plus textContent/value, whenever profile, job or AI
+ * data is rendered: those strings must never reach innerHTML.
  *
- * @param {string} str - Raw string that may contain HTML special characters.
- * @returns {string} HTML-safe string.
+ * @param {string} tag
+ * @param {Object|null} [props] Element properties (className, value, type,
+ *   placeholder, ...), plus `dataset` and `style` objects. Null/undefined/
+ *   false values are skipped. innerHTML and outerHTML are refused.
+ * @param {...(Node|string|number|null|undefined|false|Array)} children
+ *   Strings and numbers become text nodes; null/undefined/false are skipped.
+ * @returns {HTMLElement}
  */
-function escapeHTML(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === 'innerHTML' || key === 'outerHTML') throw new Error('h(): HTML properties are not allowed');
+    if (key === 'dataset') Object.assign(el.dataset, value);
+    else if (key === 'style') Object.assign(el.style, value);
+    else el[key] = value;
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    el.append(child instanceof Node ? child : String(child));
+  }
+  return el;
 }
 
 /**
- * Escapes a string for safe insertion into an HTML attribute value (double-quoted).
- * Handles the four characters that can break out of a quoted attribute context.
+ * Returns `url` if it is an http(s) URL, else null. Job URLs come from
+ * content scripts running in web pages, so only web links are rendered.
  *
- * @param {string} str - Raw attribute value string.
- * @returns {string} Attribute-safe string.
+ * @param {string} url
+ * @returns {string|null}
  */
-function escapeAttr(str) {
-  return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function safeHref(url) {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 // ─── Applied jobs tracker ─────────────────────────────────────────────────────
@@ -1720,43 +1762,26 @@ function renderAppliedJobs(jobs) {
   // Pluralise "job" / "jobs" based on count
   countEl.textContent = jobs.length + ' job' + (jobs.length === 1 ? '' : 's') + ' applied';
 
-  let html = `<table class="applied-table">
-    <thead>
-      <tr>
-        <th>Score</th>
-        <th>Title</th>
-        <th>Company</th>
-        <th>Location</th>
-        <th>Salary</th>
-        <th>Date</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>`;
-
-  for (const job of jobs) {
+  // Job records come from content scripts: every value is rendered as text,
+  // and only http(s) URLs become links.
+  const rows = jobs.map(job => {
+    const score = Number(job.score) || 0;
     // Colour-code the score badge based on the match quality thresholds
-    const scoreClass = job.score >= 70 ? 'green' : job.score >= 45 ? 'amber' : 'red';
-    const title    = escapeHTML(job.title    || 'Unknown');
-    const company  = escapeHTML(job.company  || '');
-    const location = escapeHTML(job.location || '-');
-    const salary   = escapeHTML(job.salary   || '-');
-    const date     = escapeHTML(job.date     || '');
-    const url      = escapeAttr(job.url      || '#');
-
-    html += `<tr>
-      <td><span class="score-badge score-badge-${scoreClass}">${job.score || 0}</span></td>
-      <td><a href="${url}" target="_blank" rel="noopener">${title}</a></td>
-      <td>${company}</td>
-      <td>${location}</td>
-      <td>${salary}</td>
-      <td>${date}</td>
-      <td><button class="btn btn-danger btn-sm delete-applied" data-id="${escapeAttr(job.id)}">Delete</button></td>
-    </tr>`;
-  }
-
-  html += '</tbody></table>';
-  container.innerHTML = html;
+    const scoreClass = score >= 70 ? 'green' : score >= 45 ? 'amber' : 'red';
+    const href = safeHref(job.url);
+    const title = job.title || 'Unknown';
+    return h('tr', null,
+      h('td', null, h('span', { className: `score-badge score-badge-${scoreClass}` }, score)),
+      h('td', null, href ? h('a', { href, target: '_blank', rel: 'noopener' }, title) : title),
+      h('td', null, job.company || ''),
+      h('td', null, job.location || '-'),
+      h('td', null, job.salary || '-'),
+      h('td', null, job.date || ''),
+      h('td', null, h('button', { className: 'btn btn-danger btn-sm delete-applied', dataset: { id: String(job.id) } }, 'Delete')));
+  });
+  container.replaceChildren(h('table', { className: 'applied-table' },
+    h('thead', null, h('tr', null, ['Score', 'Title', 'Company', 'Location', 'Salary', 'Date', ''].map(t => h('th', null, t)))),
+    h('tbody', null, rows)));
 
   // Wire delete buttons after the HTML is in the DOM
   container.querySelectorAll('.delete-applied').forEach(btn => {
@@ -1976,52 +2001,48 @@ async function renderStats() {
     const amber = scores.filter(s => s >= 45 && s < 70).length;
     const red   = scores.filter(s => s < 45).length;
 
-    let html = `
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-value">${analyses.length}</div>
-          <div class="stat-label">Jobs Analyzed</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">${applied.length}</div>
-          <div class="stat-label">Jobs Applied</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value" style="color:${scoreColor}">${avgScore !== null ? avgScore + '%' : '\u2014'}</div>
-          <div class="stat-label">Avg Match Score</div>
-        </div>
-      </div>`;
+    const statCard = (value, label, style) =>
+      h('div', { className: 'stat-card' },
+        h('div', { className: 'stat-value', style }, value),
+        h('div', { className: 'stat-label' }, label));
+    const distBar = (count, label, background, color) =>
+      h('div', { className: 'score-dist-bar', style: { background, color } }, count, h('small', null, label));
+
+    const parts = [
+      h('div', { className: 'stats-grid' },
+        statCard(analyses.length, 'Jobs Analyzed'),
+        statCard(applied.length, 'Jobs Applied'),
+        statCard(avgScore !== null ? avgScore + '%' : '\u2014', 'Avg Match Score', { color: scoreColor })),
+    ];
 
     if (scores.length > 0) {
-      html += `
-        <div class="stat-section-title">Score Distribution</div>
-        <div class="score-dist">
-          <div class="score-dist-bar" style="background:#d1fae5;color:#059669">${green}<small>Strong \u226570</small></div>
-          <div class="score-dist-bar" style="background:#fef3c7;color:#92400e">${amber}<small>Good 45\u201369</small></div>
-          <div class="score-dist-bar" style="background:#fee2e2;color:#dc2626">${red}<small>Low &lt;45</small></div>
-        </div>`;
+      parts.push(
+        h('div', { className: 'stat-section-title' }, 'Score Distribution'),
+        h('div', { className: 'score-dist' },
+          distBar(green, 'Strong \u226570', '#d1fae5', '#059669'),
+          distBar(amber, 'Good 45\u201369', '#fef3c7', '#92400e'),
+          distBar(red, 'Low <45', '#fee2e2', '#dc2626')),
+      );
     }
 
     if (topMissing.length > 0) {
       // The most-frequent skill defines the 100% width; all others are proportional
       const maxCount = topMissing[0][1];
-      html += `<div class="stat-section-title">Skills to Add to Your Resume</div>
-        <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Appears as missing across your analyzed jobs.</p>`;
-      topMissing.forEach(([skill, count]) => {
-        // Percentage relative to the highest-count skill for proportional bar widths
-        const pct = Math.round((count / maxCount) * 100);
-        html += `
-          <div class="skill-freq-bar">
-            <div class="skill-freq-name">${escapeHTML(skill)}</div>
-            <div class="skill-freq-track"><div class="skill-freq-fill" style="width:${pct}%"></div></div>
-            <div class="skill-freq-count">${count}x</div>
-          </div>`;
-      });
+      parts.push(
+        h('div', { className: 'stat-section-title' }, 'Skills to Add to Your Resume'),
+        h('p', { style: { fontSize: '12px', color: '#94a3b8', marginBottom: '12px' } }, 'Appears as missing across your analyzed jobs.'),
+        // skill names come from AI output: text only
+        topMissing.map(([skill, count]) => h('div', { className: 'skill-freq-bar' },
+          h('div', { className: 'skill-freq-name' }, skill),
+          h('div', { className: 'skill-freq-track' },
+            h('div', { className: 'skill-freq-fill', style: { width: `${Math.round((count / maxCount) * 100)}%` } })),
+          h('div', { className: 'skill-freq-count' }, `${count}x`))),
+      );
     }
 
-    container.innerHTML = html;
+    container.replaceChildren(...parts.flat());
   } catch (err) {
-    container.innerHTML = `<p style="color:#dc2626;">Error loading stats: ${escapeHTML(err.message)}</p>`;
+    container.replaceChildren(h('p', { style: { color: '#dc2626' } }, `Error loading stats: ${err.message}`));
   }
 }
 
