@@ -1,0 +1,149 @@
+// Every message the service worker accepts, as one Zod discriminated union
+// (AGENTS §5.1). Messages are validated on receipt; unknown types and
+// malformed payloads are rejected before any handler runs.
+//
+// Shapes mirror what the legacy callers (content.js, profile.js) send today.
+// Large legacy blobs (profile, settings, job records, form fields) are
+// `looseObject`s: their top level must be an object, and unknown keys pass
+// through unchanged, because the legacy handlers store them as-is. Tighten
+// these as the data moves into typed stores (P1).
+import { z } from 'zod';
+
+// Caps for text that can originate in a web page. Generous enough for real
+// job descriptions and forms; small enough to stop a page from pushing
+// megabytes into prompts or storage.
+const JD_MAX = 200_000;
+const TEXT_MAX = 20_000;
+const SHORT_MAX = 1_000;
+const LIST_MAX = 500;
+
+const jd = z.string().max(JD_MAX);
+const text = z.string().max(TEXT_MAX);
+const short = z.string().max(SHORT_MAX);
+const skillList = z.array(short).max(LIST_MAX);
+const blob = z.looseObject({});
+const optionalShort = short.nullish();
+
+const jobRecord = z.looseObject({
+  title: optionalShort,
+  company: optionalShort,
+  url: z.string().max(4_000).nullish(),
+});
+
+export const messageSchema = z.discriminatedUnion('type', [
+  // ── Settings and connection (extension pages only) ─────────────────────
+  z.object({ type: z.literal('TEST_CONNECTION') }),
+  z.object({ type: z.literal('LIST_MODELS'), provider: short, apiKey: short }),
+  z.object({ type: z.literal('GET_SETTINGS') }),
+  z.object({ type: z.literal('SAVE_SETTINGS'), settings: blob }),
+  z.object({ type: z.literal('GET_PROVIDERS') }),
+
+  // ── Profile, resume and Q&A ────────────────────────────────────────────
+  z.object({ type: z.literal('PARSE_RESUME'), rawText: z.string().max(JD_MAX) }),
+  z.object({ type: z.literal('GET_PROFILE') }),
+  z.object({ type: z.literal('SAVE_PROFILE'), profile: blob.nullable() }),
+  z.object({
+    type: z.literal('SAVE_RAW_RESUME'),
+    // ~15 MB of base64; chrome.storage.local holds 10 MB in total anyway.
+    rawResumeBase64: z.string().max(20_000_000).nullable(),
+    fileType: short.nullish(),
+  }),
+  z.object({ type: z.literal('GET_RAW_RESUME') }),
+  z.object({ type: z.literal('GET_QA_LIST') }),
+  z.object({ type: z.literal('SAVE_QA_LIST'), qaList: z.array(blob).max(200) }),
+
+  // ── Job analysis and tracking ──────────────────────────────────────────
+  z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),
+  z.object({ type: z.literal('H1B_LOOKUP'), company: short }),
+  z.object({ type: z.literal('SAVE_JOB'), jobData: jobRecord }),
+  z.object({ type: z.literal('DELETE_JOB'), jobId: short }),
+  z.object({ type: z.literal('GET_SAVED_JOBS') }),
+  z.object({ type: z.literal('MARK_APPLIED'), jobData: jobRecord }),
+  z.object({ type: z.literal('GET_APPLIED_JOBS') }),
+  z.object({ type: z.literal('DELETE_APPLIED_JOB'), jobId: short }),
+
+  // ── Autofill ───────────────────────────────────────────────────────────
+  z.object({ type: z.literal('GENERATE_AUTOFILL'), formFields: z.array(blob).max(LIST_MAX) }),
+  z.object({ type: z.literal('MATCH_DROPDOWN'), questionText: text, options: z.array(short).max(LIST_MAX) }),
+  z.object({ type: z.literal('AUTOFILL_IN_FRAMES') }),
+
+  // ── Documents ──────────────────────────────────────────────────────────
+  z.object({
+    type: z.literal('GENERATE_COVER_LETTER'),
+    jobDescription: jd,
+    analysis: blob.nullish(),
+    jobMeta: blob.nullish(),
+  }),
+  z.object({
+    type: z.literal('BUILD_COVER_LETTER_FILE'),
+    format: z.enum(['docx', 'pdf']),
+    text,
+    header: z.looseObject({ name: optionalShort, contactLine: optionalShort }).nullish(),
+    today: optionalShort,
+    jobMeta: z.looseObject({ company: optionalShort, title: optionalShort }).nullish(),
+  }),
+  z.object({ type: z.literal('REWRITE_BULLETS'), jobDescription: jd, missingSkills: skillList.nullish() }),
+  z.object({
+    type: z.literal('REWRITE_SINGLE_BULLET'),
+    originalBullet: text,
+    currentEdit: text.nullish(),
+    jobDescription: jd,
+    missingSkills: skillList.nullish(),
+    excludedSkills: skillList.nullish(),
+  }),
+  z.object({
+    type: z.literal('GENERATE_TAILORED_RESUME'),
+    rewrittenBullets: z.array(blob).max(LIST_MAX),
+    missingSkills: skillList.nullish(),
+    customBullets: z.array(blob).max(LIST_MAX).nullish(),
+  }),
+  z.object({
+    type: z.literal('GENERATE_CUSTOM_BULLET'),
+    description: text,
+    targetRole: optionalShort,
+    jobDescription: jd.nullish(),
+    missingSkills: skillList.nullish(),
+    excludedSkills: skillList.nullish(),
+  }),
+  z.object({ type: z.literal('INCREMENT_RESUME_COUNTER') }),
+
+  // ── Navigation and tab relays ──────────────────────────────────────────
+  z.object({ type: z.literal('OPEN_PROFILE_TAB'), hash: z.string().regex(/^[a-z0-9-]{0,40}$/i).nullish() }),
+  z.object({ type: z.literal('TOGGLE_PANEL') }),
+  z.object({ type: z.literal('TRIGGER_ANALYZE') }),
+  z.object({ type: z.literal('TRIGGER_AUTOFILL') }),
+]);
+
+export type Message = z.infer<typeof messageSchema>;
+export type MessageType = Message['type'];
+
+/**
+ * Message types a content script may send. Content scripts run inside hostile
+ * pages (AGENTS §5.1), so everything else (settings, keys, the full profile,
+ * raw resume, saving profile/Q&A) is extension-page-only.
+ *
+ * GET_PROFILE is allowed but answered with a reduced projection
+ * (see contentProfile in src/background/messaging/router.ts).
+ */
+export const CONTENT_SCRIPT_ALLOWED: ReadonlySet<MessageType> = new Set<MessageType>([
+  'ANALYZE_JOB',
+  'AUTOFILL_IN_FRAMES',
+  'BUILD_COVER_LETTER_FILE',
+  'DELETE_JOB',
+  'GENERATE_AUTOFILL',
+  'GENERATE_COVER_LETTER',
+  'GENERATE_CUSTOM_BULLET',
+  'GENERATE_TAILORED_RESUME',
+  'GET_APPLIED_JOBS',
+  'GET_PROFILE',
+  'GET_QA_LIST',
+  'GET_SAVED_JOBS',
+  'H1B_LOOKUP',
+  'INCREMENT_RESUME_COUNTER',
+  'MARK_APPLIED',
+  'MATCH_DROPDOWN',
+  'OPEN_PROFILE_TAB',
+  'REWRITE_BULLETS',
+  'REWRITE_SINGLE_BULLET',
+  'SAVE_JOB',
+]);

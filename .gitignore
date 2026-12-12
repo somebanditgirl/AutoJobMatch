@@ -22,7 +22,8 @@ out/
 .env
 .env.*
 !.env.example
-secrets/
+# Root-level folder only: src/background/secrets/ is source code.
+/secrets/
 credentials*.json
 .claude/settings.local.json
 

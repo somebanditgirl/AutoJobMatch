@@ -1184,7 +1184,7 @@ function populateProviderDropdown(providers) {
 async function updateClearKeysVisibility() {
   const link = document.getElementById('clearSavedKeysBtn');
   if (!link) return;
-  const stored = await chrome.storage.local.get('aiSettings');
+  const stored = { aiSettings: await sendMessage({ type: 'GET_SETTINGS' }) };
   const count  = Object.keys(stored.aiSettings?.keys || {}).length;
   link.hidden  = count === 0;
 }
@@ -1295,7 +1295,9 @@ document.getElementById('sProvider').addEventListener('change', async (e) => {
   // Shape contract: aiSettings.keys is { [providerId]: string }.
   // See lib/aiSettingsMigration.mjs — that helper runs inside
   // getSettings() in background.js and guarantees the field exists.
-  const stored   = await chrome.storage.local.get('aiSettings');
+  // Settings are read through GET_SETTINGS (extension pages only): since
+  // P0.3 they are no longer in chrome.storage.local.
+  const stored   = { aiSettings: await sendMessage({ type: 'GET_SETTINGS' }) };
   const savedKey = stored.aiSettings?.keys?.[requestedProvider] ?? '';
   const sApiKey  = document.getElementById('sApiKey');
   sApiKey.value  = savedKey;
@@ -1330,7 +1332,7 @@ document.getElementById('clearSavedKeysBtn').addEventListener('click', async (e)
   if (!ok) return;
 
   // Read current settings, wipe keys, write back.
-  const stored = await chrome.storage.local.get('aiSettings');
+  const stored = { aiSettings: await sendMessage({ type: 'GET_SETTINGS' }) };
   const next = { ...(stored.aiSettings || {}), keys: {} };
   await sendMessage({ type: 'SAVE_SETTINGS', settings: next });
 
@@ -1515,7 +1517,7 @@ async function saveSettings() {
   // by) the just-typed value.
   const provider    = document.getElementById('sProvider').value;
   const apiKey      = document.getElementById('sApiKey').value.trim();
-  const stored      = await chrome.storage.local.get('aiSettings');
+  const stored      = { aiSettings: await sendMessage({ type: 'GET_SETTINGS' }) };
   const existingKeys = stored.aiSettings?.keys || {};
   const keys        = { ...existingKeys, [provider]: apiKey };
 

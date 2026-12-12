@@ -101,6 +101,17 @@ import {
 // Migration helper to add the `keys` field for per-provider API key memory.
 import { migrateAiSettings } from './lib/aiSettingsMigration.mjs';
 
+// Typed modules from src/ (P0.3): message admission control and the
+// IndexedDB-backed settings store that keeps API keys out of
+// chrome.storage.local, where content scripts could read them.
+import {
+  admit,
+  contentProfile,
+  getStoredAiSettings,
+  putAiSettings,
+  rejectionError,
+} from './src/background/legacyBridge';
+
 
 // ─── Settings helpers ────────────────────────────────────────────────────────
 //
@@ -121,10 +132,9 @@ import { migrateAiSettings } from './lib/aiSettingsMigration.mjs';
  *   The stored aiSettings object, or a default object if none exists.
  */
 async function getSettings() {
-  // Destructure just the 'aiSettings' key from storage to avoid loading the
-  // entire storage object into memory.
-  const result = await chrome.storage.local.get('aiSettings');
-  const migrated = migrateAiSettings(result.aiSettings);
+  // Settings (with API keys) live in an IndexedDB store only this worker
+  // opens; the first read moves any legacy chrome.storage.local copy there.
+  const migrated = migrateAiSettings(await getStoredAiSettings());
   return migrated || {
     provider: DEFAULT_PROVIDER,
     apiKey: '',
@@ -936,9 +946,19 @@ async function handleDeleteAppliedJob(jobId) {
  * @listens chrome.runtime.onMessage
  */
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Admission control (AGENTS §5.1): reject other senders, malformed or
+  // unknown messages, and page-only types sent by content scripts. Only the
+  // schema-parsed copy of the message reaches a handler.
+  const admission = admit(message, sender);
+  if (!admission.ok) {
+    console.warn('[JobMatch AI] message rejected:', admission.reason, admission.type ?? '<unknown type>');
+    sendResponse({ success: false, error: rejectionError(admission.reason) });
+    return false;
+  }
+
   // Kick off the async handler; pipe its resolution/rejection into sendResponse
   // using the standard success/error envelope so callers have a uniform API.
-  handleMessage(message, sender)
+  handleMessage(admission.message, sender, admission.context)
     .then(result => sendResponse({ success: true, data: result }))
     .catch(err => sendResponse({ success: false, error: err.message }));
   // Return true to keep the message channel open while the async handler runs.
@@ -1120,10 +1140,12 @@ const handlers = {
     return { success: true };
   },
 
-  'GET_PROFILE': (msg) => getProfile(),
+  // Content scripts get only contact fields and role/project names.
+  'GET_PROFILE': async (msg, sender, context) =>
+    context === 'content_script' ? contentProfile(await getProfile()) : getProfile(),
 
   'SAVE_SETTINGS': async (msg) => {
-    await chrome.storage.local.set({ aiSettings: msg.settings });
+    await putAiSettings(msg.settings);
     return { success: true };
   },
 
@@ -1221,9 +1243,14 @@ const handlers = {
   'TRIGGER_ANALYZE':  (msg) => forwardToActiveTab(msg, { frameId: 0 }),
   'TRIGGER_AUTOFILL': (msg) => forwardToActiveTab(msg, { frameId: 0 }),
 
-  'AUTOFILL_IN_FRAMES': async () => {
-    // Broadcast AUTOFILL_IN_FRAME to all frames in the active tab
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  'AUTOFILL_IN_FRAMES': async (msg, sender, context) => {
+    // Broadcast AUTOFILL_IN_FRAME to all frames of the tab that asked. A
+    // content script must not be able to start a fill in some other tab, so
+    // only extension pages fall back to the active tab.
+    let tab = sender.tab;
+    if (context !== 'content_script') {
+      [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    }
     if (!tab?.id) return { filled: 0 };
     const frames = await chrome.webNavigation.getAllFrames({ tabId: tab.id });
     let totalFilled = 0;
@@ -1243,10 +1270,12 @@ const handlers = {
  * and wraps the result in a uniform `{ success, data }` / `{ success, error }`
  * envelope.
  *
- * Messages arrive via chrome.runtime.onMessage from three sources:
- *   1. The popup (popup.html + popup.js) — uses chrome.runtime.sendMessage.
- *   2. The profile page (profile.html + profile.js) — same path.
- *   3. Content scripts — chrome.runtime.sendMessage targets the worker.
+ * Messages arrive via chrome.runtime.onMessage from two kinds of sender,
+ * already admitted by the listener (src/background/messaging/router.ts):
+ *   1. Extension pages (profile.html) — may send any message type.
+ *   2. Content scripts — only the types in CONTENT_SCRIPT_ALLOWED
+ *      (src/shared/messages.ts).
+ * `context` says which; handlers that answer differently per context use it.
  *
  * Each message has a `type` string and a handler in the `handlers` map (which
  * replaced an earlier switch statement). Handlers may be async; their return
@@ -1255,13 +1284,15 @@ const handlers = {
  * @async
  * @param {Object} message      The full message object sent from the caller.
  * @param {string} message.type Discriminator string (e.g. 'GET_PROFILE', 'TOGGLE_PANEL').
+ * @param {chrome.runtime.MessageSender} sender
+ * @param {'extension_page'|'content_script'} context
  * @returns {Promise<{success: true, data: *}|{success: false, error: string}>}
  *   Uniform response envelope.
  */
-async function handleMessage(message, sender) {
+async function handleMessage(message, sender, context) {
   const handler = handlers[message.type];
   if (!handler) throw new Error(`Unknown message type: ${message.type}`);
-  return handler(message);
+  return handler(message, sender, context);
 }
 
 /**
@@ -1331,15 +1362,9 @@ chrome.action.onClicked.addListener(async (tab) => {
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install') {
     // Seed all storage keys in a single set() call to keep the operation atomic
+    // AI settings are not seeded: they live in the IndexedDB secrets store,
+    // and getSettings() returns defaults until the user saves some.
     chrome.storage.local.set({
-      // AI provider configuration — user fills in apiKey via the settings UI
-      aiSettings: {
-        provider: DEFAULT_PROVIDER,
-        apiKey: '',
-        model: DEFAULT_MODEL,
-        temperature: DEFAULT_TEMPERATURE,
-        keys: {},
-      },
       profile: null,                              // No resume uploaded yet
       profileSlots: [null, null, null],           // Three resume slots (multi-profile feature)
       activeProfileSlot: 0,                       // Index of the currently active slot
