@@ -19,9 +19,6 @@
     "no-empty": {
       "count": 15
     },
-    "no-unsanitized/property": {
-      "count": 17
-    },
     "no-unused-vars": {
       "count": 5
     },
@@ -35,9 +32,6 @@
     }
   },
   "profile.js": {
-    "no-unsanitized/property": {
-      "count": 15
-    },
     "no-unused-vars": {
       "count": 2
     },
