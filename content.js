@@ -1,6 +1,6 @@
 /**
  * @file content.js
- * @description Main content script for JobMatch AI.
+ * @description Main content script for AutoJobMatch.
  *
  * ROLE IN EXTENSION ARCHITECTURE
  * --------------------------------
@@ -264,7 +264,7 @@
         <h2>
           <span class="jm-icon">&#9733;</span>
           <div class="jm-title-text">
-            <span class="jm-main-title">JobMatch AI</span>
+            <span class="jm-main-title">AutoJobMatch</span>
             <span class="jm-subtitle">Resume &amp; Job Analyzer</span>
           </div>
         </h2>
@@ -2069,9 +2069,9 @@
     btn.className = 'jm-toggle';
     btn.id = 'jobmatch-ai-toggle';
     btn.innerHTML = '&#9733;';
-    btn.title = 'JobMatch AI';
+    btn.title = 'AutoJobMatch';
     btn.setAttribute('role', 'button');
-    btn.setAttribute('aria-label', 'Open JobMatch AI panel');
+    btn.setAttribute('aria-label', 'Open AutoJobMatch panel');
     btn.setAttribute('aria-pressed', 'false');
     btn.setAttribute('tabindex', '0');
     toggleBtnRef = btn;
@@ -2318,7 +2318,7 @@
 
     // Update accessibility attributes on the toggle button
     if (toggleBtnRef) {
-      toggleBtnRef.setAttribute('aria-label', panelOpen ? 'Close JobMatch AI panel' : 'Open JobMatch AI panel');
+      toggleBtnRef.setAttribute('aria-label', panelOpen ? 'Close AutoJobMatch panel' : 'Open AutoJobMatch panel');
       toggleBtnRef.setAttribute('aria-pressed', String(panelOpen));
     }
 
@@ -3239,9 +3239,9 @@
    * @async
    */
   async function autofillForm() {
-    console.log('[JobMatch AI] AutoFill button clicked');
+    console.log('[AutoJobMatch] AutoFill button clicked');
     const btn = shadowRoot.getElementById('jmAutofill');
-    if (!btn) { console.error('[JobMatch AI] AutoFill button not found'); return; }
+    if (!btn) { console.error('[AutoJobMatch] AutoFill button not found'); return; }
     btn.disabled = true;
     btn.innerHTML = '<span class="jm-spinner"></span> Scanning form...';
     // Hide previous run's warning
@@ -3251,12 +3251,12 @@
     try {
       // Step 1: detect fields and store DOM references
       _fieldMap = {};
-      console.log('[JobMatch AI] Detecting form fields...');
+      console.log('[AutoJobMatch] Detecting form fields...');
       const questions = detectFormFields();
-      console.log(`[JobMatch AI] Found ${questions.length} form fields`);
+      console.log(`[AutoJobMatch] Found ${questions.length} form fields`);
       if (questions.length === 0) {
         // No fields in top frame — try iframes via broadcast
-        console.log('[JobMatch AI] No fields in top frame, broadcasting to iframes...');
+        console.log('[AutoJobMatch] No fields in top frame, broadcasting to iframes...');
         setStatus('Found embedded form. Filling fields...', 'info');
         try {
           // Routes through the sendMessage wrapper so an invalidated extension
@@ -3273,7 +3273,7 @@
             return;
           }
         } catch (iframeErr) {
-          console.warn('[JobMatch AI] iframe broadcast error:', iframeErr);
+          console.warn('[AutoJobMatch] iframe broadcast error:', iframeErr);
         }
         setStatus('No form fields found on this page.', 'error');
         return;
@@ -3305,12 +3305,12 @@
         return clean;
       });
 
-      console.log('[JobMatch AI] Sending to AI for autofill...');
+      console.log('[AutoJobMatch] Sending to AI for autofill...');
       const response = await sendMessage({
         type: 'GENERATE_AUTOFILL',
         formFields: questionsForAI
       });
-      console.log('[JobMatch AI] AI response received');
+      console.log('[AutoJobMatch] AI response received');
 
       // Step 3 (C5): show the preview-and-confirm UI instead of writing
       // straight to the form. The user reviews each proposed answer and
@@ -3320,7 +3320,7 @@
       showAutofillPreview(answers, questionsForAI);
       setStatus('Review proposed answers and click Apply Selected.', 'info');
     } catch (err) {
-      console.error('[JobMatch AI] AutoFill error:', err);
+      console.error('[AutoJobMatch] AutoFill error:', err);
       setStatus('Error: ' + err.message, 'error');
     } finally {
       btn.disabled = false;
@@ -4978,7 +4978,7 @@
       // Only surface errors — successful init stays silent. The thrown
       // error gives us a console breadcrumb if the panel ever fails to
       // appear on a page in the wild.
-      console.error('[JobMatch AI] init error:', e && (e.stack || e.message || e));
+      console.error('[AutoJobMatch] init error:', e && (e.stack || e.message || e));
     }
     // Note: a previous version of this code had a MutationObserver +
     // setInterval that aggressively re-appended our hosts whenever a page
@@ -5005,7 +5005,7 @@
             if (window.__jobMatchDirectFill) {
               const directResult = await window.__jobMatchDirectFill(qaList, profile);
               totalFilled += directResult.filled;
-              console.log(`[JobMatch AI] iframe Pass 1 (direct): filled ${directResult.filled} fields`);
+              console.log(`[AutoJobMatch] iframe Pass 1 (direct): filled ${directResult.filled} fields`);
             }
 
             // ── PASS 2: AI fill for remaining fields ──
@@ -5033,7 +5033,7 @@
               return !val || val.trim().length === 0;
             });
 
-            console.log(`[JobMatch AI] iframe Pass 2 (AI): ${emptyQuestions.length} of ${questions.length} fields need AI (${filledLabels.size} labels filled by Pass 1)`);
+            console.log(`[AutoJobMatch] iframe Pass 2 (AI): ${emptyQuestions.length} of ${questions.length} fields need AI (${filledLabels.size} labels filled by Pass 1)`);
 
             if (emptyQuestions.length > 0) {
               const questionsForAI = emptyQuestions.map(q => {
@@ -5047,14 +5047,14 @@
               for (let i = 0; i < questionsForAI.length; i += BATCH_SIZE) {
                 const batch = questionsForAI.slice(i, i + BATCH_SIZE);
                 const batchNum = Math.floor(i / BATCH_SIZE) + 1;
-                console.log(`[JobMatch AI] iframe AI batch ${batchNum} (${batch.length} fields)`);
+                console.log(`[AutoJobMatch] iframe AI batch ${batchNum} (${batch.length} fields)`);
                 try {
                   const response = await sendMessage({ type: 'GENERATE_AUTOFILL', formFields: batch });
                   const answers = Array.isArray(response) ? response : (response.answers || []);
                   const { filled } = await fillFormFromAnswers(answers);
                   totalFilled += filled;
                 } catch (batchErr) {
-                  console.warn(`[JobMatch AI] iframe AI batch ${batchNum} failed: ${batchErr.message}. Retrying per field...`);
+                  console.warn(`[AutoJobMatch] iframe AI batch ${batchNum} failed: ${batchErr.message}. Retrying per field...`);
                   for (const field of batch) {
                     try {
                       const resp = await sendMessage({ type: 'GENERATE_AUTOFILL', formFields: [field] });
@@ -5069,7 +5069,7 @@
 
             sendResponse({ filled: totalFilled });
           } catch (err) {
-            console.error('[JobMatch AI] iframe autofill error:', err);
+            console.error('[AutoJobMatch] iframe autofill error:', err);
             sendResponse({ filled: 0, error: err.message });
           }
         })();

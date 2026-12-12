@@ -15,7 +15,7 @@
   // Logs leak Q&A answer content (gender/race/salary/etc) into the page's
   // DevTools console — never enable in shipped builds.
   const DEBUG = false;
-  const dbg = (...args) => { if (DEBUG) console.log('[JobMatch AI]', ...args); };
+  const dbg = (...args) => { if (DEBUG) console.log('[AutoJobMatch]', ...args); };
 
   // C3b — skip CSRF/tracking/honeypot fields. Fallback no-op if the helper
   // failed to load so we don't break direct-fill silently.

@@ -7,7 +7,7 @@ import { onActionClicked } from '../background/injection/toolbar';
 
 function reconcile(): void {
   reconcileAtsScripts().catch((e: unknown) => {
-    console.error('[JobMatch AI] ATS content-script registration failed:', e instanceof Error ? e.message : e);
+    console.error('[AutoJobMatch] ATS content-script registration failed:', e instanceof Error ? e.message : e);
   });
 }
 

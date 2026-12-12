@@ -1,6 +1,6 @@
 /**
  * @file aiService.js
- * @description AI provider abstraction layer for JobMatch AI.
+ * @description AI provider abstraction layer for AutoJobMatch.
  *
  * This module is the single point of contact for all AI API interactions within
  * the extension. It supports 10+ providers:
