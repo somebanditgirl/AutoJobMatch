@@ -35,6 +35,15 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
 14. **Cross-site** — visit a non-job page (e.g. github.com). Open DevTools
     console. Confirm no `[JobMatch AI]` logs leak. Confirm panel doesn't
     auto-open or auto-fill anything.
+15. **Settings survive an upgrade** — with an API key saved in v1.0.7 (or an
+    earlier build of this repo), load the new build. Profile → AI Settings
+    still shows the key, and Analyze still works. In the service worker's
+    DevTools console, `await chrome.storage.local.get('aiSettings')` returns
+    `{}` (the key now lives in IndexedDB).
+16. **Content scripts can't read settings** — on any job page, open DevTools,
+    pick the extension's content-script context in the console's context
+    dropdown, and run `await chrome.runtime.sendMessage({type: 'GET_SETTINGS'})`.
+    It returns `success: false` with "not allowed from a web page".
 
 ## Per-site sanity checks (do at least one of each per batch)
 
