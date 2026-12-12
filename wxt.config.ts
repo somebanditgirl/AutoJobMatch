@@ -39,7 +39,7 @@ export default defineConfig({
   manifestVersion: 3,
   // version / version_name come from package.json (the single source of truth).
   manifest: {
-    name: 'JobMatch AI – Smart Resume & Job Analyzer',
+    name: 'AutoJobMatch – Resume Match & Application Assistant',
     description:
       'Analyze job postings against your resume using AI. Get match scores, skill gap analysis, and auto-fill applications.',
     // scripting: inject the content scripts on a toolbar click (activeTab) and

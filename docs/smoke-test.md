@@ -1,4 +1,4 @@
-# JobMatch AI — Smoke Test Checklist
+# AutoJobMatch — Smoke Test Checklist
 
 Run after each refactor batch. ~5 minutes. Stop at the first failure and revert
 the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
@@ -10,7 +10,7 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
 
 ## Steps
 
-1. **Extension loads** — open `chrome://extensions`. JobMatch AI shows no errors.
+1. **Extension loads** — open `chrome://extensions`. AutoJobMatch shows no errors.
 2. **Panel opens** — visit a LinkedIn job posting. Nothing from the
    extension is on the page yet. Click the toolbar icon: the panel opens and
    the ★ button appears, no console errors. Click the icon again: the panel
@@ -36,8 +36,8 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
 13. **Resume slot switch** — switch from Resume 1 to Resume 2 in the panel.
     Click Analyze again. Score updates with the new resume's profile.
 14. **Cross-site** — visit a non-job page (e.g. github.com). Open DevTools
-    console. Confirm no `[JobMatch AI]` logs leak, and that the console's
-    context dropdown has no JobMatch AI content-script context: nothing is
+    console. Confirm no `[AutoJobMatch]` logs leak, and that the console's
+    context dropdown has no AutoJobMatch content-script context: nothing is
     injected until you click the toolbar icon.
 15. **Settings survive an upgrade** — with an API key saved in v1.0.7 (or an
     earlier build of this repo), load the new build. Profile → AI Settings

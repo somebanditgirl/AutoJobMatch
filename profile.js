@@ -1,6 +1,6 @@
 /**
  * @file profile.js
- * @description Manages the full-page Profile tab for the JobMatchAI Chrome extension.
+ * @description Manages the full-page Profile tab for the AutoJobMatch Chrome extension.
  *
  * Responsibilities:
  *   - Resume upload and text extraction (PDF via pdf.js, DOCX via mammoth)

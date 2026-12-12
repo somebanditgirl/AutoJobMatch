@@ -1,17 +1,19 @@
-# JobMatch AI
+# AutoJobMatch
+
+> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are the ones it inherited and ships today.
 
 **Smart Chrome Extension for Job Seekers** — Analyze any job posting against your resume, check H1B / PERM sponsorship history for the employer, get a match score and skill gap analysis, auto-fill applications, generate cover letters (with `.docx` / `.pdf` export), rewrite and tailor resume bullets, and track every job you apply to.
 
-[![Install from Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Install_Free-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/jobmatch-ai-%E2%80%93-smart-resum/pfdlaofmcbmjnljfiembdcadcjjnlcia?hl=en-US)
+AutoJobMatch isn't in the Chrome Web Store yet; build it from source (see [Installation](#installation-developer--local-build)). The store listing for the upstream project installs JobMatchAI, not this fork.
 
 ![Chrome](https://img.shields.io/badge/Chrome-MV3-brightgreen?logo=googlechrome&logoColor=white)
 ![AI Powered](https://img.shields.io/badge/AI-Powered-blueviolet)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
 <p align="center">
-  <img src="screenshots/panel-overview.png" alt="JobMatch AI side panel open on a Fireworks AI job posting, showing resume slots and action buttons" width="900">
+  <img src="screenshots/panel-overview.png" alt="AutoJobMatch side panel open on a Fireworks AI job posting, showing resume slots and action buttons" width="900">
 </p>
-<p align="center"><em>JobMatch AI panel open on a job posting — resume slot switcher, one-click Analyze, AutoFill, Cover Letter, Improve Resume Bullets, and more.</em></p>
+<p align="center"><em>AutoJobMatch panel open on a job posting — resume slot switcher, one-click Analyze, AutoFill, Cover Letter, Improve Resume Bullets, and more.</em></p>
 
 ---
 
@@ -68,7 +70,7 @@ A **Review before fill** panel then appears in the side panel listing every prop
 <p align="center">
   <img src="screenshots/autofill-form.png" alt="AutoFill in action on a Greenhouse form — panel showing score and action buttons, form fields completed with teal badges" width="900">
 </p>
-<p align="center"><em>AutoFill in action — form fields completed using your resume and saved Q&A answers. Teal "✦ Autofilled by JobMatch AI" badges mark every filled field after you confirm.</em></p>
+<p align="center"><em>AutoFill in action — form fields completed using your resume and saved Q&A answers.</em></p>
 
 Works with:
 - Standard text inputs and textareas
@@ -201,7 +203,7 @@ Switch between **Ocean Blue** (light), **Dark Mode**, and **Warm Amber** using t
 
 ## Where It Works
 
-JobMatch AI works on any website with a job posting. It has dedicated extraction and auto-fill support for the most widely used platforms:
+AutoJobMatch works on any website with a job posting. It has dedicated extraction and auto-fill support for the most widely used platforms:
 
 | Site | JD Extraction | Salary | Location | Auto-Fill |
 |------|:---:|:---:|:---:|:---:|
@@ -221,7 +223,7 @@ On SPAs like LinkedIn and Indeed, the extension detects navigation between job p
 
 ## AI Providers — Your Key, Your Data
 
-JobMatch AI uses your own AI API key and calls your chosen provider directly from the browser. Nothing passes through any external server. Your resume, your answers, and your API key are stored locally in Chrome's storage.
+AutoJobMatch uses your own AI API key and calls your chosen provider directly from the browser. Nothing passes through any external server. Your resume, your answers, and your API key are stored locally in the extension: API keys in an IndexedDB store that only the background service worker reads, never in storage that web pages or content scripts can reach.
 
 <p align="center">
   <img src="screenshots/ai-settings.png" alt="AI Settings page showing provider dropdown, API key input, model selection, temperature slider, and Test Connection button" width="900">
@@ -249,14 +251,14 @@ Supported providers — several with free tiers:
 
 - **🔄 Refresh models** — click the refresh button next to the model dropdown and the extension pulls the provider's **current** model list directly from their `/models` API. No more being stuck on a deprecated model id.
 - **Custom model entry** — every provider has a `Custom…` option so you can paste in any model id the provider supports, including brand-new ones.
-- **Per-provider API key memory** — JobMatch AI remembers one API key per provider. Switching providers auto-fills the right key, so you never have to paste it again. A "Clear saved keys" link in Settings wipes the lot.
+- **Per-provider API key memory** — AutoJobMatch remembers one API key per provider. Switching providers auto-fills the right key, so you never have to paste it again. A "Clear saved keys" link in Settings wipes the lot.
 
 ### Getting a Free Key (Cerebras Example)
 
 1. Go to [cloud.cerebras.ai](https://cloud.cerebras.ai) and sign up
 2. Go to **API Keys** in the dashboard
 3. Click **Create API Key** and copy it (starts with `csk-...`)
-4. Paste it into JobMatch AI's **AI Settings** tab — done
+4. Paste it into AutoJobMatch's **AI Settings** tab — done
 
 The same flow applies to every provider: sign up → find API Keys → create → paste into the extension.
 
@@ -295,11 +297,11 @@ Navigate to any job posting, click the **toolbar icon** to open the panel, and c
 
 ## Privacy
 
-- Your resume and API keys are stored **locally** in Chrome's storage — never sent to any server other than the AI provider you configured.
+- Your resume and API keys are stored **locally** in the extension — never sent to any server other than the AI provider you configured.
 - All AI analysis happens via direct API calls from your browser to your chosen provider.
 - No analytics, no tracking, no data collection of any kind.
 
-Full privacy policy: [wadekarg.github.io/JobMatchAI/privacy-policy.html](https://wadekarg.github.io/JobMatchAI/privacy-policy.html)
+Full privacy policy: [`docs/privacy-policy.html`](./docs/privacy-policy.html)
 
 ---
 
@@ -307,7 +309,7 @@ Full privacy policy: [wadekarg.github.io/JobMatchAI/privacy-policy.html](https:/
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/wadekarg/JobMatchAI.git
+   git clone https://github.com/somebanditgirl/AutoJobMatch.git
    ```
 2. Install dependencies and build (Node 22 or later):
    ```bash
@@ -326,7 +328,7 @@ After changing code, run `npm run build` again and click the reload icon on the 
 ## Project Structure
 
 ```
-JobMatchAI/
+AutoJobMatch/
 ├── wxt.config.ts            # Build config; generates the MV3 manifest
 ├── src/entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker)
 ├── background.js            # Legacy service worker: message routing, AI calls, caching
@@ -347,16 +349,16 @@ JobMatchAI/
 
 ## Contributing
 
-JobMatch AI is free and open source — built to help job seekers spend less time on repetitive tasks and more time landing the right role. Contributions are welcome.
+AutoJobMatch is free and open source — built to help job seekers spend less time on repetitive tasks and more time landing the right role. Contributions are welcome.
 
 1. Fork the repo
 2. Create a feature branch: `git checkout -b feature/my-improvement`
 3. Commit your changes and open a Pull Request
 
-Have an idea but not sure where to start? Open an [issue](https://github.com/wadekarg/JobMatchAI/issues).
+Have an idea but not sure where to start? Open an [issue](https://github.com/somebanditgirl/AutoJobMatch/issues).
 
 ---
 
 ## License
 
-MIT
+MIT. AutoJobMatch is derived from [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), which is published under the MIT License. The upstream project's copyright and license notice apply to the code inherited from it.

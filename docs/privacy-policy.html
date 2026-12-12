@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JobMatch AI – How to Use & Privacy Policy</title>
+  <title>AutoJobMatch – How to Use & Privacy Policy</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -356,7 +356,7 @@
 <!-- ── Hero ──────────────────────────────────── -->
 <div class="hero">
   <div class="hero-inner">
-    <h1><span class="hero-logo">★</span> JobMatch AI</h1>
+    <h1><span class="hero-logo">★</span> AutoJobMatch</h1>
     <p>Smart Resume &amp; Job Analyzer for Chrome — analyze, autofill, and track every application.</p>
     <div class="hero-badges">
       <span class="hero-badge">🆓 Free Extension</span>
@@ -383,7 +383,7 @@
 
   <!-- Features overview -->
   <div class="section-heading">Everything in one side panel</div>
-  <div class="section-sub">JobMatch AI lives as a floating ★ button on every page. Click it to open the panel.</div>
+  <div class="section-sub">Click the AutoJobMatch toolbar button on a job posting to open the panel. It runs on a page only when you click it, or on job sites you turn on in Settings.</div>
 
   <div class="features-grid">
     <div class="feature-card">
@@ -403,13 +403,8 @@
     </div>
     <div class="feature-card">
       <div class="feature-icon">✍️</div>
-      <h3>Resume Improver + Bullet Bank</h3>
-      <p>Rewrite bullets to match each job, and reuse your real bullets from a bank — auto-ingested from your resume, AI-tagged, ranked per posting.</p>
-    </div>
-    <div class="feature-card">
-      <div class="feature-icon">💼</div>
-      <h3>LinkedIn Profile Optimizer</h3>
-      <p>Import your profile via LinkedIn's own "Save to PDF" or data export and get per-section, per-role suggestions. Never touches linkedin.com.</p>
+      <h3>Resume Improver</h3>
+      <p>Rewrite your resume bullets to match each job, or describe something you did and get a polished bullet for it.</p>
     </div>
     <div class="feature-card">
       <div class="feature-icon">📄</div>
@@ -467,8 +462,8 @@
       <div class="step-num">1</div>
       <div class="step-body">
         <h3><span class="step-icon">🧩</span> Install the extension</h3>
-        <p>Install JobMatch AI from the Chrome Web Store. Once installed, a small <strong>★ star button</strong> will appear floating on every page you visit.</p>
-        <p>Click it to open the side panel. You can drag it anywhere on the screen.</p>
+        <p>AutoJobMatch isn’t in the Chrome Web Store yet. Build it from source and load it unpacked, following the <a href="https://github.com/somebanditgirl/AutoJobMatch#installation-developer--local-build" target="_blank" rel="noopener">installation steps</a>, then pin it from the puzzle icon in the Chrome toolbar.</p>
+        <p>On a job posting, click the toolbar button to open the side panel. Click it again to close it.</p>
       </div>
     </div>
 
@@ -488,7 +483,7 @@
         <h3><span class="step-icon">🔑</span> Add your AI API key in Settings</h3>
         <p>Click <strong>Settings</strong> in the panel. Choose an AI provider and paste your API key.</p>
         <p>Several providers offer generous free tiers — enough for dozens of job analyses and cover letters with no cost. Links to get a free key are shown next to each provider in the Settings page.</p>
-        <div class="step-tip">💡 Your API key is stored only on your device. It is never sent to any server we operate — only directly to the provider's API when you trigger an action.</div>
+        <div class="step-tip">💡 Your API key is stored only on your device. AutoJobMatch has no server; the key goes only directly to the provider's API when you trigger an action.</div>
       </div>
     </div>
 
@@ -506,7 +501,7 @@
       <div class="step-num">5</div>
       <div class="step-body">
         <h3><span class="step-icon">🔍</span> Analyze any job posting</h3>
-        <p>Navigate to any job posting on LinkedIn, Indeed, Greenhouse, Lever, Workday, or any other job site. Click the ★ button to open the panel and press <strong>Analyze Job</strong>.</p>
+        <p>Navigate to any job posting on LinkedIn, Indeed, Greenhouse, Lever, Workday, or any other job site. Click the toolbar button to open the panel and press <strong>Analyze Job</strong>.</p>
         <p>Within seconds you'll see your <strong>match score</strong>, matching skills, missing skills, recommendations, insights, ATS keywords from the posting, and — when the page mentions visa sponsorship — live <strong>H1B / PERM approval data</strong> for the employer.</p>
         <div class="step-tip">💡 Results are cached — revisiting the same job won't use another API call. Click <strong>Re-Analyze</strong> if the job changed or you updated your resume.</div>
       </div>
@@ -518,7 +513,6 @@
         <h3><span class="step-icon">⚡</span> AutoFill the application form</h3>
         <p>When you're on the actual application form (sometimes a separate page or an embedded iframe), click <strong>AutoFill Application</strong> in the panel.</p>
         <p>The extension scans every field — including fields inside iframes — fills what it can directly from your profile and Q&amp;A answers, then uses AI for any remaining fields.</p>
-        <p>Every filled field is marked with a small <strong>★ Autofilled badge</strong> so you can spot them quickly.</p>
         <div class="step-warn">⚠️ Always review every autofilled field before submitting. A warning reminder appears in the panel after each autofill. AI answers may not always be correct.</div>
       </div>
     </div>
@@ -533,7 +527,6 @@
           <li>Edit the rewritten version directly in the panel</li>
           <li>Click ↻ to regenerate with a different angle</li>
           <li>Toggle skill chips to include or exclude specific skills from the rewrite</li>
-          <li>Pull in ranked bullets from your <strong>Bullet Bank</strong> — your own past bullets, tagged by skill and ranked against this posting</li>
           <li>Check/uncheck bullets to include them in the tailored resume download</li>
         </ul>
         <div class="step-tip">💡 You can also add brand-new bullets from scratch using the custom bullet generator at the bottom — describe what you did in plain language and the AI polishes it.</div>
@@ -556,15 +549,6 @@
         <h3><span class="step-icon">📌</span> Track your applications</h3>
         <p>Every job you analyze is saved to the <strong>Job tracker</strong> automatically, and when you submit an application the extension usually detects it and marks the job as applied on its own — there's also a <strong>Mark as Applied</strong> button for when it can't. Land back on a job you've already done and a banner tells you when you applied.</p>
         <p>In the tracker you can set the <strong>application status</strong> (Applied → Recruiter reached out → In interview → Offer), add notes, follow-up dates and priorities, search and filter everything, export it all to CSV, and read the <strong>insights</strong>: weekly activity, callback rate by role and score, which sources actually convert, and how much tailoring lifts your score.</p>
-      </div>
-    </div>
-
-    <div class="step">
-      <div class="step-num">10</div>
-      <div class="step-body">
-        <h3><span class="step-icon">💼</span> Optimize your LinkedIn profile (optional)</h3>
-        <p>Open the <strong>LinkedIn</strong> tab in the workspace and import your profile using LinkedIn's own <strong>"Save to PDF"</strong> (on your profile: More → Save to PDF), the data-export ZIP, or plain paste. The extension never touches linkedin.com itself.</p>
-        <p>You'll get a LinkedIn-style preview you can edit in place, plus per-section and per-role improvement suggestions grounded in your resume and targeted at the jobs you actually apply to.</p>
       </div>
     </div>
 
@@ -613,12 +597,11 @@
   <div class="hobby-card">
     <div class="hobby-emoji">🛠️</div>
     <div class="hobby-body">
-      <h3>Built as a hobby project</h3>
-      <p>JobMatch AI is developed and maintained by one person in their spare time. It's completely free and open source. The easiest way to reach the developer is the <strong>contact form on the extension's About page</strong> — queries are typically answered within two weeks. Bugs, feature ideas, and code contributions are equally welcome on GitHub.</p>
+      <h3>Open source, and a fork</h3>
+      <p>AutoJobMatch is free and open source. It started as a fork of <a href="https://github.com/wadekarg/JobMatchAI" target="_blank" rel="noopener">JobMatchAI</a> by wadekarg and is maintained separately. Bugs, feature ideas and code contributions are welcome on GitHub.</p>
       <div class="hobby-btns">
-        <a class="hobby-btn hobby-btn-primary" href="https://github.com/wadekarg/JobMatchAI/issues/new?template=bug_report.md" target="_blank" rel="noopener">🐛 Report a Bug</a>
-        <a class="hobby-btn hobby-btn-secondary" href="https://github.com/wadekarg/JobMatchAI/issues/new?template=feature_request.md" target="_blank" rel="noopener">💡 Request a Feature</a>
-        <a class="hobby-btn hobby-btn-secondary" href="https://github.com/wadekarg/JobMatchAI" target="_blank" rel="noopener">⭐ View on GitHub</a>
+        <a class="hobby-btn hobby-btn-primary" href="https://github.com/somebanditgirl/AutoJobMatch/issues/new" target="_blank" rel="noopener">🐛 Report a Bug</a>
+        <a class="hobby-btn hobby-btn-secondary" href="https://github.com/somebanditgirl/AutoJobMatch" target="_blank" rel="noopener">⭐ View on GitHub</a>
       </div>
     </div>
   </div>
@@ -634,31 +617,28 @@
 <div class="page">
 
   <div class="meta">
-    <strong>Privacy Policy</strong> &nbsp;·&nbsp; Last updated: September 7, 2026 &nbsp;·&nbsp; Extension version 1.5.5
+    <strong>Privacy Policy</strong> &nbsp;·&nbsp; Last updated: December 12, 2026 &nbsp;·&nbsp; Extension version 1.0.7
   </div>
 
   <div class="highlight-box">
-    🔒 Short version: Your resume and personal data stay on your device. AI analysis goes directly from your browser to the provider you configure with your own key. The only things our own server ever receives are an employer name for public H1B lookups, and feedback you explicitly choose to send us.
+    🔒 Short version: Your resume and personal data stay on your device. AutoJobMatch has no server of its own. AI analysis goes directly from your browser to the provider you configure with your own key. The only other request is an employer name sent to a public H1B lookup run by the upstream JobMatchAI project.
   </div>
 
   <div class="policy-section">
     <h2><span class="ph">📋</span> 1. What This Extension Does</h2>
-    <p>JobMatch AI is a Chrome browser extension that helps job seekers analyze job postings against their resume with a transparent match score, look up an employer's H1B / PERM sponsorship history, auto-fill job applications, generate cover letters (with <code>.docx</code> / <code>.pdf</code> export), improve and tailor resume bullets with a reusable bullet bank, download tailored resumes, optimize their LinkedIn profile from an export they provide, and track applications in a job tracker. All processing happens locally in your browser, through the AI API provider you select and configure, or through the small endpoints described in Sections 3 and 4.</p>
+    <p>AutoJobMatch is a Chrome browser extension that helps job seekers analyze job postings against their resume with a transparent match score, look up an employer's H1B / PERM sponsorship history, auto-fill job applications, generate cover letters (with <code>.docx</code> / <code>.pdf</code> export), improve and tailor resume bullets, download tailored resumes, and track applications in a job tracker. All processing happens locally in your browser, through the AI API provider you select and configure, or through the H1B lookup described in Section 3.</p>
   </div>
 
   <div class="policy-section">
     <h2><span class="ph">💾</span> 2. Data We Collect and Store</h2>
-    <p>JobMatch AI stores the following data <strong>locally on your device</strong> using Chrome's built-in <code>chrome.storage.local</code> API. This data never leaves your device except as described in Sections 3 and 4.</p>
+    <p>AutoJobMatch stores the following data <strong>locally on your device</strong>, in Chrome's <code>chrome.storage.local</code> and, for API keys, in an IndexedDB database that belongs to the extension. This data never leaves your device except as described in Section 3.</p>
     <ul>
       <li><strong>Resume data</strong> — your name, contact info, skills, work experience, education, and any other content from your uploaded resume (PDF or DOCX). If you upload a DOCX file, the raw file bytes are also stored locally to enable tailored resume generation.</li>
       <li><strong>Q&amp;A answers</strong> — pre-configured answers to common job application questions (work authorization, demographics, salary expectations, etc.).</li>
-      <li><strong>AI provider settings</strong> — the provider you selected, your API key, chosen model, temperature, and any custom model id you typed in. As a convenience, JobMatch AI also remembers one API key per provider so switching providers auto-fills the right key. All of this is stored locally and only transmitted to the AI provider's own servers. A "Clear saved keys" link in Settings wipes the remembered keys at any time.</li>
-      <li><strong>Theme preference</strong> — your chosen theme (Ocean or Graphite) so it persists across sessions.</li>
+      <li><strong>AI provider settings</strong> — the provider you selected, your API key, chosen model, temperature, and any custom model id you typed in. As a convenience, AutoJobMatch also remembers one API key per provider so switching providers auto-fills the right key. All of this is stored locally, in the extension’s IndexedDB database rather than <code>chrome.storage.local</code>, and only transmitted to the AI provider's own servers. A "Clear saved keys" link in Settings wipes the remembered keys at any time.</li>
       <li><strong>Job analysis cache</strong> — analysis results for recently viewed job postings, stored to avoid redundant API calls (automatically trimmed).</li>
       <li><strong>H1B / PERM data cache</strong> — recently fetched employer sponsorship data is cached locally to avoid redundant lookups. No personal information about you is stored in this cache — only public employer-level approval counts.</li>
       <li><strong>Job tracker data</strong> — the jobs you've analyzed, saved, or applied to, including job title, company, location, salary, match score, the job URL, and any tracking details you set: application status, notes, follow-up dates, priorities.</li>
-      <li><strong>Bullet bank</strong> — resume bullet points ingested from your own uploaded resume, together with the skill tags the AI assigns them, kept per resume profile so they can be reused across applications.</li>
-      <li><strong>LinkedIn profile import</strong> — if you use the LinkedIn Profile Optimizer, the profile text you provide (via LinkedIn's "Save to PDF", its data-export ZIP, or pasting) and the improvement suggestions generated for it are stored locally. See Section 5.</li>
       <li><strong>Resume bullet preferences</strong> — your per-bullet skill inclusion and exclusion choices when using the Resume Bullet Improver. These are used only to guide AI generation.</li>
       <li><strong>Tailored resume counter</strong> — a simple integer used to generate unique filenames for downloaded resumes. No resume content is stored in this counter.</li>
     </ul>
@@ -672,65 +652,50 @@
       <li><strong>AutoFill Application</strong> — sends detected form field labels and your resume/Q&amp;A profile to generate answers.</li>
       <li><strong>Generate Cover Letter</strong> — sends the job description and your resume profile to generate a tailored cover letter.</li>
       <li><strong>Improve Resume Bullets</strong> — sends individual resume bullet points, the job description, and your skill inclusion/exclusion preferences so the AI respects which skills to reference or avoid.</li>
-      <li><strong>Bullet Bank tagging and ranking</strong> — sends your own resume bullets to tag them with the skills they demonstrate, and ranks them against the job description of the posting you're viewing.</li>
-      <li><strong>LinkedIn profile analysis</strong> — sends the LinkedIn profile text you provided, together with your resume profile and the jobs you've applied to, to generate section-by-section improvement suggestions (see Section 5).</li>
       <li><strong>Generate Tailored Resume</strong> — uses locally stored bullet improvements to edit your DOCX file. No additional AI call is made at download time.</li>
       <li><strong>Add Custom Bullet</strong> — sends your rough description, target role, job description, and skill preferences to generate a polished bullet point.</li>
     </ul>
-    <p>This data is sent directly from your browser to the AI provider — <strong>it does not pass through any server operated by JobMatch AI</strong>. The AI provider's own privacy policy governs how they handle this data.</p>
+    <p>This data is sent directly from your browser to the AI provider — <strong>it does not pass through any server operated by AutoJobMatch</strong>. The AI provider's own privacy policy governs how they handle this data.</p>
 
     <p>One additional, AI-independent outbound request is made:</p>
     <ul>
-      <li><strong>H1B / PERM sponsorship lookup</strong> — when a job page mentions sponsorship-related phrases, the extension sends the <strong>employer name only</strong> to a small Cloudflare Worker (<code>jobmatchai-h1b.wadekargajanan.workers.dev</code>) that returns aggregate sponsorship data sourced from <strong>public USCIS and DOL OFLC datasets</strong>. The worker logs no personally identifying information and never receives your resume, profile, API key, or browsing history — only the employer name being looked up.</li>
+      <li><strong>H1B / PERM sponsorship lookup</strong> — when a job page mentions sponsorship-related phrases, the extension sends the <strong>employer name only</strong> to a small Cloudflare Worker (<code>jobmatchai-h1b.wadekargajanan.workers.dev</code>), operated by the maintainer of the upstream JobMatchAI project rather than by AutoJobMatch, that returns aggregate sponsorship data sourced from <strong>public USCIS and DOL OFLC datasets</strong>. According to its operator, the worker logs no personally identifying information. It never receives your resume, profile, API key, or browsing history — only the employer name being looked up.</li>
     </ul>
 
-    <p><strong>No JobMatch AI server receives, stores, or processes your resume, profile, API key, or AI prompts.</strong> The H1B lookup endpoint is a stateless public-data proxy. The only data our server ever stores is feedback you explicitly choose to send, described in Section 4.</p>
+    <p><strong>AutoJobMatch has no server. Nothing operated by AutoJobMatch receives, stores, or processes your resume, profile, API key, or AI prompts.</strong></p>
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">💬</span> 4. Feedback You Choose to Send</h2>
-    <p>The extension's <strong>About page contains a contact form</strong>, and when you uninstall the extension an optional <strong>goodbye page</strong> opens where you can tell us why you left. Both are entirely optional — <strong>nothing is ever sent unless you press Send</strong>, and the goodbye page can simply be closed.</p>
-    <p>If you do send feedback, the following is transmitted to and stored on a server operated by the developer (a Cloudflare Worker with a small database), so that we can read it and reply:</p>
-    <ul>
-      <li><strong>Your name and email</strong> — required on the contact form so we can respond; optional on the uninstall page (anonymous uninstall feedback is accepted).</li>
-      <li><strong>Your message</strong>, the feedback category, the extension version, and the name of the AI provider you use (never the key) — the last two purely to help diagnose issues.</li>
-      <li><strong>A salted, one-way hash of your IP address</strong> — kept only for spam rate-limiting. Your actual IP address is not stored, and the hash cannot be reversed into it.</li>
-    </ul>
-    <p>Feedback is used solely to respond to you and improve the extension. It is never sold, shared, or used for marketing. To have your feedback deleted, email the address you used it from or open a GitHub issue, and it will be removed.</p>
+    <h2><span class="ph">💬</span> 4. Feedback</h2>
+    <p>AutoJobMatch has no contact form, no uninstall survey, and no feedback server. To report a problem, open a GitHub issue (Section 12). Anything you write there is public and governed by GitHub's own policies.</p>
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">💼</span> 5. LinkedIn Profile Optimizer</h2>
-    <p>The LinkedIn optimizer works <strong>only on data you hand it yourself</strong>: your own profile exported via LinkedIn's built-in "Save to PDF" or "Get a copy of your data" features, or text you paste in. The extension <strong>never logs in to, reads, scrapes, or automates linkedin.com</strong> in any way.</p>
-    <p>Your imported profile and its suggestions are stored locally on your device (Section 2) and sent only to the AI provider you configured when you click Improve (Section 3). You can delete the imported profile at any time from the LinkedIn tab.</p>
-  </div>
-
-  <div class="policy-section">
-    <h2><span class="ph">🚫</span> 6. Data We Do NOT Collect</h2>
+    <h2><span class="ph">🚫</span> 5. Data We Do NOT Collect</h2>
     <ul>
       <li>We do <strong>not</strong> collect analytics, usage statistics, or telemetry of any kind.</li>
       <li>We do <strong>not</strong> track which job sites you visit.</li>
       <li>We do <strong>not</strong> share any data with advertisers or data brokers.</li>
       <li>We do <strong>not</strong> have access to your Chrome browsing history.</li>
-      <li>We do <strong>not</strong> transmit your resume or personal information to any server we operate — the only exception is feedback you explicitly submit (Section 4).</li>
+      <li>We do <strong>not</strong> operate any server, so your resume and personal information are never sent to one.</li>
       <li>We do <strong>not</strong> store or log data from AI provider responses beyond what is shown in the extension UI and cached locally.</li>
-      <li>We do <strong>not</strong> log the contents of feedback messages in server logs — they go straight to the database described in Section 4.</li>
     </ul>
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">🔐</span> 7. Permissions Used and Why</h2>
+    <h2><span class="ph">🔐</span> 6. Permissions Used and Why</h2>
     <ul>
       <li><strong>storage</strong> — to save your resume profile, Q&amp;A answers, settings, job history, and analysis cache locally on your device.</li>
-      <li><strong>activeTab</strong> — to read the job description and detect form fields on the current tab when you click Analyze Job or AutoFill.</li>
+      <li><strong>activeTab</strong> and <strong>scripting</strong> — when you click the toolbar button, to load the panel into that tab only, so it can read the job description and detect form fields. Nothing runs on a page you haven’t clicked on, apart from the job sites you turn on (below).</li>
       <li><strong>webNavigation</strong> — to detect all frames (including iframes) within a tab, required to autofill job application forms embedded in third-party iframes (e.g. Greenhouse, Lever).</li>
-      <li><strong>Host permissions</strong> (specific AI provider domains + the JobMatch AI worker) — to make direct API calls from your browser to (1) the AI provider you select (only that provider is ever contacted for AI), and (2) the Cloudflare Worker described in Sections 3 and 4, contacted only to look up H1B / PERM sponsorship data for the employer on the current page, and to deliver feedback you explicitly submit.</li>
+      <li><strong>Host permissions</strong> (specific AI provider domains + the H1B lookup worker) — to make direct API calls from your browser to (1) the AI provider you select (only that provider is ever contacted for AI), and (2) the Cloudflare Worker described in Section 3, contacted only to look up H1B / PERM sponsorship data for the employer on the current page.</li>
+      <li><strong>Optional job-site permissions</strong> (Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters) — off by default. If you turn one on in Settings, Chrome asks you to approve it, and the panel then loads on that job site without a click. You can turn it off again in Settings.</li>
     </ul>
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">🗝️</span> 8. Your API Key</h2>
-    <p>Your AI provider API key is stored locally in <code>chrome.storage.local</code> on your device. It is only ever sent to the API endpoint of the provider you selected — never to any other server. We recommend:</p>
+    <h2><span class="ph">🗝️</span> 7. Your API Key</h2>
+    <p>Your AI provider API key is stored locally on your device, in an IndexedDB database that only the extension’s background service worker reads. Web pages, and the scripts the extension runs on job pages, cannot read it. It is only ever sent to the API endpoint of the provider you selected — never to any other server. We recommend:</p>
     <ul>
       <li>Using an API key with only the minimum permissions required by your provider.</li>
       <li>Rotating your API key periodically, especially if you suspect it may have been exposed.</li>
@@ -739,39 +704,38 @@
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">📁</span> 9. Resume File Storage</h2>
+    <h2><span class="ph">📁</span> 8. Resume File Storage</h2>
     <p>If you upload a DOCX resume, the raw file bytes are stored locally in <code>chrome.storage.local</code> to enable the Tailored Resume feature, which edits your DOCX file directly in the browser without sending the raw file to any server. PDF resumes are parsed for text only; the raw PDF bytes are not stored.</p>
     <p>You can remove your stored resume at any time with the <strong>Delete resume</strong> button on the Profile page within the extension, or by removing the extension entirely.</p>
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">🗑️</span> 10. How to Delete Your Data</h2>
-    <p>All data stored by JobMatch AI can be deleted at any time:</p>
+    <h2><span class="ph">🗑️</span> 9. How to Delete Your Data</h2>
+    <p>All data stored by AutoJobMatch can be deleted at any time:</p>
     <ul>
-      <li><strong>Individual data</strong> — delete your resume, LinkedIn import, Q&amp;A answers, tracker entries, or settings from within the extension's workspace pages.</li>
-      <li><strong>Feedback you sent us</strong> — request deletion by email or GitHub issue (Section 4).</li>
-      <li><strong>All data</strong> — go to <code>chrome://extensions</code> → JobMatch AI → click the three-dot menu → <strong>Remove extension</strong>. This deletes all locally stored data immediately.</li>
+      <li><strong>Individual data</strong> — delete your resume, Q&amp;A answers, tracker entries, or settings from within the extension's workspace pages.</li>
+      <li><strong>All data</strong> — go to <code>chrome://extensions</code> → AutoJobMatch → click the three-dot menu → <strong>Remove extension</strong>. This deletes all locally stored data immediately.</li>
       <li>Alternatively, go to <code>chrome://settings/siteData</code>, search for the extension, and clear its storage.</li>
     </ul>
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">👶</span> 11. Children's Privacy</h2>
-    <p>JobMatch AI is intended for use by adults seeking employment. We do not knowingly collect any information from children under the age of 13.</p>
+    <h2><span class="ph">👶</span> 10. Children's Privacy</h2>
+    <p>AutoJobMatch is intended for use by adults seeking employment. We do not knowingly collect any information from children under the age of 13.</p>
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">📝</span> 12. Changes to This Policy</h2>
+    <h2><span class="ph">📝</span> 11. Changes to This Policy</h2>
     <p>If we make material changes to this privacy policy, we will update the "Last updated" date at the top of this page. Continued use of the extension after any changes constitutes acceptance of the updated policy.</p>
   </div>
 
   <div class="policy-section">
-    <h2><span class="ph">✉️</span> 13. Contact & About</h2>
-    <p>JobMatch AI is a <strong>personal hobby project</strong> — built and maintained by one person in their spare time. There is no company, no support team, and no paid tier. It is completely free and open source.</p>
-    <p>If you have questions about this privacy policy, found a bug, or want to request a feature, use the <strong>contact form on the extension's About page</strong> (the developer aims to respond within two weeks) or GitHub:</p>
+    <h2><span class="ph">✉️</span> 12. Contact &amp; About</h2>
+    <p>AutoJobMatch is a free, open-source fork of <a href="https://github.com/wadekarg/JobMatchAI" target="_blank" rel="noopener">JobMatchAI</a> by wadekarg, used under the MIT License. It is a separate project: the upstream maintainer does not support it, and the JobMatchAI store listing installs JobMatchAI, not AutoJobMatch.</p>
+    <p>If you have questions about this privacy policy, found a bug, or want to request a feature, open an issue on GitHub:</p>
     <div class="hobby-btns" style="margin-top:12px;">
-      <a class="hobby-btn hobby-btn-primary" href="https://github.com/wadekarg/JobMatchAI/issues/new" target="_blank" rel="noopener">🐛 Open an Issue</a>
-      <a class="hobby-btn hobby-btn-secondary" href="https://github.com/wadekarg/JobMatchAI" target="_blank" rel="noopener">⭐ View on GitHub</a>
+      <a class="hobby-btn hobby-btn-primary" href="https://github.com/somebanditgirl/AutoJobMatch/issues/new" target="_blank" rel="noopener">🐛 Open an Issue</a>
+      <a class="hobby-btn hobby-btn-secondary" href="https://github.com/somebanditgirl/AutoJobMatch" target="_blank" rel="noopener">⭐ View on GitHub</a>
     </div>
   </div>
 
@@ -781,9 +745,9 @@
 
 <!-- ── Footer ─────────────────────────────────── -->
 <footer>
-  © 2026 JobMatch AI &nbsp;·&nbsp;
-  <a href="https://github.com/wadekarg/JobMatchAI" target="_blank" rel="noopener">GitHub</a> &nbsp;·&nbsp;
-  Open Source – MIT License &nbsp;·&nbsp;
+  AutoJobMatch &nbsp;·&nbsp;
+  <a href="https://github.com/somebanditgirl/AutoJobMatch" target="_blank" rel="noopener">GitHub</a> &nbsp;·&nbsp;
+  Open Source – MIT License &nbsp;·&nbsp; Fork of <a href="https://github.com/wadekarg/JobMatchAI" target="_blank" rel="noopener">JobMatchAI</a> &nbsp;·&nbsp;
   <a href="#" onclick="switchTab('privacy', document.querySelectorAll('.tab-btn')[1]); return false;">Privacy Policy</a>
 </footer>
 

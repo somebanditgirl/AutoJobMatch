@@ -1,6 +1,6 @@
 /**
  * @file background.js
- * @description Service worker for the JobMatchAI Chrome extension.
+ * @description Service worker for the AutoJobMatch Chrome extension.
  *
  * ROLE IN EXTENSION ARCHITECTURE
  * --------------------------------
@@ -459,7 +459,7 @@ async function handleDeleteJob(jobId) {
 // entries (higher than saved jobs) and deduplicated by URL.
 
 // ─── H1B lookup ──────────────────────────────────────────────────────────────
-// Hits the public JobMatch AI H1B endpoint
+// Hits the public H1B endpoint run by the upstream JobMatchAI project
 // (https://github.com/wadekarg/jobmatchai-h1b-data) and caches the response in
 // chrome.storage.local under jm_h1bCache. The endpoint logs nothing and the
 // data is U.S. public domain, so no privacy concerns. Fail-soft: any network
@@ -951,7 +951,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // schema-parsed copy of the message reaches a handler.
   const admission = admit(message, sender);
   if (!admission.ok) {
-    console.warn('[JobMatch AI] message rejected:', admission.reason, admission.type ?? '<unknown type>');
+    console.warn('[AutoJobMatch] message rejected:', admission.reason, admission.type ?? '<unknown type>');
     sendResponse({ success: false, error: rejectionError(admission.reason) });
     return false;
   }

@@ -1,5 +1,5 @@
 {
-  "name": "jobmatchai",
+  "name": "autojobmatch",
   "version": "1.0.7",
   "private": true,
   "description": "AutoJobMatch Chrome extension (MV3), built with WXT. Legacy plain-JS files ship alongside the bundled service worker while they migrate into src/.",
