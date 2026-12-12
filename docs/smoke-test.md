@@ -11,8 +11,10 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
 ## Steps
 
 1. **Extension loads** — open `chrome://extensions`. JobMatch AI shows no errors.
-2. **Panel opens** — visit a LinkedIn job posting. Click the floating ★ button.
-   Side panel appears, no console errors.
+2. **Panel opens** — visit a LinkedIn job posting. Nothing from the
+   extension is on the page yet. Click the toolbar icon: the panel opens and
+   the ★ button appears, no console errors. Click the icon again: the panel
+   closes.
 3. **Analyze** — click **Analyze Job**. Score appears within 30 s.
    Matching skills + missing skills + recommendations all render.
 4. **Re-analyze** — click **Re-Analyze**. New score replaces the old one.
@@ -23,7 +25,8 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
 8. **Generate Tailored Resume** — click. DOCX downloads. Open it — content
    matches what you saw on screen.
 9. **AutoFill** — open a Greenhouse job application form (any company on
-   `*.greenhouse.io`). Click **AutoFill Application**. Fields fill. No
+   `*.greenhouse.io`). Open the panel (toolbar icon, unless Greenhouse is on
+   under Job sites) and click **AutoFill Application**. Fields fill. No
    answer text (gender / salary / etc.) leaks into DevTools console.
 10. **Mark Applied** — click. Open Profile → Applied tab. Job appears.
 11. **SPA navigation** — on LinkedIn, click another job posting in the list.
@@ -33,17 +36,23 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
 13. **Resume slot switch** — switch from Resume 1 to Resume 2 in the panel.
     Click Analyze again. Score updates with the new resume's profile.
 14. **Cross-site** — visit a non-job page (e.g. github.com). Open DevTools
-    console. Confirm no `[JobMatch AI]` logs leak. Confirm panel doesn't
-    auto-open or auto-fill anything.
+    console. Confirm no `[JobMatch AI]` logs leak, and that the console's
+    context dropdown has no JobMatch AI content-script context: nothing is
+    injected until you click the toolbar icon.
 15. **Settings survive an upgrade** — with an API key saved in v1.0.7 (or an
     earlier build of this repo), load the new build. Profile → AI Settings
     still shows the key, and Analyze still works. In the service worker's
     DevTools console, `await chrome.storage.local.get('aiSettings')` returns
     `{}` (the key now lives in IndexedDB).
-16. **Content scripts can't read settings** — on any job page, open DevTools,
+16. **Content scripts can't read settings** — on any job page, click the
+    toolbar icon, open DevTools,
     pick the extension's content-script context in the console's context
     dropdown, and run `await chrome.runtime.sendMessage({type: 'GET_SETTINGS'})`.
     It returns `success: false` with "not allowed from a web page".
+17. **Job-site opt-in** — Profile → AI Settings → Job sites: turn on
+    Greenhouse and accept Chrome's prompt. Open a `*.greenhouse.io` job page:
+    the ★ button appears without clicking the toolbar icon. Turn Greenhouse
+    off, reload: it no longer appears.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

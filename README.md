@@ -185,9 +185,11 @@ Bookmark any job from the panel. The Saved tab shows score badges, company names
 
 ---
 
-### Draggable Floating Button
+### Runs Only Where You Ask
 
-The **★ button** that opens the panel can be dragged anywhere on the screen. Its position is saved and restored across page navigations — it stays where you put it.
+The extension doesn't run on a page until you click its **toolbar icon**. That loads it into the current tab and opens the panel. After that, a **★ button** appears that opens and closes the panel; drag it anywhere on the screen, and its position is remembered.
+
+To have it load automatically on applicant-tracking systems (Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters), turn them on under **AI Settings → Job sites**. Chrome asks you to confirm access to each one. This also covers application forms from those systems that are embedded in a company's own careers page.
 
 ---
 
@@ -264,7 +266,7 @@ The same flow applies to every provider: sign up → find API Keys → create �
 
 ### 1. Install and Open
 
-Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/jobmatch-ai-%E2%80%93-smart-resum/pfdlaofmcbmjnljfiembdcadcjjnlcia?hl=en-US), then click the toolbar icon or the **★ floating button** on any job page to open the panel.
+Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/jobmatch-ai-%E2%80%93-smart-resum/pfdlaofmcbmjnljfiembdcadcjjnlcia?hl=en-US), then click the toolbar icon on any job page to open the panel.
 
 ### 2. Configure AI
 
@@ -280,7 +282,7 @@ Go to **Q&A Answers** and click **Load Common US Job Application Questions** to 
 
 ### 5. Analyze a Job
 
-Navigate to any job posting, click the **★ button** to open the panel, and click **Analyze Job**. Your match score, insights, skill gaps, ATS keywords, and recommendations are ready in seconds.
+Navigate to any job posting, click the **toolbar icon** to open the panel, and click **Analyze Job**. Your match score, insights, skill gaps, ATS keywords, and recommendations are ready in seconds.
 
 ### 6. Apply
 

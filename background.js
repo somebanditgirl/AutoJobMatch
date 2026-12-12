@@ -1322,24 +1322,8 @@ async function forwardToActiveTab(message, options) {
 
 // ─── Toolbar icon click handler ──────────────────────────────────────────────
 //
-// With no default_popup in the manifest, clicking the toolbar icon fires
-// chrome.action.onClicked instead of opening a popup. We use this to send a
-// TOGGLE_PANEL message directly to the active tab's content script, giving
-// users a single-click toggle for the side panel.
-
-chrome.action.onClicked.addListener(async (tab) => {
-  if (tab.id) {
-    try {
-      // Target the top frame explicitly (frameId 0). Without this, the
-      // message broadcasts to every frame, including sandboxed iframes
-      // (e.g. reCAPTCHA badge) where the panel must not render.
-      await chrome.tabs.sendMessage(tab.id, { type: 'TOGGLE_PANEL' }, { frameId: 0 });
-    } catch (e) {
-      // Content script not loaded on this page (e.g. chrome:// pages)
-    }
-  }
-});
-
+// Moved to src/background/injection/toolbar.ts (P0.4): the click now injects
+// the content scripts on demand (activeTab) before toggling the panel.
 
 // ─── Extension install handler ───────────────────────────────────────────────
 

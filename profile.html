@@ -622,6 +622,13 @@
     }
     .muted-link:hover { text-decoration: underline; }
     #sModelCustom { margin-top: 6px; }
+  
+    /* Job sites (ATS opt-in) */
+    .ats-sites-intro { font-size: 13px; color: #64748b; margin: 0 0 12px; line-height: 1.5; }
+    .ats-site { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; font-weight: 400; cursor: pointer; }
+    .ats-site input { width: auto; margin: 0; }
+    .ats-site-name { font-weight: 600; min-width: 130px; }
+    .ats-site-hosts { font-size: 12px; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   </style>
 </head>
 <body>
@@ -842,6 +849,18 @@
         <button class="btn btn-secondary" id="saveSettingsBtn" style="margin-left:8px;">Save Settings</button>
         <div class="test-result" id="testResult"></div>
       </div>
+
+      <div class="card">
+        <h2>Job sites</h2>
+        <p class="ats-sites-intro">
+          JobMatch AI runs on a page only when you click its toolbar button.
+          Turn on an applicant-tracking system below to have it load
+          automatically on that system's job pages, including application
+          forms embedded in a company's own site. Chrome asks you to confirm
+          access to each one, and you can turn it off at any time.
+        </p>
+        <div id="atsSites"></div>
+      </div>
     </div>
   </div>
 
@@ -851,5 +870,6 @@
   <script src="libs/mammoth.browser.min.js"></script>
   <script src="libs/jszip.min.js"></script>
   <script src="profile.js"></script>
+  <script src="ats-settings.js"></script>
 </body>
 </html>
