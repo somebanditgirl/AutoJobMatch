@@ -133,8 +133,8 @@ const PROVIDERS = {
   // ── Google Gemini ─────────────────────────────────────────────────
   // Uses Google's own GenerativeLanguage REST API — NOT OpenAI-compatible.
   // Quirks:
-  //   - The API key is appended as a '?key=...' query parameter in the URL,
-  //     rather than being placed in an Authorization header.
+  //   - The API key is sent in the 'x-goog-api-key' header (not a Bearer
+  //     Authorization header, and never the '?key=' query parameter).
   //   - The model ID is embedded in the URL path, not in the request body.
   //   - Message roles use 'user' / 'model' (not 'user' / 'assistant').
   //   - Token limit field is 'maxOutputTokens' (not 'max_tokens').
@@ -436,9 +436,11 @@ export function parseGeminiModels(json) {
 }
 
 async function fetchGeminiModels(apiKey) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
+  // The key goes in a header, never the URL (AGENTS Hard Rule 7): URLs end
+  // up in logs, proxies and error messages.
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
     method: 'GET',
+    headers: { 'x-goog-api-key': apiKey },
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw httpError(res, 'Google Gemini');
@@ -886,8 +888,8 @@ async function fetchOpenAI(config, apiKey, messages, params) {
 // ─── Google Gemini adapter ──────────────────────────────────────────
 //
 // The Gemini GenerativeLanguage REST API differs from OpenAI in several ways:
-//   - The API key is passed as a URL query parameter (?key=...) rather than in
-//     a request header. No Authorization header is sent at all.
+//   - The API key is sent in the x-goog-api-key request header. No
+//     Authorization header is sent, and the key never goes in the URL.
 //   - The model ID is embedded in the URL path
 //     (e.g. /v1beta/models/gemini-2.5-flash:generateContent),
 //     not in the request body.
@@ -918,15 +920,16 @@ async function fetchGemini(config, apiKey, messages, params) {
   }));
 
   // Gemini's URL embeds both the model name and the action in the path.
-  // The API key is appended as a query parameter — no Authorization header used.
-  const url = `${config.endpoint}/${params.model}:generateContent?key=${apiKey}`;
+  // The API key goes in the x-goog-api-key header, never the URL (AGENTS
+  // Hard Rule 7): URLs end up in logs, proxies and error messages.
+  const url = `${config.endpoint}/${params.model}:generateContent`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 60000);
   try {
     const resp = await fetch(url, {
       method: 'POST',
       signal: controller.signal,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         contents,
         generationConfig: {
