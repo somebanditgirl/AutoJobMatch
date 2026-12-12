@@ -42,5 +42,8 @@ jobs:
         with:
           name: extension-chrome-mv3
           path: .output/*-chrome.zip
+          # upload-artifact@v4 skips dot-directories by default, and WXT
+          # writes its output to .output/.
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
