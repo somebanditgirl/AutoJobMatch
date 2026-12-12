@@ -1,14 +1,16 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
+import { ATS_ORIGINS } from './src/core/sources/atsHosts';
 
 // P0.1: the service worker is a WXT entrypoint (src/entrypoints/background.ts)
 // that bundles the legacy background.js and everything it imports. The legacy
 // page and content-script files still ship unchanged: they are copied
 // byte-for-byte to the same paths they had at the repo root, so the <script>
-// tags in profile.html and the content_scripts list below keep working. Files
-// leave this list as they move into src/ (strangler pattern, AGENTS §8).
+// tags in profile.html keep working and the worker can inject the content
+// scripts (src/shared/contentScripts.ts) by path. Files leave this list as
+// they move into src/ (strangler pattern, AGENTS §8).
 const LEGACY_FILES = [
-  // content scripts, in load order (they share globals)
+  // content scripts (injected on demand; load order is CONTENT_JS)
   'lib/urlKey.js',
   'lib/fieldFilter.js',
   'lib/visaPhrases.js',
@@ -40,7 +42,9 @@ export default defineConfig({
     name: 'JobMatch AI – Smart Resume & Job Analyzer',
     description:
       'Analyze job postings against your resume using AI. Get match scores, skill gap analysis, and auto-fill applications.',
-    permissions: ['storage', 'activeTab', 'webNavigation'],
+    // scripting: inject the content scripts on a toolbar click (activeTab) and
+    // register them for opted-in ATS hosts. No static <all_urls> injection.
+    permissions: ['storage', 'activeTab', 'scripting', 'webNavigation'],
     host_permissions: [
       'https://api.anthropic.com/*',
       'https://api.openai.com/*',
@@ -54,6 +58,9 @@ export default defineConfig({
       'https://api.cohere.com/*',
       'https://jobmatchai-h1b.wadekargajanan.workers.dev/*',
     ],
+    // ATS job sites, requested one by one when the user opts in
+    // (Profile → AI Settings → Job sites). See src/core/sources/atsHosts.ts.
+    optional_host_permissions: [...ATS_ORIGINS],
     action: {
       default_icon: {
         16: 'icons/icon16.png',
@@ -61,27 +68,6 @@ export default defineConfig({
         128: 'icons/icon128.png',
       },
     },
-    // Unchanged from v1.0.7 in this PR. Narrowing <all_urls> is P0.4.
-    content_scripts: [
-      {
-        matches: ['<all_urls>'],
-        js: ['lib/urlKey.js', 'lib/fieldFilter.js', 'lib/visaPhrases.js', 'directFill.js', 'content.js'],
-        css: ['styles.css'],
-        run_at: 'document_idle',
-        all_frames: true,
-      },
-    ],
-    web_accessible_resources: [
-      {
-        resources: [
-          'libs/pdf.min.js',
-          'libs/pdf.worker.min.js',
-          'libs/mammoth.browser.min.js',
-          'libs/jszip.min.js',
-        ],
-        matches: ['<all_urls>'],
-      },
-    ],
     icons: {
       16: 'icons/icon16.png',
       48: 'icons/icon48.png',
