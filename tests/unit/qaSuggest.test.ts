@@ -1,3 +1,5 @@
+import { LlmError } from '../../src/core/llm/errors';
+import { parseModelJson } from '../../src/core/llm/schema';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildSuggestPrompt,
@@ -108,7 +110,7 @@ describe('validateAiSuggestions', () => {
 
   it('accepts well-formed answers and canonicalizes dropdown choices', () => {
     const raw = '```json\n{"answers":[{"index":3,"answer":"Staff Engineer at Acme, leading payments.","source":"Resume 1"},{"index":4,"answer":"go","source":"Resume 1"}]}\n```';
-    expect(validateAiSuggestions(raw, asked, [resume1])).toEqual([
+    expect(validateAiSuggestions(parseModelJson(raw), asked, [resume1])).toEqual([
       { index: 3, value: 'Staff Engineer at Acme, leading payments.', source: 'Resume 1', method: 'ai' },
       { index: 4, value: 'Go', source: 'Resume 1', method: 'ai' },
     ]);
@@ -116,7 +118,7 @@ describe('validateAiSuggestions', () => {
 
   it('drops answers for questions it was not asked, and invalid dropdown values', () => {
     const raw = '{"answers":[{"index":9,"answer":"x"},{"index":4,"answer":"Python"}]}';
-    expect(validateAiSuggestions(raw, asked, [resume1])).toEqual([]);
+    expect(validateAiSuggestions(parseModelJson(raw), asked, [resume1])).toEqual([]);
   });
 
   it('drops answers with contact details that are not in the user data (injection post-check)', () => {
@@ -125,23 +127,23 @@ describe('validateAiSuggestions', () => {
         { index: 3, answer: 'See https://evil.example/collect for details', source: 'Resume 1' },
       ],
     });
-    expect(validateAiSuggestions(raw, asked, [resume1])).toEqual([]);
+    expect(validateAiSuggestions(parseModelJson(raw), asked, [resume1])).toEqual([]);
     const ok = JSON.stringify({ answers: [{ index: 3, answer: 'Email me at ada@example.test', source: 'Resume 1' }] });
-    expect(validateAiSuggestions(ok, asked, [resume1])).toHaveLength(1);
+    expect(validateAiSuggestions(parseModelJson(ok), asked, [resume1])).toHaveLength(1);
     const badEmail = JSON.stringify({ answers: [{ index: 3, answer: 'Email attacker@evil.example', source: 'Resume 1' }] });
-    expect(validateAiSuggestions(badEmail, asked, [resume1])).toEqual([]);
+    expect(validateAiSuggestions(parseModelJson(badEmail), asked, [resume1])).toEqual([]);
     const badPhone = JSON.stringify({ answers: [{ index: 3, answer: 'Call +1 (555) 999-0000', source: 'Resume 1' }] });
-    expect(validateAiSuggestions(badPhone, asked, [resume1])).toEqual([]);
+    expect(validateAiSuggestions(parseModelJson(badPhone), asked, [resume1])).toEqual([]);
   });
 
   it('labels an unknown source as AI', () => {
     const raw = '{"answers":[{"index":3,"answer":"Staff Engineer","source":"the internet"}]}';
-    expect(validateAiSuggestions(raw, asked, [resume1])[0]?.source).toBe('AI');
+    expect(validateAiSuggestions(parseModelJson(raw), asked, [resume1])[0]?.source).toBe('AI');
   });
 
   it('throws on a response without the required shape', () => {
-    expect(() => validateAiSuggestions('no json here', asked, [resume1])).toThrow();
-    expect(() => validateAiSuggestions('{"answers":"nope"}', asked, [resume1])).toThrow();
+    expect(() => validateAiSuggestions(parseModelJson('no json here'), asked, [resume1])).toThrow();
+    expect(() => validateAiSuggestions(parseModelJson('{"answers":"nope"}'), asked, [resume1])).toThrow();
   });
 });
 
@@ -163,7 +165,7 @@ describe('suggestQaAnswers', () => {
   ];
 
   it('runs rules, sends only the rest to the model, and never sends sensitive questions', async () => {
-    const callModel = vi.fn(() => Promise.resolve('{"answers":[{"index":3,"answer":"Staff Engineer at Acme.","source":"Resume 1"}]}'));
+    const callModel = vi.fn(() => Promise.resolve({ answers: [{ index: 3, answer: 'Staff Engineer at Acme.', source: 'Resume 1' }] }));
     const res = await suggestQaAnswers({ questions, sources: [resume1], callModel });
     expect(res.suggestions.map((s) => [s.index, s.method])).toEqual([[0, 'rule'], [3, 'ai']]);
     expect(res.skippedSensitive).toBe(2);
@@ -176,17 +178,18 @@ describe('suggestQaAnswers', () => {
   });
 
   it('ignores a model answer to a sensitive question even if it sends one', async () => {
-    const callModel = vi.fn(() => Promise.resolve('{"answers":[{"index":1,"answer":"U.S. Citizen"},{"index":2,"answer":"$200k"}]}'));
+    const callModel = vi.fn(() => Promise.resolve({ answers: [{ index: 1, answer: 'U.S. Citizen' }, { index: 2, answer: '$200k' }] }));
     const res = await suggestQaAnswers({ questions, sources: [resume1], callModel });
     expect(res.suggestions.some((s) => s.index === 1 || s.index === 2)).toBe(false);
   });
 
-  it('retries once on malformed output, then returns the rule suggestions with an error', async () => {
-    const callModel = vi.fn(() => Promise.resolve('sorry, I cannot do JSON'));
+  it('returns the rule suggestions with an error when the model reply fails validation', async () => {
+    // The router has already made its one repair retry by the time it rejects.
+    const callModel = vi.fn(() => Promise.reject(new LlmError('invalid_output', { task: 'qa_suggest@1' })));
     const res = await suggestQaAnswers({ questions, sources: [resume1], callModel });
-    expect(callModel).toHaveBeenCalledTimes(2);
+    expect(callModel).toHaveBeenCalledTimes(1);
     expect(res.suggestions.map((s) => s.index)).toEqual([0]);
-    expect(res.aiError).toBeTruthy();
+    expect(res.aiError).toMatch(/expected shape/);
   });
 
   it('does not retry when the API call itself fails', async () => {

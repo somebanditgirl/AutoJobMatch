@@ -75,3 +75,15 @@ export async function store(): Promise<UserData> {
   await ensureUserDataMigrated();
   return userData(dataDb());
 }
+
+// ── LLM router (P1.4) ─────────────────────────────────────────────────────
+// background.js calls runLlm() for every model call; the router validates
+// each reply against the task's schema (AGENTS §5.4).
+export { TASKS, dropdownTask, nullsToEmpty, DROPDOWN_SKIP } from '../core/llm/tasks';
+import { llm } from './llm/llm';
+import type { RunArgs } from './llm/router';
+import type { z } from 'zod';
+
+export function runLlm<S extends z.ZodType>(args: RunArgs<S>) {
+  return llm.run(args);
+}

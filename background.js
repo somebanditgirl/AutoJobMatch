@@ -19,7 +19,7 @@
  *
  * 2. AI operation handlers       — each handler loads the user's settings and
  *    profile from storage, builds the appropriate prompt via aiService.js, fires
- *    the AI call through callAI(), and returns a structured result. Handlers are
+ *    the AI call through the LLM router (runLlm), and returns a structured result. Handlers are
  *    intentionally kept thin: prompt construction lives in aiService.js and
  *    deterministic logic lives in deterministicMatcher.js.
  *
@@ -39,7 +39,8 @@
  *
  * DEPENDENCIES
  * ------------
- * - ./aiService.js            : prompt builders, callAI(), provider list, defaults
+ * - ./aiService.js            : prompt builders, provider list, defaults
+ * - src/background/llm/       : the LLM router (schemas, retries, timeouts)
  * - ./deterministicMatcher.js : rule-based dropdown matcher (avoids AI calls for
  *                               common field patterns like yes/no, gender, etc.)
  */
@@ -49,9 +50,7 @@
 import JSZip from './libs/jszip.esm.js';
 import { jsPDF } from './libs/jspdf.es.min.js';
 import {
-  callAI,           // Core function that sends a message array to the chosen AI provider
   PROVIDERS,        // Array of supported provider descriptors (id, name, models, …)
-  parseJSONResponse, // Strips markdown fences and JSON.parses an AI text response
   buildResumeParsePrompt,   // Builds the prompt that extracts structured data from raw resume text
   buildJobAnalysisPrompt,   // Builds the prompt that scores/analyses a JD against the user's profile
   buildAutofillPrompt,      // Builds the prompt that maps form fields to profile data
@@ -124,6 +123,11 @@ import {
   log,
   exportDebugLog,
   clearDebugLog,
+  runLlm,
+  TASKS,
+  dropdownTask,
+  nullsToEmpty,
+  DROPDOWN_SKIP,
 } from './src/background/legacyBridge';
 
 
@@ -156,6 +160,24 @@ async function getSettingsView() {
 }
 
 const AI_DEFAULTS = { provider: DEFAULT_PROVIDER, model: DEFAULT_MODEL, temperature: DEFAULT_TEMPERATURE };
+
+/**
+ * Runs one LLM task with the saved provider, model and key, and returns the
+ * schema-validated data. Pass `settings` when the caller has loaded them.
+ *
+ * @param {Object} task - From TASKS (or dropdownTask()).
+ * @param {Array<{role: string, content: string}>} messages
+ * @param {Object} [settings]
+ * @returns {Promise<Object>}
+ */
+async function askAI(task, messages, settings) {
+  const s = settings || await getSettings();
+  if (!s.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  const config = PROVIDERS[s.provider];
+  if (!config) throw new Error(`Unknown provider: ${s.provider}`);
+  const result = await runLlm({ task, messages, settings: s, config });
+  return result.data;
+}
 
 // A saved model the API has retired would 404 on every call. Swap in the
 // current default at read time; the next Save in Settings persists it.
@@ -226,8 +248,9 @@ async function getSavedJobs() {
 //   1. Load settings (and optionally profile / qaList) from storage.
 //   2. Guard: throw a user-readable error if a prerequisite is missing.
 //   3. Build the prompt via the appropriate helper from aiService.js.
-//   4. Fire callAI() with the configured provider, key, and options.
-//   5. Parse / validate the response and return plain data to the router.
+//   4. Run the task through the LLM router (askAI), which validates the reply
+//      against the task's Zod schema.
+//   5. Return plain data to the message router.
 //
 // Handlers are async and never call sendResponse themselves — the router wraps
 // their return values in the standard { success, data } envelope.
@@ -249,13 +272,8 @@ async function handleTestConnection() {
   // immediately with a clear message rather than letting the HTTP call fail.
   if (!settings.apiKey) throw new Error('No API key configured');
 
-  const messages = buildTestPrompt(); // Returns a minimal [{ role, content }] array
-  const result = await callAI(settings.provider, settings.apiKey, messages, {
-    model: settings.model,
-    temperature: 0,     // Deterministic — we only care about structural validity
-    maxTokens: 100      // Tiny budget: the test prompt expects a one-liner JSON reply
-  });
-  return parseJSONResponse(result);
+  await askAI(TASKS.testConnection, buildTestPrompt(), settings);
+  return { status: 'ok', message: 'Connection successful' };
 }
 
 /**
@@ -275,13 +293,9 @@ async function handleParseResume(rawText) {
   const settings = await getSettings();
   if (!settings.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
 
-  const messages = buildResumeParsePrompt(rawText);
-  const result = await callAI(settings.provider, settings.apiKey, messages, {
-    model: settings.model,
-    temperature: 0.1, // Very low temperature: we want factual extraction, not creativity
-    maxTokens: 4096   // Large ceiling to accommodate verbose resumes
-  });
-  return parseJSONResponse(result);
+  const profile = await askAI(TASKS.parseResume, buildResumeParsePrompt(rawText), settings);
+  // Missing fields may come back as null; the profile editor expects strings.
+  return nullsToEmpty(profile);
 }
 
 /**
@@ -297,7 +311,7 @@ async function handleSuggestQaAnswers(questions) {
   const sources = await getQaSources();
   const settings = await getSettings();
   const callModel = settings.apiKey
-    ? (messages) => callAI(settings.provider, settings.apiKey, messages, { model: settings.model, temperature: 0, maxTokens: 4096 })
+    ? (messages) => askAI(TASKS.qaSuggest, messages, settings)
     : undefined;
   const result = await suggestQaAnswers({ questions, sources, callModel });
   return { ...result, sources: sources.map((s) => s.label), aiAvailable: !!callModel };
@@ -376,11 +390,8 @@ async function handleAnalyzeJob(jobDescription, jobTitle, company) {
     : jobDescription;
 
   const messages = buildJobAnalysisPrompt(profile, truncatedJD, jobTitle, company);
-  const result = await callAI(settings.provider, settings.apiKey, messages, {
-    model: settings.model,
-    temperature: 0 // Analysis should be fully deterministic — no creative variation
-  });
-  const parsed = parseJSONResponse(result);
+  const parsed = nullsToEmpty(await askAI(TASKS.analyzeJob, messages, settings));
+  parsed.matchScore = Math.round(parsed.matchScore);
   // Annotate the result so the UI can inform the user that analysis was partial
   if (jobDescription.length > maxLen) parsed.jdTruncated = true;
   if (jobDescription.length > maxLen) parsed.truncated = true;
@@ -412,13 +423,8 @@ async function handleGenerateAutofill(formFields) {
   // Send ALL fields to AI — the prompt attaches Q&A hints to each field
   // so the AI knows exactly what answer to use for each question
   const messages = buildAutofillPrompt(profile, qaList, formFields);
-  const result = await callAI(settings.provider, settings.apiKey, messages, {
-    model: settings.model,
-    temperature: 0,
-    maxTokens: 4096
-  });
-  const parsed = parseJSONResponse(result);
-  return Array.isArray(parsed) ? parsed : (parsed.answers || []);
+  const { answers } = await askAI(TASKS.autofill, messages, settings);
+  return nullsToEmpty(answers);
 }
 
 /**
@@ -458,13 +464,10 @@ async function handleMatchDropdown(questionText, options) {
   if (!settings.apiKey) throw new Error('No API key configured.');
 
   const messages = buildDropdownMatchPrompt(profile, qaList, questionText, options);
-  const result = await callAI(settings.provider, settings.apiKey, messages, {
-    model: settings.model,
-    temperature: 0,   // Must be deterministic — selecting a wrong option is worse than null
-    maxTokens: 200    // The AI only needs to echo one option back; keep the budget small
-  });
-  // Strip surrounding quotes that some models include (e.g. "Yes" → Yes)
-  const aiChoice = result.trim().replace(/^["']|["']$/g, '');
+  // The schema limits the choice to these options or SKIP.
+  const { choice } = await askAI(dropdownTask(options), messages, settings);
+  if (choice === DROPDOWN_SKIP) return null;
+  const aiChoice = choice.trim();
 
   // ── Stage 3: Validate AI's choice exists in the actual options ───────────
   // Prevent the AI from returning a hallucinated / rephrased value that would
@@ -704,13 +707,8 @@ async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta) {
     : jobDescription;
 
   const messages = buildCoverLetterPrompt(profile, truncatedJD, analysis, jobMeta);
-  // Return the raw AI string — cover letters are prose, not JSON
-  const text = await callAI(settings.provider, settings.apiKey, messages, {
-    model: settings.model,
-    temperature: 0.4, // Moderate creativity: varied sentences without hallucinated facts
-    maxTokens: 700    // ~500 words — a standard single-page cover letter length
-  });
-  const result = { text };
+  const { coverLetter } = await askAI(TASKS.coverLetter, messages, settings);
+  const result = { text: coverLetter };
   if (jobDescription.length > maxLen) result.truncated = true;
   return result;
 }
@@ -723,9 +721,8 @@ async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta) {
  * bullets there is nothing to rewrite, and the AI would produce fabricated
  * content rather than reformulated real content.
  *
- * A try/catch around parseJSONResponse surfaces a clearer error message when
- * the AI response is truncated (which can happen with large profiles on models
- * that have low output token limits).
+ * The router validates the reply against TASKS.rewriteBullets' schema and
+ * reports a truncated reply as its own error.
  *
  * @async
  * @param {string}   jobDescription - Raw text of the target job posting.
@@ -752,19 +749,8 @@ async function handleRewriteBullets(jobDescription, missingSkills) {
   }
 
   const messages = buildBulletRewritePrompt(profile, jobDescription, missingSkills);
-  const result = await callAI(settings.provider, settings.apiKey, messages, {
-    model: settings.model,
-    temperature: 0.2, // Slight creativity to improve phrasing, but stay factually grounded
-    maxTokens: 4096   // Rewrites can be lengthy for candidates with many roles
-  });
-
-  // Wrap parseJSONResponse in a try/catch to convert cryptic parse failures into
-  // an actionable error message (model output token limits are the most common cause).
-  try {
-    return parseJSONResponse(result);
-  } catch (_) {
-    throw new Error('AI response was truncated or invalid. Try a model with a larger output limit.');
-  }
+  const { bullets } = await askAI(TASKS.rewriteBullets, messages, settings);
+  return nullsToEmpty(bullets);
 }
 
 // Note: extractParagraphText / replaceParagraphText / normalizeForMatch
@@ -1318,29 +1304,15 @@ const handlers = {
   'REWRITE_BULLETS': (msg) => handleRewriteBullets(msg.jobDescription, msg.missingSkills),
 
   'REWRITE_SINGLE_BULLET': async (msg) => {
-    const settings = await getSettings();
-    if (!settings.apiKey) throw new Error('No API key configured.');
     const messages = buildSingleBulletRewritePrompt(msg.originalBullet, msg.jobDescription, msg.missingSkills, msg.currentEdit, msg.excludedSkills);
-    const result = await callAI(settings.provider, settings.apiKey, messages, {
-      model: settings.model,
-      temperature: 0.4,
-      maxTokens: 512
-    });
-    return result.trim();
+    return (await askAI(TASKS.rewriteBullet, messages)).bullet;
   },
 
   'GENERATE_TAILORED_RESUME': (msg) => handleGenerateTailoredResume(msg.rewrittenBullets, msg.missingSkills, msg.customBullets),
 
   'GENERATE_CUSTOM_BULLET': async (msg) => {
-    const settings = await getSettings();
-    if (!settings.apiKey) throw new Error('No API key configured.');
     const messages = buildCustomBulletPrompt(msg.description, msg.targetRole, msg.jobDescription, msg.missingSkills, msg.excludedSkills);
-    const result = await callAI(settings.provider, settings.apiKey, messages, {
-      model: settings.model,
-      temperature: 0.3,
-      maxTokens: 512
-    });
-    return result.trim();
+    return (await askAI(TASKS.customBullet, messages)).bullet;
   },
 
   'INCREMENT_RESUME_COUNTER': async () => {
