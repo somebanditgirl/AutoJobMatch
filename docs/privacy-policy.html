@@ -419,12 +419,12 @@
     <div class="feature-card">
       <div class="feature-icon">📌</div>
       <h3>Job Tracker with Insights</h3>
-      <p>Every analysis saved automatically, applied auto-detection, statuses, notes, follow-ups, priorities — plus callback and source insights, and CSV export.</p>
+      <p>Applied and saved jobs with match score, company, location, salary and date, notes per job, and search stats with the skills you're most often missing.</p>
     </div>
     <div class="feature-card">
       <div class="feature-icon">🤖</div>
       <h3>Bring Your Own AI</h3>
-      <p>10 providers — Claude, GPT, Gemini, Llama, Mistral, Groq, and more. Live model refresh + custom model entry.</p>
+      <p>11 providers — Claude, GPT, Gemini, Llama, Mistral, Groq, and more, plus local models with Ollama. Live model refresh, custom model entry, and a daily AI budget.</p>
     </div>
     <div class="feature-card">
       <div class="feature-icon">🎨</div>
@@ -617,7 +617,7 @@
 <div class="page">
 
   <div class="meta">
-    <strong>Privacy Policy</strong> &nbsp;·&nbsp; Last updated: December 12, 2026 &nbsp;·&nbsp; Extension version 1.0.7
+    <strong>Privacy Policy</strong> &nbsp;·&nbsp; Last updated: December 13, 2026 &nbsp;·&nbsp; Extension version 1.0.7
   </div>
 
   <div class="highlight-box">
@@ -631,17 +631,19 @@
 
   <div class="policy-section">
     <h2><span class="ph">💾</span> 2. Data We Collect and Store</h2>
-    <p>AutoJobMatch stores the following data <strong>locally on your device</strong>, in Chrome's <code>chrome.storage.local</code> and, for API keys, in an IndexedDB database that belongs to the extension. This data never leaves your device except as described in Section 3.</p>
+    <p>AutoJobMatch stores the following data <strong>locally on your device</strong>, in IndexedDB databases that belong to the extension. Web pages, and the scripts the extension runs on job pages, cannot read them. Only your theme choice and a panel display setting are kept in Chrome's <code>chrome.storage.local</code>. This data never leaves your device except as described in Section 3.</p>
     <ul>
       <li><strong>Resume data</strong> — your name, contact info, skills, work experience, education, and any other content from your uploaded resume (PDF or DOCX). If you upload a DOCX file, the raw file bytes are also stored locally to enable tailored resume generation.</li>
       <li><strong>Q&amp;A answers</strong> — pre-configured answers to common job application questions (work authorization, demographics, salary expectations, etc.).</li>
-      <li><strong>AI provider settings</strong> — the provider you selected, your API key, chosen model, temperature, and any custom model id you typed in. As a convenience, AutoJobMatch also remembers one API key per provider so switching providers auto-fills the right key. All of this is stored locally, in the extension’s IndexedDB database rather than <code>chrome.storage.local</code>, and only transmitted to the AI provider's own servers. A "Clear saved keys" link in Settings wipes the remembered keys at any time.</li>
+      <li><strong>AI provider settings</strong> — the provider you selected, your API key, chosen model, temperature, and any custom model id you typed in. As a convenience, AutoJobMatch also remembers one API key per provider, so switching back to a provider doesn't need the key again; saved keys are never shown, only their last four characters. Keys are only transmitted to the AI provider's own servers. A "Clear saved keys" link in Settings wipes the remembered keys at any time.</li>
       <li><strong>Job analysis cache</strong> — analysis results for recently viewed job postings, stored to avoid redundant API calls (automatically trimmed).</li>
       <li><strong>H1B / PERM data cache</strong> — recently fetched employer sponsorship data is cached locally to avoid redundant lookups. No personal information about you is stored in this cache — only public employer-level approval counts.</li>
-      <li><strong>Job tracker data</strong> — the jobs you've analyzed, saved, or applied to, including job title, company, location, salary, match score, the job URL, and any tracking details you set: application status, notes, follow-up dates, priorities.</li>
+      <li><strong>Job tracker data</strong> — the jobs you've analyzed, saved, or applied to, including job title, company, location, salary, match score, the job URL, and the notes you write for each job.</li>
       <li><strong>Resume bullet preferences</strong> — your per-bullet skill inclusion and exclusion choices when using the Resume Bullet Improver. These are used only to guide AI generation.</li>
       <li><strong>LinkedIn profile import</strong> — if you click <strong>Import from LinkedIn</strong>, the profile AutoJobMatch parsed from your own LinkedIn profile, its URL, and when you imported it. This is kept in an IndexedDB database that only the extension's background service worker reads. You can delete it from the LinkedIn card, or copy it into a resume slot, which then stores it like any resume.</li>
       <li><strong>Q&amp;A suggestions</strong> — answers suggested by <strong>Suggest answers from my data</strong>, stored next to your Q&amp;A list until you accept or dismiss them. AutoFill uses an answer only after you accept it.</li>
+      <li><strong>AI usage records</strong> — for each day (kept for 31 days), the number of tokens and the estimated cost of each type of AI action, and the estimated cost per job page (its address, for the last 200 jobs), so Settings can show your spend against your daily budget. No prompt or reply text is stored.</li>
+      <li><strong>Debug log</strong> — up to 1,000 recent entries about errors and AI calls (action, provider, model, token counts, cost). API keys, email addresses, phone numbers, page-address query strings, and personal fields such as your name, contact details and answers are removed before an entry is written. It is only shared if you export the file and send it yourself; <strong>Clear</strong> in Settings empties it.</li>
       <li><strong>Tailored resume counter</strong> — a simple integer used to generate unique filenames for downloaded resumes. No resume content is stored in this counter.</li>
     </ul>
   </div>
@@ -660,6 +662,7 @@
       <li><strong>Import from LinkedIn</strong> — sends the text read from your LinkedIn profile pages to turn it into a structured profile.</li>
     </ul>
     <p>This data is sent directly from your browser to the AI provider — <strong>it does not pass through any server operated by AutoJobMatch</strong>. The AI provider's own privacy policy governs how they handle this data.</p>
+    <p>If you choose <strong>Ollama (local)</strong>, these requests go to Ollama on your own computer (<code>localhost</code>) instead, and none of this data leaves your device.</p>
 
     <p>One additional, AI-independent outbound request is made:</p>
     <ul>
@@ -696,6 +699,7 @@
       <li><strong>webNavigation</strong> — to detect all frames (including iframes) within a tab, required to autofill job application forms embedded in third-party iframes (e.g. Greenhouse, Lever).</li>
       <li><strong>Host permissions</strong> (specific AI provider domains + the H1B lookup worker) — to make direct API calls from your browser to (1) the AI provider you select (only that provider is ever contacted for AI), and (2) the Cloudflare Worker described in Section 3, contacted only to look up H1B / PERM sponsorship data for the employer on the current page.</li>
       <li><strong>Optional linkedin.com permission</strong> — off by default. Chrome asks you to approve it the first time you click <strong>Import from LinkedIn</strong>. It lets the extension open and read your own LinkedIn profile for the import. You can remove it at <code>chrome://extensions</code> → AutoJobMatch → Details → Site access.</li>
+      <li><strong>Optional localhost permission</strong> — off by default. Chrome asks you to approve it when you choose Ollama as your AI provider. It lets the extension reach Ollama running on your own computer, and nothing else. You can remove it at <code>chrome://extensions</code> → AutoJobMatch → Details → Site access.</li>
       <li><strong>Optional job-site permissions</strong> (Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters) — off by default. If you turn one on in Settings, Chrome asks you to approve it, and the panel then loads on that job site without a click. You can turn it off again in Settings.</li>
     </ul>
   </div>
@@ -712,15 +716,15 @@
 
   <div class="policy-section">
     <h2><span class="ph">📁</span> 8. Resume File Storage</h2>
-    <p>If you upload a DOCX resume, the raw file bytes are stored locally in <code>chrome.storage.local</code> to enable the Tailored Resume feature, which edits your DOCX file directly in the browser without sending the raw file to any server. PDF resumes are parsed for text only; the raw PDF bytes are not stored.</p>
-    <p>You can remove your stored resume at any time with the <strong>Delete resume</strong> button on the Profile page within the extension, or by removing the extension entirely.</p>
+    <p>If you upload a DOCX resume, the raw file bytes are stored locally in the extension's IndexedDB database to enable the Tailored Resume feature, which edits your DOCX file directly in the browser without sending the raw file to any server. PDF resumes are parsed for text only; the raw PDF bytes are not stored.</p>
+    <p>Uploading a different file to the same resume slot replaces it. To remove all stored resumes, remove the extension (Section 9).</p>
   </div>
 
   <div class="policy-section">
     <h2><span class="ph">🗑️</span> 9. How to Delete Your Data</h2>
     <p>All data stored by AutoJobMatch can be deleted at any time:</p>
     <ul>
-      <li><strong>Individual data</strong> — delete your resume, Q&amp;A answers, tracker entries, or settings from within the extension's workspace pages.</li>
+      <li><strong>Individual data</strong> — within the extension's Profile page you can edit your resume profile and Q&amp;A answers, delete applied jobs, delete your LinkedIn import, clear saved API keys, and clear the debug log.</li>
       <li><strong>All data</strong> — go to <code>chrome://extensions</code> → AutoJobMatch → click the three-dot menu → <strong>Remove extension</strong>. This deletes all locally stored data immediately.</li>
       <li>Alternatively, go to <code>chrome://settings/siteData</code>, search for the extension, and clear its storage.</li>
     </ul>

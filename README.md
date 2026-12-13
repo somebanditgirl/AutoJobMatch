@@ -1,6 +1,6 @@
 # AutoJobMatch
 
-> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are the ones it inherited and ships today.
+> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, plus the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget).
 
 **Smart Chrome Extension for Job Seekers** — Analyze any job posting against your resume, check H1B / PERM sponsorship history for the employer, get a match score and skill gap analysis, auto-fill applications, generate cover letters (with `.docx` / `.pdf` export), rewrite and tailor resume bullets, and track every job you apply to.
 
@@ -241,7 +241,7 @@ On SPAs like LinkedIn and Indeed, the extension detects navigation between job p
 
 ## AI Providers — Your Key, Your Data
 
-AutoJobMatch uses your own AI API key and calls your chosen provider directly from the browser. Your resume and answers don't pass through any other server. The one other service it calls is the H1B lookup, which receives only the employer's name (see [Privacy](#privacy)). Your resume, your answers, and your API key are stored locally in the extension: API keys in an IndexedDB store that only the background service worker reads, never in storage that web pages or content scripts can reach.
+AutoJobMatch uses your own AI API key and calls your chosen provider directly from the browser, or runs models on your own computer with [Ollama](#ollama-local-models). Your resume and answers don't pass through any other server. The one other service it calls is the H1B lookup, which receives only the employer's name (see [Privacy](#privacy)). Your resume, your answers, and your API key are stored locally in the extension's IndexedDB databases. API keys are in a store that only the background service worker reads; web pages and the scripts the extension runs on job pages can't reach any of it.
 
 <p align="center">
   <img src="screenshots/ai-settings.png" alt="AI Settings page showing provider dropdown, API key input, model selection, temperature slider, and Test Connection button" width="900">
@@ -262,6 +262,7 @@ Supported providers — several with free tiers:
 | Anthropic (Claude) | — | [console.anthropic.com](https://console.anthropic.com) |
 | OpenAI | — | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
 | DeepSeek | — | [platform.deepseek.com](https://platform.deepseek.com) |
+| **Ollama (local)** | Free, runs on your computer | No key: [ollama.com/download](https://ollama.com/download) |
 
 **Tip:** Cerebras, Groq, and Google Gemini have the most generous free tiers. OpenRouter gives access to dozens of free models through a single key.
 
@@ -271,7 +272,30 @@ Supported providers — several with free tiers:
 
 - **🔄 Refresh models** — click the refresh button next to the model dropdown and the extension pulls the provider's **current** model list directly from their `/models` API. No more being stuck on a deprecated model id.
 - **Custom model entry** — every provider has a `Custom…` option so you can paste in any model id the provider supports, including brand-new ones.
-- **Per-provider API key memory** — AutoJobMatch remembers one API key per provider. Switching providers auto-fills the right key, so you never have to paste it again. A "Clear saved keys" link in Settings wipes the lot.
+- **Per-provider API key memory** — AutoJobMatch remembers one API key per provider, so switching back to a provider doesn't need the key again. Saved keys are never shown: the key field stays empty and reads "Saved key …abcd" (the last four characters). Type a new key to replace it. A "Clear saved keys" link in Settings wipes the lot.
+
+### Checked AI Replies
+
+Every AI action asks the provider for a reply in a fixed format, using the provider's structured-output option where it has one, and checks the reply before using it. A malformed reply is retried once, then the action fails with a clear error instead of showing half-parsed output. Rate limits and provider outages are retried a few times with backoff; a wrong key isn't.
+
+### Ollama (Local Models)
+
+Pick **Ollama (local)** to run models on your own computer: no API key, no cost, and your resume never leaves the machine. Answers are slower than cloud models and depend on your hardware.
+
+1. Install [Ollama](https://ollama.com/download) and download a model, e.g. `ollama pull llama3.2`.
+2. Ollama blocks requests from browser extensions by default. Quit it and start it with `OLLAMA_ORIGINS` set to the extension's origin, for example `OLLAMA_ORIGINS=chrome-extension://<extension id> ollama serve` (the id is on `chrome://extensions`). **Test Connection** shows the exact command, including the macOS `launchctl` variant for the Ollama app.
+3. In **AI Settings**, choose **Ollama (local)**. Chrome asks once for access to `localhost`; allow it. The API key field disappears.
+4. Click **↻** to list your installed models, pick one, then **Test Connection** and **Save Settings**.
+
+If something's wrong, the error says what to do: Ollama isn't running, the model isn't installed (`ollama pull <model>`), or `OLLAMA_ORIGINS` isn't set.
+
+### AI Usage and Daily Budget
+
+**AI Settings → AI usage and budget** shows today's AI spend, broken down by action (Analyze, AutoFill, Cover Letter, …), against a daily limit of **$5.00** by default. Once the limit is reached, AI actions stop with "Daily AI budget reached" until midnight, or until you raise the limit. Costs are estimated from token counts and a built-in price table for Anthropic and OpenAI models. Calls to other providers, and to Ollama, count their tokens at $0.
+
+### Debug Log
+
+**AI Settings → Debug log → Export debug log** downloads a JSON file of recent errors and AI-call summaries (action, provider, model, token counts, cost) for bug reports. It doesn't record prompts or replies, and API keys, email addresses, phone numbers and personal fields are removed before anything is written. **Clear** empties it. It stays on your device unless you share the file.
 
 ### Getting a Free Key (Cerebras Example)
 
@@ -292,7 +316,7 @@ Build and load the extension from source (see [Installation](#installation-devel
 
 ### 2. Configure AI
 
-Go to **AI Settings**, select a provider, paste your API key, pick a model, and click **Test Connection**. Click **Save Settings**.
+Go to **AI Settings**, select a provider, paste your API key, pick a model, and click **Test Connection**. Click **Save Settings**. To use local models instead, see [Ollama](#ollama-local-models).
 
 ### 3. Upload Your Resume
 
@@ -317,8 +341,9 @@ Navigate to any job posting, click the **toolbar icon** to open the panel, and c
 
 ## Privacy
 
-- Your resume and API keys are stored **locally** in the extension — never sent to any server other than the AI provider you configured.
-- All AI analysis happens via direct API calls from your browser to your chosen provider. That includes your LinkedIn profile text, if you import it.
+- Your resume, answers, job history and API keys are stored **locally** in the extension's IndexedDB databases. Web pages and the scripts the extension runs on job pages can't read them. Nothing is sent to any server other than the AI provider you configured.
+- All AI analysis happens via direct API calls from your browser to your chosen provider. That includes your LinkedIn profile text, if you import it. With Ollama, AI calls go to `localhost` and nothing leaves your computer.
+- AI usage records (token counts and estimated cost per action and per job page) and the debug log stay on your device.
 - The H1B / PERM lookup sends only the employer's name to a lookup service run by the upstream JobMatchAI project. Nothing about you is sent.
 - No analytics, no tracking, no data collection of any kind.
 
@@ -357,12 +382,13 @@ AutoJobMatch/
 ├── wxt.config.ts            # Build config; generates the MV3 manifest
 ├── src/
 │   ├── entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker)
-│   ├── background/          # Message routing, secrets store, script injection, LinkedIn import
-│   ├── core/                # Pure logic: LLM model lists, Q&A suggestions, job-site rules
-│   └── shared/              # Message schemas and constants shared across contexts
-├── background.js            # Legacy service worker: message handlers, AI calls, caching
+│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import
+│   ├── core/                # Pure logic: LLM tasks, schemas, wire formats, pricing, Ollama; Q&A suggestions; job-site rules
+│   ├── storage/             # IndexedDB wrapper, versioned records, repos, migrations from chrome.storage.local
+│   └── shared/              # Message schemas, logger and redaction shared across contexts
+├── background.js            # Legacy service worker: message handlers, caching
 ├── content.js               # Side panel UI, job scraping, autofill, notes, badges
-├── aiService.js             # AI provider abstraction (10 providers, retry logic)
+├── aiService.js             # AI providers (11, incl. Ollama), prompts, model listing
 ├── deterministicMatcher.js  # Rule-based dropdown matching (no AI)
 ├── directFill.js            # Low-level field filling helpers
 ├── lib/                     # Small helpers shared by the content scripts and tests
