@@ -66,7 +66,7 @@ describe('admitMessage', () => {
   });
 
   it('keeps secrets, the raw resume and profile writes page-only', () => {
-    for (const t of ['GET_SETTINGS', 'SAVE_SETTINGS', 'CLEAR_API_KEYS', 'LIST_MODELS', 'TEST_CONNECTION', 'GET_RAW_RESUME', 'SAVE_RAW_RESUME', 'SAVE_PROFILE', 'SAVE_QA_LIST', 'SUGGEST_QA_ANSWERS', 'IMPORT_LINKEDIN_PROFILE', 'GET_LINKEDIN_PROFILE', 'DELETE_LINKEDIN_PROFILE', 'SET_LINKEDIN_SOURCE'] as const) {
+    for (const t of ['GET_SETTINGS', 'SAVE_SETTINGS', 'CLEAR_API_KEYS', 'GET_RESUME_SLOTS', 'SAVE_RESUME_SLOTS', 'GET_MODEL_CACHE', 'GET_STATS_DATA', 'LIST_MODELS', 'TEST_CONNECTION', 'GET_RAW_RESUME', 'SAVE_RAW_RESUME', 'SAVE_PROFILE', 'SAVE_QA_LIST', 'SUGGEST_QA_ANSWERS', 'IMPORT_LINKEDIN_PROFILE', 'GET_LINKEDIN_PROFILE', 'DELETE_LINKEDIN_PROFILE', 'SET_LINKEDIN_SOURCE'] as const) {
       expect(CONTENT_SCRIPT_ALLOWED.has(t)).toBe(false);
     }
   });
@@ -118,11 +118,29 @@ describe('admitMessage', () => {
       [{ type: 'SAVE_PROFILE', profile: { name: 'A', experience: [] } }, page],
       [{ type: 'LIST_MODELS', provider: 'openai', apiKey: 'k' }, page],
       [{ type: 'DELETE_APPLIED_JOB', jobId: '1765000000000' }, page],
+      [{ type: 'SAVE_RESUME_SLOTS', state: { slots: [{ name: 'A' }, null, null], names: ['Main', 'Resume 2', 'Resume 3'], active: 0 } }, page],
+      [{ type: 'GET_SLOT_SUMMARY' }, content],
+      [{ type: 'SWITCH_SLOT', slot: 2 }, content],
+      [{ type: 'GET_CACHED_ANALYSIS' }, content],
+      [{ type: 'SET_CACHED_ANALYSIS', url: 'https://x.test/j', data: { analysis: { matchScore: 70 } } }, content],
+      [{ type: 'GET_JOB_NOTES' }, content],
+      [{ type: 'SAVE_JOB_NOTES', text: 'call back Tuesday' }, content],
     ];
     for (const [raw, sender] of cases) {
       const r = admit(raw, sender);
       expect(r.ok, JSON.stringify(raw)).toBe(true);
     }
+  });
+
+  it('rejects out-of-range slots and malformed slot state', () => {
+    expect(admit({ type: 'SWITCH_SLOT', slot: 3 }, content).ok).toBe(false);
+    expect(admit({ type: 'SAVE_RESUME_SLOTS', state: { slots: [null], names: ['a'], active: 0 } }, page).ok).toBe(false);
+  });
+
+  it('per-page messages carry no key a page could use to reach another page', () => {
+    // GET_CACHED_ANALYSIS and GET_JOB_NOTES have no URL field: extra fields are stripped.
+    const r = admit({ type: 'GET_JOB_NOTES', url: 'https://other.test/' }, content);
+    expect(r.ok && r.message).toEqual({ type: 'GET_JOB_NOTES' });
   });
 
   it('preserves unknown nested fields in legacy blobs', () => {

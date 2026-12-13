@@ -81,6 +81,19 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     "LinkedIn". Q&A suggestions now list LinkedIn as a source; untick
     **Use for Q&A suggestions** and they don't. Sign out of LinkedIn and
     import again: it fails with "Sign in to LinkedIn…" and leaves no tab.
+21. **Your data survives the upgrade to IndexedDB** — on a browser that has
+    used an earlier build (resumes in slots, Q&A answers, applied and saved
+    jobs, notes on a job, an analyzed job), load this build and reload it on
+    `chrome://extensions`. Everything is still there: Profile (all three
+    slots and names), Q&A, Applied, Stats, the Notes box and the Analyze
+    result on that job (no new AI call), and the panel's slot switcher. In
+    the service worker console, `Object.keys(await chrome.storage.local.get(null))`
+    lists only `jm_theme` / `jm_visaOpen`.
+22. **Pages can't reach other pages' data** — on job page A, write a note.
+    Open job page B: its Notes box is empty. In B's content-script console,
+    `await chrome.runtime.sendMessage({type: 'GET_JOB_NOTES', url: '<A's URL>'})`
+    returns B's (empty) note: the URL is ignored. `GET_RESUME_SLOTS` returns
+    "not allowed from a web page".
 
 ## Per-site sanity checks (do at least one of each per batch)
 

@@ -8,14 +8,27 @@ export const DATA_DB_NAME = 'autojobmatch-data';
 /** Key-value store for single records (settings, the LinkedIn import, ...). */
 export const KV_STORE = 'kv';
 
+/** Job-analysis cache, keyed by normalized page URL (P1.3). */
+export const ANALYSIS_STORE = 'analysisCache';
+/** Per-job notes, keyed by normalized page URL (P1.3). */
+export const NOTES_STORE = 'notes';
+/** Index on value.updatedAt, for LRU eviction. */
+export const BY_UPDATED = 'byUpdatedAt';
+
 const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
   // v1 (shipped with the LinkedIn import): the key-value store.
   1: (db) => {
     if (!db.objectStoreNames.contains(KV_STORE)) db.createObjectStore(KV_STORE);
   },
+  // v2 (P1.3): keyed stores for data moved out of chrome.storage.local.
+  2: (db) => {
+    for (const name of [ANALYSIS_STORE, NOTES_STORE]) {
+      if (!db.objectStoreNames.contains(name)) db.createObjectStore(name).createIndex(BY_UPDATED, 'value.updatedAt');
+    }
+  },
 };
 
-export const DATA_DB_VERSION = 1;
+export const DATA_DB_VERSION = 2;
 
 export const DATA_DB_SPEC: DatabaseSpec = {
   name: DATA_DB_NAME,

@@ -14,7 +14,7 @@
  *
  * KEY RESPONSIBILITIES
  * ---------------------
- * 1. Settings / storage helpers  — thin wrappers around chrome.storage.local
+ * 1. Settings / storage helpers  — thin wrappers around the IndexedDB stores (src/storage)
  *    that provide typed defaults so callers never receive undefined.
  *
  * 2. AI operation handlers       — each handler loads the user's settings and
@@ -23,7 +23,7 @@
  *    intentionally kept thin: prompt construction lives in aiService.js and
  *    deterministic logic lives in deterministicMatcher.js.
  *
- * 3. Saved-jobs & applied-jobs CRUD — persist job records to chrome.storage.local
+ * 3. Saved-jobs & applied-jobs CRUD — persist job records to IndexedDB
  *    with deduplication, capping, and timestamping.
  *
  * 4. Message router (handleMessage) — a single async switch that maps every
@@ -34,8 +34,8 @@
  *    (e.g. TOGGLE_PANEL, TRIGGER_AUTOFILL) straight through to the active tab's
  *    content script, since the popup cannot address content scripts directly.
  *
- * 6. Extension install bootstrap  — seeds chrome.storage.local with safe
- *    defaults on first install so every other component can assume the keys exist.
+ * 6. Install / startup            — moves legacy chrome.storage.local data into
+ *    IndexedDB early (P1.3); accessors supply defaults, so nothing is seeded.
  *
  * DEPENDENCIES
  * ------------
@@ -119,12 +119,14 @@ import {
   getProviderKey,
   putAiSettings,
   rejectionError,
+  store,
+  ensureUserDataMigrated,
 } from './src/background/legacyBridge';
 
 
 // ─── Settings helpers ────────────────────────────────────────────────────────
 //
-// These four functions are thin read-only wrappers around chrome.storage.local.
+// These functions are thin read-only wrappers around the IndexedDB user data (P1.3).
 // They always return a safe default so callers never have to guard against
 // undefined / missing keys.  Write paths go directly through the message router
 // (SAVE_PROFILE, SAVE_SETTINGS, etc.) to keep mutations explicit.
@@ -170,9 +172,19 @@ function withCurrentModel(settings) {
  * @async
  * @returns {Promise<Object|null>} The stored profile object, or null if absent.
  */
+/**
+ * The storage key for the page a content script is running in: its normalized
+ * URL, taken from the sender, never from the message, so a page can only reach
+ * its own cached analysis and notes.
+ */
+function pageKey(sender) {
+  const key = sender && sender.tab && typeof sender.url === 'string' ? normalizeUrlForCache(sender.url) : '';
+  if (!key) throw new Error('This action is only available on a job page.');
+  return key;
+}
+
 async function getProfile() {
-  const result = await chrome.storage.local.get('profile');
-  return result.profile || null;
+  return (await store()).slots.activeProfile();
 }
 
 /**
@@ -187,8 +199,7 @@ async function getProfile() {
  *   The stored qaList array, or an empty array if none exists.
  */
 async function getQAList() {
-  const result = await chrome.storage.local.get('qaList');
-  return result.qaList || [];
+  return (await store()).qaList.get();
 }
 
 /**
@@ -202,8 +213,7 @@ async function getQAList() {
  * @returns {Promise<Array<Object>>} The stored savedJobs array, or [] if absent.
  */
 async function getSavedJobs() {
-  const result = await chrome.storage.local.get('savedJobs');
-  return result.savedJobs || [];
+  return (await store()).savedJobs.get();
 }
 
 
@@ -297,19 +307,13 @@ async function handleSuggestQaAnswers(questions) {
  * @returns {Promise<Array<{label: string, profile: Object}>>}
  */
 async function getQaSources() {
-  const { profileSlots, activeProfileSlot, slotNames, profile } =
-    await chrome.storage.local.get(['profileSlots', 'activeProfileSlot', 'slotNames', 'profile']);
-  const slots = Array.isArray(profileSlots) ? profileSlots : [];
-  const active = Number.isInteger(activeProfileSlot) ? activeProfileSlot : 0;
+  const { slots, names, active } = await (await store()).slots.get();
   const order = [active, ...slots.map((_, i) => i).filter((i) => i !== active)];
   const sources = [];
   for (const i of order) {
     const p = slots[i];
-    if (p && typeof p === 'object') {
-      sources.push({ label: (Array.isArray(slotNames) && slotNames[i]) || `Resume ${i + 1}`, profile: p });
-    }
+    if (p && typeof p === 'object') sources.push({ label: names[i] || `Resume ${i + 1}`, profile: p });
   }
-  if (!sources.length && profile && typeof profile === 'object') sources.push({ label: 'Resume', profile });
   const linkedin = await loadLinkedIn().catch(() => null);
   if (linkedin && linkedin.useAsSource) sources.push({ label: 'LinkedIn', profile: linkedin.profile });
   return sources;
@@ -498,7 +502,6 @@ async function handleMatchDropdown(questionText, options) {
  * @returns {Promise<Object>} The normalised job record that was persisted.
  */
 async function handleSaveJob(jobData) {
-  const jobs = await getSavedJobs();
   const job = {
     id: Date.now().toString(), // String ID derived from epoch ms — unique enough for local storage
     title: jobData.title || 'Unknown Position',
@@ -510,12 +513,9 @@ async function handleSaveJob(jobData) {
     date: new Date().toISOString().split('T')[0], // Store date only (YYYY-MM-DD), not time
     analysis: jobData.analysis || null             // Full analysis blob; may be null for quick-saves
   };
-  // Prepend so the UI shows the most recently saved job at the top
-  jobs.unshift(job);
-  // Keep max 100 jobs — truncate the array in place to avoid unnecessary copies
-  if (jobs.length > 100) jobs.length = 100;
-  // Persist the updated array back to storage
-  await chrome.storage.local.set({ savedJobs: jobs });
+  // Prepend so the UI shows the most recently saved job at the top; keep max 100.
+  // update() is one transaction, so concurrent saves can't drop each other.
+  await (await store()).savedJobs.update((jobs) => [job, ...jobs].slice(0, 100));
   return job;
 }
 
@@ -527,10 +527,7 @@ async function handleSaveJob(jobData) {
  * @returns {Promise<{success: true}>} Confirmation object.
  */
 async function handleDeleteJob(jobId) {
-  const jobs = await getSavedJobs();
-  // Filter creates a new array without the target job; then persist
-  const filtered = jobs.filter(j => j.id !== jobId);
-  await chrome.storage.local.set({ savedJobs: filtered });
+  await (await store()).savedJobs.update((jobs) => jobs.filter(j => j.id !== jobId));
   return { success: true };
 }
 
@@ -544,29 +541,20 @@ async function handleDeleteJob(jobId) {
 // ─── H1B lookup ──────────────────────────────────────────────────────────────
 // Hits the public H1B endpoint run by the upstream JobMatchAI project
 // (https://github.com/wadekarg/jobmatchai-h1b-data) and caches the response in
-// chrome.storage.local under jm_h1bCache. The endpoint logs nothing and the
+// IndexedDB (user data h1bCache). The endpoint logs nothing and the
 // data is U.S. public domain, so no privacy concerns. Fail-soft: any network
 // or parse error returns null and the chip just doesn't render.
 
 const H1B_ENDPOINT       = 'https://jobmatchai-h1b.wadekargajanan.workers.dev/lookup';
-// Bump the suffix whenever the cached response shape changes — entries
-// from older shapes become orphaned and are ignored on the next read.
-//   v1 — single-employer response: { displayName, h1b, perm, lastUpdated }
-//   v2 — multi-match response:     adds matches[] for sibling entities
-//   v3 — same shape as v2 but written *only* after the new worker rolled
-//        out, so we know any v3 entry has the matches[] field and can be
-//        trusted. Older v2 entries pre-date the worker change and held
-//        single-match data with no matches field.
-//   v4 — bumped after the D1 dataset was rebuilt from the USCIS Tableau
-//        crosstab xlsx (FY2021-FY2026, all 6 approval categories summed
-//        per employer instead of just Initial + Continuing).
-const H1B_CACHE_KEY      = 'jm_h1bCache_v4';
+// Cache history: entries lived in chrome.storage.local under jm_h1bCache,
+// _v2, _v3 and _v4 (each bump orphaned older response shapes). P1.3 moved the
+// _v4 entries into IndexedDB and dropped the older ones. If the response shape
+// changes again, clear the h1bCache record in a data migration.
 const H1B_FETCH_TIMEOUT  = 6000; // ms — chip is opportunistic, no point waiting
 
 async function readH1bCache(key) {
   try {
-    const result = await chrome.storage.local.get(H1B_CACHE_KEY);
-    const cache  = result[H1B_CACHE_KEY] || {};
+    const cache  = await (await store()).h1bCache.get();
     const entry  = cache[key];
     if (isExpired(entry, Date.now(), H1B_CACHE_TTL_MS)) return null;
     // Shape guard — only trust entries that include the multi-match field.
@@ -581,11 +569,8 @@ async function readH1bCache(key) {
 
 async function writeH1bCache(key, payload) {
   try {
-    const result = await chrome.storage.local.get(H1B_CACHE_KEY);
-    const cache  = result[H1B_CACHE_KEY] || {};
-    cache[key]   = { ...payload, _t: Date.now() };
-    const trimmed = evictOldest(cache, H1B_CACHE_MAX);
-    await chrome.storage.local.set({ [H1B_CACHE_KEY]: trimmed });
+    await (await store()).h1bCache.update((cache) =>
+      evictOldest({ ...cache, [key]: { ...payload, _t: Date.now() } }, H1B_CACHE_MAX));
   } catch (_) { /* best-effort cache write; never blocks the lookup */ }
 }
 
@@ -635,8 +620,7 @@ async function handleH1bLookup(company) {
  * @returns {Promise<Array<Object>>} The stored appliedJobs array, or [] if absent.
  */
 async function getAppliedJobs() {
-  const result = await chrome.storage.local.get('appliedJobs');
-  return result.appliedJobs || [];
+  return (await store()).appliedJobs.get();
 }
 
 /**
@@ -655,13 +639,10 @@ async function getAppliedJobs() {
  *   if the URL was already present.
  */
 async function handleMarkApplied(jobData) {
-  const jobs = await getAppliedJobs();
   // Deduplicate by *normalized* URL so the same posting opened from
   // different sources (UTM tags, click IDs, etc.) doesn't double-count.
   const incoming = normalizeUrlForCache(jobData.url || '');
-  if (jobs.some(j => normalizeUrlForCache(j.url || '') === incoming)) {
-    return { success: true, duplicate: true };
-  }
+  let duplicate = false;
   const job = {
     id: Date.now().toString(),
     title: jobData.title || 'Unknown Position',
@@ -673,13 +654,18 @@ async function handleMarkApplied(jobData) {
     date: new Date().toISOString().split('T')[0]
     // Note: analysis is intentionally omitted here to keep the applied list leaner
   };
-  // Prepend for chronological descending order
-  jobs.unshift(job);
-  // Cap at 500 entries — applied list is larger than saved list since users
-  // typically apply to many more jobs than they bookmark.
-  if (jobs.length > 500) jobs.length = 500;
-  await chrome.storage.local.set({ appliedJobs: jobs });
-  return job;
+  // Prepend for chronological descending order. Cap at 500 entries — the
+  // applied list is larger than the saved list since users typically apply to
+  // many more jobs than they bookmark. The duplicate check runs inside the
+  // same transaction, so two quick clicks can't both add the job.
+  await (await store()).appliedJobs.update((jobs) => {
+    if (jobs.some(j => normalizeUrlForCache(j.url || '') === incoming)) {
+      duplicate = true;
+      return jobs;
+    }
+    return [job, ...jobs].slice(0, 500);
+  });
+  return duplicate ? { success: true, duplicate: true } : job;
 }
 
 /**
@@ -798,7 +784,9 @@ async function handleGenerateTailoredResume(rewrittenBullets, missingSkills, cus
   const profile = await getProfile();
   if (!profile) throw new Error('No resume profile found. Upload your resume first.');
 
-  const { rawResumeBase64, resumeFileType } = await chrome.storage.local.get(['rawResumeBase64', 'resumeFileType']);
+  const raw = await (await store()).rawResume.get();
+  const rawResumeBase64 = raw.base64;
+  const resumeFileType = raw.fileType;
   if (!rawResumeBase64 || resumeFileType !== 'docx') {
     throw new Error('DOCX_REQUIRED');
   }
@@ -998,9 +986,7 @@ async function handleGenerateTailoredResume(rewrittenBullets, missingSkills, cus
  * @returns {Promise<{success: true}>} Confirmation object.
  */
 async function handleDeleteAppliedJob(jobId) {
-  const jobs = await getAppliedJobs();
-  const filtered = jobs.filter(j => j.id !== jobId);
-  await chrome.storage.local.set({ appliedJobs: filtered });
+  await (await store()).appliedJobs.update((jobs) => jobs.filter(j => j.id !== jobId));
   return { success: true };
 }
 
@@ -1153,7 +1139,7 @@ async function handleBuildCoverLetterFile(msg) {
 
 /**
  * Fetches the live model list from the given provider and persists it to
- * chrome.storage.local under aiModels.<providerId>. Returns the list plus
+ * IndexedDB under aiModels.<providerId>. Returns the list plus
  * metadata so the page can repopulate the dropdown and ignore stale
  * responses if the user changed providers mid-fetch.
  *
@@ -1176,20 +1162,11 @@ async function handleListModels(msg) {
   const models = await listProviderModels(provider, apiKey);
   const fetchedAt = new Date().toISOString();
 
-  // Read-modify-write of `aiModels` is not atomic — if two refresh clicks
-  // for different providers race (e.g. two tabs of profile.html open),
-  // one's write could clobber the other. Worst case is one provider's
-  // cached list is dropped and the user must Refresh again. Acceptable
-  // trade-off vs. a locking primitive given Chrome's storage API has no
-  // native atomic update.
-  const existing = (await chrome.storage.local.get('aiModels')).aiModels || {};
-  const next = { ...existing, [provider]: { models, fetchedAt } };
+  // One atomic update, so refreshes for different providers can't clobber each other.
   try {
-    await chrome.storage.local.set({ aiModels: next });
+    await (await store()).aiModels.put(provider, { models, fetchedAt });
   } catch (e) {
-    // chrome.storage.local.set rarely fails (only on quota exceeded —
-    // 10MB cap, which aiModels won't approach). Log and continue: the
-    // fresh list still applies to this page session.
+    // Log and continue: the fresh list still applies to this page session.
     console.warn('[refresh-models] aiModels persist failed:', e?.message || e);
   }
   return { models, fetchedAt, providerId: provider };
@@ -1218,11 +1195,63 @@ const handlers = {
   'H1B_LOOKUP': (msg) => handleH1bLookup(msg.company),
 
   // ── Storage operations ─────────────────────────────────────────────────
-  // Direct reads and writes to chrome.storage.local; no AI calls involved.
+  // Reads and writes of the IndexedDB user data; no AI calls involved.
 
+  // Writes the active resume slot.
   'SAVE_PROFILE': async (msg) => {
-    await chrome.storage.local.set({ profile: msg.profile });
+    await (await store()).slots.saveActiveProfile(msg.profile);
     return { success: true };
+  },
+
+  // Full slot state, for the profile page (extension pages only).
+  'GET_RESUME_SLOTS': async () => (await store()).slots.get(),
+
+  'SAVE_RESUME_SLOTS': async (msg) => {
+    await (await store()).slots.set(msg.state);
+    return { success: true };
+  },
+
+  // Slot names and which slots have data, for the panel's switcher. No profiles.
+  'GET_SLOT_SUMMARY': async () => {
+    const { slots, names, active } = await (await store()).slots.get();
+    return { names, active, hasData: slots.map(Boolean) };
+  },
+
+  'SWITCH_SLOT': async (msg) => {
+    const { slots, names, active } = await (await store()).slots.setActive(msg.slot);
+    return { names, active, hasData: slots.map(Boolean) };
+  },
+
+  // The analysis cache and notes are per page. A content script reaches only
+  // the entry for the page it runs in: the key comes from the sender's URL,
+  // never from the message.
+  'GET_CACHED_ANALYSIS': async (msg, sender) =>
+    (await store()).analysis.get(pageKey(sender)),
+
+  'SET_CACHED_ANALYSIS': async (msg, sender) => {
+    const key = pageKey(sender);
+    // The tab navigated away while the analysis ran: don't file it under the new page.
+    if (normalizeUrlForCache(msg.url) !== key) return { success: false, stale: true };
+    await (await store()).analysis.set(key, msg.data);
+    return { success: true };
+  },
+
+  'GET_JOB_NOTES': async (msg, sender) =>
+    (await store()).notes.get([pageKey(sender), sender.url]),
+
+  'SAVE_JOB_NOTES': async (msg, sender) => {
+    await (await store()).notes.set(pageKey(sender), msg.text, [sender.url]);
+    return { success: true };
+  },
+
+  // Cached model lists, for the settings page.
+  'GET_MODEL_CACHE': async () => (await store()).aiModels.get(),
+
+  // What the Stats tab needs: every cached analysis and the applied count.
+  'GET_STATS_DATA': async () => {
+    const data = await store();
+    const [analyses, applied] = await Promise.all([data.analysis.all(), data.appliedJobs.get()]);
+    return { analyses, appliedCount: applied.length };
   },
 
   // Content scripts get only contact fields and role/project names.
@@ -1245,7 +1274,7 @@ const handlers = {
     if (msg.qaList && msg.qaList.length > 200) {
       throw new Error('Q&A list is limited to 200 entries. Please remove some before adding new ones.');
     }
-    await chrome.storage.local.set({ qaList: msg.qaList });
+    await (await store()).qaList.set(msg.qaList);
     return { success: true };
   },
 
@@ -1307,20 +1336,17 @@ const handlers = {
   },
 
   'INCREMENT_RESUME_COUNTER': async () => {
-    const { tailoredResumeCounter = 0 } = await chrome.storage.local.get('tailoredResumeCounter');
-    const next = tailoredResumeCounter + 1;
-    await chrome.storage.local.set({ tailoredResumeCounter: next });
-    return next;
+    return (await store()).nextResumeNumber();
   },
 
   'SAVE_RAW_RESUME': async (msg) => {
-    await chrome.storage.local.set({ rawResumeBase64: msg.rawResumeBase64, resumeFileType: msg.fileType });
+    await (await store()).rawResume.set({ base64: msg.rawResumeBase64, fileType: msg.fileType ?? null });
     return { success: true };
   },
 
   'GET_RAW_RESUME': async () => {
-    const data = await chrome.storage.local.get(['rawResumeBase64', 'resumeFileType']);
-    return { rawResumeBase64: data.rawResumeBase64 || null, fileType: data.resumeFileType || null };
+    const data = await (await store()).rawResume.get();
+    return { rawResumeBase64: data.base64 || null, fileType: data.fileType || null };
   },
 
   'MARK_APPLIED': (msg) => handleMarkApplied(msg.jobData),
@@ -1430,40 +1456,23 @@ async function forwardToActiveTab(message, options) {
 // Moved to src/background/injection/toolbar.ts (P0.4): the click now injects
 // the content scripts on demand (activeTab) before toggling the panel.
 
-// ─── Extension install handler ───────────────────────────────────────────────
+// ─── Install / update / startup: move legacy data ────────────────────────────
 
 /**
- * Seeds chrome.storage.local with safe defaults on first install.
- *
- * This listener fires once when the extension is installed for the first time.
- * It does NOT fire on updates (details.reason === 'update') or on browser
- * startup (details.reason === 'chrome_update') to avoid overwriting data the
- * user has already configured.
- *
- * The storage schema initialised here mirrors every key that the rest of the
- * extension reads, ensuring all `|| default` fallbacks in the getter functions
- * are only a safety net and not the primary data path.
+ * Moves user data out of chrome.storage.local into IndexedDB (P1.3) as soon
+ * as the extension is installed, updated or started, rather than waiting for
+ * the first message. Every data access also runs it first (idempotent), so
+ * this is only about doing it early. Nothing is seeded: every accessor has
+ * defaults.
  *
  * @listens chrome.runtime.onInstalled
- * @param {{ reason: string, previousVersion?: string }} details
- *   Object describing why onInstalled fired.
+ * @listens chrome.runtime.onStartup
  */
-chrome.runtime.onInstalled.addListener((details) => {
-  if (details.reason === 'install') {
-    // Seed all storage keys in a single set() call to keep the operation atomic
-    // AI settings are not seeded: they live in the IndexedDB secrets store,
-    // and getSettings() returns defaults until the user saves some.
-    chrome.storage.local.set({
-      profile: null,                              // No resume uploaded yet
-      profileSlots: [null, null, null],           // Three resume slots (multi-profile feature)
-      activeProfileSlot: 0,                       // Index of the currently active slot
-      slotNames: ['Resume 1', 'Resume 2', 'Resume 3'], // Display names for each slot
-      qaList: [],        // Custom Q&A pairs for autofill (empty on fresh install)
-      savedJobs: [],     // Bookmarked job postings
-      appliedJobs: []    // Jobs the user has submitted applications for
-    });
-  }
-});
+function migrateUserDataSoon() {
+  ensureUserDataMigrated().catch((e) => console.warn('[storage] legacy data migration failed; will retry', e?.name || 'Error'));
+}
+chrome.runtime.onInstalled.addListener(migrateUserDataSoon);
+chrome.runtime.onStartup.addListener(migrateUserDataSoon);
 
 // ─── SPA navigation detection (replaces MutationObserver in content.js) ──────
 //
