@@ -205,7 +205,7 @@ DISCOVERED → NORMALIZED → FILTERED_OUT | SCORED → BELOW_THRESHOLD | SHORTL
   - User-configured RSS/JSON feeds.
   - Manual capture of the current tab.
   
-  Workday and iCIMS have no general public listing API, so they are handled through user-supplied career-site URLs with polite polling, subject to the source policy. LinkedIn and Indeed are assist-only.
+  Workday and iCIMS have no general public listing API, so they are handled through user-supplied career-site URLs with polite polling, subject to the source policy. LinkedIn and Indeed are assist-only for applications; LinkedIn pages may be read on the user's behalf (AGENTS Hard Rule 6, amended 2026-12-12).
 - **Dedupe** on a normalized company + title + location + requisition ID. Strip tracking parameters from URLs.
 - **Per-host token-bucket rate limits**, persisted in storage, with backoff on 429.
 - **Deterministic filters run before any LLM call:**

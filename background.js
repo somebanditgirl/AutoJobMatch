@@ -89,6 +89,13 @@ import { buildCoverLetterDocxParts } from './lib/coverLetterDocx.mjs';
 import { populateCoverLetterPdf } from './lib/coverLetterPdf.mjs';
 import { normalizeAnthropicModel } from './src/core/llm/anthropicModels';
 import { suggestQaAnswers } from './src/core/qa/suggest';
+import { chromeImportDeps, importLinkedInProfile } from './src/background/linkedin/importProfile';
+import {
+  deleteLinkedIn,
+  loadLinkedIn,
+  saveLinkedIn,
+  setLinkedInUseAsSource,
+} from './src/background/linkedin/linkedinStore';
 
 // Pure helpers for the H1B lookup cache (TTL check + LRU eviction). The
 // chrome.storage.local I/O lives below; these stay testable in isolation.
@@ -301,7 +308,32 @@ async function getQaSources() {
     }
   }
   if (!sources.length && profile && typeof profile === 'object') sources.push({ label: 'Resume', profile });
+  const linkedin = await loadLinkedIn().catch(() => null);
+  if (linkedin && linkedin.useAsSource) sources.push({ label: 'LinkedIn', profile: linkedin.profile });
   return sources;
+}
+
+/**
+ * Imports the user's own LinkedIn profile (Hard Rule 6 as amended 2026-12-12):
+ * opens it in a background tab, reads the profile and its detail pages, parses
+ * the text with the resume parser, and stores the result in IndexedDB.
+ * Needs the optional linkedin.com permission, which the page requests first.
+ *
+ * @returns {Promise<Object>} The stored import ({profile, profileUrl, importedAt, useAsSource}).
+ */
+async function handleImportLinkedIn() {
+  const settings = await getSettings();
+  if (!settings.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  const previous = await loadLinkedIn().catch(() => null);
+  const { profile, profileUrl } = await importLinkedInProfile(chromeImportDeps((text) => handleParseResume(text)));
+  const stored = {
+    profile,
+    profileUrl,
+    importedAt: new Date().toISOString(),
+    useAsSource: previous ? previous.useAsSource : true,
+  };
+  await saveLinkedIn(stored);
+  return stored;
 }
 
 /**
@@ -1218,6 +1250,12 @@ const handlers = {
 
   // Extension pages only: suggest Q&A answers from the user's resumes.
   'SUGGEST_QA_ANSWERS': (msg) => handleSuggestQaAnswers(msg.questions),
+
+  // ── LinkedIn profile import (extension pages only) ─────────────────────
+  'IMPORT_LINKEDIN_PROFILE': () => handleImportLinkedIn(),
+  'GET_LINKEDIN_PROFILE': () => loadLinkedIn(),
+  'DELETE_LINKEDIN_PROFILE': async () => { await deleteLinkedIn(); return true; },
+  'SET_LINKEDIN_SOURCE': (msg) => setLinkedInUseAsSource(msg.enabled),
 
   // ── Job management ─────────────────────────────────────────────────────
   // CRUD operations for saved / applied job lists plus AI-assisted writing.

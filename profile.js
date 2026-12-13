@@ -1780,6 +1780,8 @@ async function init() {
     loadAppliedJobs();
     // Load multi-slot state (activeSlot, profileSlots, slotNames) from local storage
     await loadProfileSlots();
+    // LinkedIn import card (needs slot names for its "Load into" list)
+    await loadLinkedInCard();
   } catch (err) {
     // Silently swallow init errors — the UI degrades gracefully to empty state
   }
@@ -1970,6 +1972,8 @@ function updateSlotButtons() {
   });
   // Populate the rename input with the active slot's current name
   document.getElementById('slotNameInput').value = slotNames[activeSlot] || '';
+  // Keep the LinkedIn card's "Load into" slot names current
+  if (linkedinImport) renderLinkedInCard();
 }
 
 /**
@@ -2052,6 +2056,132 @@ document.getElementById('saveSlotNameBtn').addEventListener('click', async () =>
   await chrome.storage.local.set({ slotNames });
   updateSlotButtons();
   showToast('Profile renamed.');
+});
+
+// ─── LinkedIn profile import ──────────────────────────────────────────────────
+// The import itself runs in the service worker and is stored in IndexedDB
+// (not chrome.storage.local). This page asks for the linkedin.com permission,
+// starts the import, and can copy the result into a resume slot.
+
+const LINKEDIN_ORIGIN = 'https://www.linkedin.com/*';
+/** The last import, as returned by GET_LINKEDIN_PROFILE (null when none). */
+let linkedinImport = null;
+
+function countOf(v) { return Array.isArray(v) ? v.length : 0; }
+
+/** Renders the LinkedIn card from `linkedinImport`. */
+function renderLinkedInCard() {
+  const status = document.getElementById('liStatus');
+  const has = !!linkedinImport;
+  document.getElementById('liDeleteBtn').hidden = !has;
+  document.getElementById('liUseRow').hidden = !has;
+  document.getElementById('liSlotRow').hidden = !has;
+  document.getElementById('liImportBtn').textContent = has ? 'Re-import from LinkedIn' : 'Import from LinkedIn';
+  if (!has) {
+    status.textContent = 'Not imported yet.';
+    return;
+  }
+  const p = linkedinImport.profile || {};
+  const when = new Date(linkedinImport.importedAt);
+  status.replaceChildren(
+    h('strong', null, String(p.name || 'Your profile')),
+    ` · ${countOf(p.experience)} positions, ${countOf(p.education)} education, ${countOf(p.skills)} skills, ${countOf(p.certifications)} certifications`,
+    h('br'),
+    `Imported ${isNaN(when) ? '' : when.toLocaleString()} from `,
+    h('a', { href: safeHref(linkedinImport.profileUrl), target: '_blank', rel: 'noopener noreferrer' }, linkedinImport.profileUrl),
+  );
+  document.getElementById('liUseAsSource').checked = !!linkedinImport.useAsSource;
+  const select = document.getElementById('liSlotSelect');
+  select.replaceChildren(...[0, 1, 2].map(i =>
+    h('option', { value: String(i) }, `${slotNames[i] || `Resume ${i + 1}`}${profileSlots[i] ? '' : ' (empty)'}`)));
+  const firstEmpty = [0, 1, 2].find(i => !profileSlots[i]);
+  select.value = String(firstEmpty ?? activeSlot);
+}
+
+async function loadLinkedInCard() {
+  try {
+    linkedinImport = await sendMessage({ type: 'GET_LINKEDIN_PROFILE' });
+  } catch (e) {
+    linkedinImport = null;
+  }
+  renderLinkedInCard();
+}
+
+document.getElementById('liImportBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('liImportBtn');
+  const status = document.getElementById('liStatus');
+  // Must be requested from this click (a user gesture).
+  let granted = false;
+  try {
+    granted = await chrome.permissions.request({ origins: [LINKEDIN_ORIGIN] });
+  } catch (e) { /* treated as not granted */ }
+  if (!granted) {
+    status.textContent = 'AutoJobMatch needs access to linkedin.com to import your profile.';
+    return;
+  }
+  btn.disabled = true;
+  status.textContent = 'Reading your LinkedIn profile in a background tab. This takes about a minute…';
+  try {
+    linkedinImport = await sendMessage({ type: 'IMPORT_LINKEDIN_PROFILE' });
+    renderLinkedInCard();
+    showToast('LinkedIn profile imported.');
+  } catch (err) {
+    renderLinkedInCard();
+    status.textContent = 'Import failed: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('liDeleteBtn').addEventListener('click', async () => {
+  if (!confirm('Delete the imported LinkedIn profile? Resume slots you loaded it into are not changed.')) return;
+  try {
+    await sendMessage({ type: 'DELETE_LINKEDIN_PROFILE' });
+    linkedinImport = null;
+    renderLinkedInCard();
+    showToast('LinkedIn import deleted.');
+  } catch (err) {
+    showToast('Error: ' + err.message);
+  }
+});
+
+document.getElementById('liUseAsSource').addEventListener('change', async (e) => {
+  try {
+    linkedinImport = await sendMessage({ type: 'SET_LINKEDIN_SOURCE', enabled: e.target.checked });
+    renderLinkedInCard();
+  } catch (err) {
+    showToast('Error: ' + err.message);
+  }
+});
+
+/**
+ * Copies the imported LinkedIn profile into a resume slot, so Analyze,
+ * AutoFill and tailoring can use it like any uploaded resume.
+ */
+document.getElementById('liLoadSlotBtn').addEventListener('click', async () => {
+  if (!linkedinImport) return;
+  const slot = parseInt(document.getElementById('liSlotSelect').value, 10);
+  if (!(slot >= 0 && slot <= 2)) return;
+  const name = slotNames[slot] || `Resume ${slot + 1}`;
+  if (profileSlots[slot] && !confirm(`Replace the profile in "${name}" with your LinkedIn profile?`)) return;
+  // Keep any unsaved edits to the active slot before touching the slots.
+  syncCurrentProfileFromForm();
+  profileSlots[activeSlot] = JSON.parse(JSON.stringify(profileData));
+  const data = JSON.parse(JSON.stringify(linkedinImport.profile));
+  data.resumeFileName = 'LinkedIn profile';
+  profileSlots[slot] = data;
+  if (/^Resume \d$/.test(slotNames[slot] || '')) slotNames[slot] = 'LinkedIn';
+  const update = { profileSlots, slotNames };
+  if (slot === activeSlot) {
+    profileData = JSON.parse(JSON.stringify(data));
+    populateProfileForm();
+    showResumeLoaded('LinkedIn profile');
+    update.profile = data;
+  }
+  await chrome.storage.local.set(update);
+  updateSlotButtons();
+  renderLinkedInCard();
+  showToast(`LinkedIn profile loaded into ${slotNames[slot]}.`);
 });
 
 // ─── Stats dashboard ──────────────────────────────────────────────────────────
