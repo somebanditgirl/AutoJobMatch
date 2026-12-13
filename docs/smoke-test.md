@@ -60,6 +60,14 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     authorization, salary, demographics, background and relocation questions
     show nothing. Before accepting, run AutoFill on a form: suggested values
     are not used. Accept all, save, and AutoFill uses them.
+19. **LinkedIn import** — signed in to LinkedIn in this browser, open
+    Profile → LinkedIn Profile → **Import from LinkedIn** and accept
+    Chrome's linkedin.com prompt. A background tab opens and closes on its
+    own; within about a minute the card shows your name and counts. Click
+    **Load into resume slot** on an empty slot: it fills and is renamed
+    "LinkedIn". Q&A suggestions now list LinkedIn as a source; untick
+    **Use for Q&A suggestions** and they don't. Sign out of LinkedIn and
+    import again: it fails with "Sign in to LinkedIn…" and leaves no tab.
 
 ## Per-site sanity checks (do at least one of each per batch)
 
