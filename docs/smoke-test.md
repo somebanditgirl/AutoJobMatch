@@ -32,7 +32,8 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
 11. **SPA navigation** — on LinkedIn, click another job posting in the list.
     Panel resets. New job's title/company/location render. Click Analyze.
     No "wrong job's analysis" flash.
-12. **Saved jobs** — bookmark a job. Open Profile → Saved tab. Job appears.
+12. **Saved jobs** — bookmark a job. Open the panel's Saved tab. Job appears;
+    its ✕ removes it.
 13. **Resume slot switch** — switch from Resume 1 to Resume 2 in the panel.
     Click Analyze again. Score updates with the new resume's profile.
 14. **Cross-site** — visit a non-job page (e.g. github.com). Open DevTools
@@ -120,6 +121,13 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     that set: ↻ lists your installed models, Test Connection succeeds, and
     Analyze works on a job page (slower than a cloud model). The usage card
     counts the calls at $0. Stop Ollama: Test Connection says it can't reach it.
+27. **Delete resume** — with two resumes in slots (upload a DOCX to the
+    second), select the first and click **Delete resume**, then confirm.
+    The slot shows its default name with no ● and the page switches to the
+    other resume; **Generate Tailored Resume** still works for it. Delete
+    that one too: the form is blank and the upload prompt is back. Q&A
+    answers, applied and saved jobs are unchanged. Cancel at the prompt
+    changes nothing.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

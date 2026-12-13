@@ -717,14 +717,14 @@
   <div class="policy-section">
     <h2><span class="ph">📁</span> 8. Resume File Storage</h2>
     <p>If you upload a DOCX resume, the raw file bytes are stored locally in the extension's IndexedDB database to enable the Tailored Resume feature, which edits your DOCX file directly in the browser without sending the raw file to any server. PDF resumes are parsed for text only; the raw PDF bytes are not stored.</p>
-    <p>Uploading a different file to the same resume slot replaces it. To remove all stored resumes, remove the extension (Section 9).</p>
+    <p>Uploading a different file to the same resume slot replaces it. <strong>Delete resume</strong> on the Profile page removes the selected slot's profile and, if it was uploaded to that slot, its DOCX file.</p>
   </div>
 
   <div class="policy-section">
     <h2><span class="ph">🗑️</span> 9. How to Delete Your Data</h2>
     <p>All data stored by AutoJobMatch can be deleted at any time:</p>
     <ul>
-      <li><strong>Individual data</strong> — within the extension's Profile page you can edit your resume profile and Q&amp;A answers, delete applied jobs, delete your LinkedIn import, clear saved API keys, and clear the debug log.</li>
+      <li><strong>Individual data</strong> — within the extension's Profile page you can delete a resume, edit your resume profile and Q&amp;A answers, delete applied jobs, delete your LinkedIn import, clear saved API keys, and clear the debug log. Saved jobs are removed with the ✕ on each card in the panel's Saved tab.</li>
       <li><strong>All data</strong> — go to <code>chrome://extensions</code> → AutoJobMatch → click the three-dot menu → <strong>Remove extension</strong>. This deletes all locally stored data immediately.</li>
       <li>Alternatively, go to <code>chrome://settings/siteData</code>, search for the extension, and clear its storage.</li>
     </ul>

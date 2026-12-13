@@ -67,6 +67,7 @@ export const messageSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('GET_SLOT_SUMMARY') }),
   z.object({ type: z.literal('SWITCH_SLOT'), slot: z.number().int().min(0).max(2) }),
+  z.object({ type: z.literal('DELETE_RESUME_SLOT'), slot: z.number().int().min(0).max(2) }),
   z.object({
     type: z.literal('SAVE_RAW_RESUME'),
     // ~15 MB of base64; chrome.storage.local holds 10 MB in total anyway.

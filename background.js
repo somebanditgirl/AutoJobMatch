@@ -1226,6 +1226,9 @@ const handlers = {
     return { names, active, hasData: slots.map(Boolean) };
   },
 
+  // Deletes one resume (profile, name, and its uploaded file). Profile page only.
+  'DELETE_RESUME_SLOT': async (msg) => (await store()).slots.deleteResume(msg.slot),
+
   'SWITCH_SLOT': async (msg) => {
     const { slots, names, active } = await (await store()).slots.setActive(msg.slot);
     return { names, active, hasData: slots.map(Boolean) };
@@ -1334,8 +1337,11 @@ const handlers = {
     return (await store()).nextResumeNumber();
   },
 
+  // The file belongs to the active slot: uploads always go to it.
   'SAVE_RAW_RESUME': async (msg) => {
-    await (await store()).rawResume.set({ base64: msg.rawResumeBase64, fileType: msg.fileType ?? null });
+    const s = await store();
+    const { active } = await s.slots.get();
+    await s.rawResume.set({ base64: msg.rawResumeBase64, fileType: msg.fileType ?? null, slot: active });
     return { success: true };
   },
 
