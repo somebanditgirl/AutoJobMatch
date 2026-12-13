@@ -260,6 +260,7 @@ Every user-visible event becomes an **inbox message** in IndexedDB first. Notifi
 - [ ] Autonomy-related changes include gate tests that show the new path blocking.
 - [ ] The PR description covers: what changed and why, the PROJECT_PLAN task ID, risks, token/latency impact, ATS quirks, and audit findings that weren't fixed.
 - [ ] The work is on its own branch, rebased on current `main`, with a PR open against `main` (§11).
+- [ ] After the PR is open, the local checkout is back on an up-to-date `main` (§11.3).
 
 ### 10.1 End of a phase
 
@@ -303,6 +304,11 @@ Describe only what ships. Planned work stays in `PROJECT_PLAN.md`, never in the 
 - Open the PR **against this repo's `main`**. This repo is a fork, so name the target explicitly: `gh pr create --repo somebanditgirl/AutoJobMatch --base main`. Never open PRs against upstream `wadekarg/JobMatchAI`.
 - Open it as a **draft** while work is in progress, and mark it ready once §10 is satisfied. The PR description follows §10.
 - Keep the branch current by rebasing on `origin/main` (`git fetch origin && git rebase origin/main`). On your own branch, use `git push --force-with-lease`, never plain `--force`.
+- **Once the PR is open and its CI has been checked, switch back to `main` and pull:**
+  ```sh
+  git switch main && git pull --ff-only origin main
+  ```
+  End every task this way, with a clean tree on an up-to-date `main`, so the next task branches from current code. To address review feedback later, switch to the PR branch, push the fix, then return to `main` the same way.
 
 ### 11.4 Never
 
