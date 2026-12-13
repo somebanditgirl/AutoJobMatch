@@ -124,6 +124,8 @@ Each bullet card gives you full control before generating:
 
 Your original resume file is never modified. The tailored version is always a new download.
 
+> **Check the skills before you send it.** "Missing skills" are skills the job asks for that your resume doesn't show. The rewriter works them into bullets, and step 4 adds them to your skills section, whether or not you have them. Exclude the ones you don't have (the **Skills** chips on each bullet), and edit the downloaded resume's skills line. Making tailoring strictly factual is planned work (`PROJECT_PLAN.md`, Phase 5).
+
 ---
 
 ### Job Notes
@@ -148,6 +150,18 @@ Store up to **3 resume profiles** and switch between them with one click directl
 
 ---
 
+### LinkedIn Profile Import
+
+Under **Profile → LinkedIn Profile**, click **Import from LinkedIn** to use your own LinkedIn profile as a data source. Chrome asks once for access to linkedin.com. AutoJobMatch then opens your profile in a background tab while you're signed in, reads it and its detail pages (experience, education, skills, certifications, projects), closes the tab, and parses the text with your AI provider.
+
+- Turn on **Use for Q&A suggestions** to include it when suggesting answers.
+- **Load into resume slot** copies it into one of your three slots as a starting profile.
+- **Delete import** removes it.
+
+If LinkedIn shows a sign-in or security check, the import stops and asks you to sign in; it never tries to get past it. LinkedIn's terms don't allow automated reading, so import sparingly. The extension never submits anything on LinkedIn or Indeed by itself.
+
+---
+
 ### Common Q&A Answers
 
 Pre-fill answers to hundreds of standard application questions so AutoFill can complete them instantly. Covers work authorization, availability, salary expectations, notice period, sponsorship requirements, EEO and demographic fields, and more. Filter by category to quickly find and update any answer.
@@ -156,6 +170,10 @@ Pre-fill answers to hundreds of standard application questions so AutoFill can c
   <img src="screenshots/qa-answers.png" alt="Q&A Answers tab with category filters and pre-filled answers" width="900">
 </p>
 <p align="center"><em>Q&A Answers — pre-configured responses with category filtering. Click "Load Common US Job Application Questions" to populate everything at once.</em></p>
+
+**Suggest answers from my data** fills empty answers from your resumes (and your LinkedIn import, if you turn that on). Contact details, links, your current title and employer, education and certifications are matched by rules; open-ended questions go to your AI provider. Every suggestion shows where it came from and stays a suggestion until you accept it, one by one or with **Accept all suggestions**. AutoFill ignores suggestions you haven't accepted.
+
+Work authorization, sponsorship, salary, EEO and demographic, disability, veteran, criminal-history and relocation questions are never suggested and never sent to the AI. Only you answer those.
 
 ---
 
@@ -223,7 +241,7 @@ On SPAs like LinkedIn and Indeed, the extension detects navigation between job p
 
 ## AI Providers — Your Key, Your Data
 
-AutoJobMatch uses your own AI API key and calls your chosen provider directly from the browser. Nothing passes through any external server. Your resume, your answers, and your API key are stored locally in the extension: API keys in an IndexedDB store that only the background service worker reads, never in storage that web pages or content scripts can reach.
+AutoJobMatch uses your own AI API key and calls your chosen provider directly from the browser. Your resume and answers don't pass through any other server. The one other service it calls is the H1B lookup, which receives only the employer's name (see [Privacy](#privacy)). Your resume, your answers, and your API key are stored locally in the extension: API keys in an IndexedDB store that only the background service worker reads, never in storage that web pages or content scripts can reach.
 
 <p align="center">
   <img src="screenshots/ai-settings.png" alt="AI Settings page showing provider dropdown, API key input, model selection, temperature slider, and Test Connection button" width="900">
@@ -247,6 +265,8 @@ Supported providers — several with free tiers:
 
 **Tip:** Cerebras, Groq, and Google Gemini have the most generous free tiers. OpenRouter gives access to dozens of free models through a single key.
 
+**Anthropic:** the default model is Claude Opus 5.5, with Claude Sonnet 5.5 and Claude Haiku 5.5 in the list. Claude models ignore the temperature setting. If you had a retired Claude model saved, it switches to the default automatically.
+
 ### Live Model Refresh & Per-Provider Keys
 
 - **🔄 Refresh models** — click the refresh button next to the model dropdown and the extension pulls the provider's **current** model list directly from their `/models` API. No more being stuck on a deprecated model id.
@@ -268,7 +288,7 @@ The same flow applies to every provider: sign up → find API Keys → create �
 
 ### 1. Install and Open
 
-Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/jobmatch-ai-%E2%80%93-smart-resum/pfdlaofmcbmjnljfiembdcadcjjnlcia?hl=en-US), then click the toolbar icon on any job page to open the panel.
+Build and load the extension from source (see [Installation](#installation-developer--local-build)), then click the toolbar icon on any job page to open the panel.
 
 ### 2. Configure AI
 
@@ -280,7 +300,7 @@ Go to **Profile**, select a slot (Resume 1, 2, or 3), and drag & drop your PDF o
 
 ### 4. Pre-fill Q&A (Optional but Recommended)
 
-Go to **Q&A Answers** and click **Load Common US Job Application Questions** to populate standard answers for work authorization, salary, availability, EEO fields, and more. Edit any answer to match your preferences.
+Go to **Q&A Answers** and click **Load Common US Job Application Questions** to load the standard questions: work authorization, salary, availability, EEO fields, and more. Click **Suggest answers from my data** to fill what your resume can answer, review the suggestions, then answer the sensitive questions yourself.
 
 ### 5. Analyze a Job
 
@@ -298,7 +318,8 @@ Navigate to any job posting, click the **toolbar icon** to open the panel, and c
 ## Privacy
 
 - Your resume and API keys are stored **locally** in the extension — never sent to any server other than the AI provider you configured.
-- All AI analysis happens via direct API calls from your browser to your chosen provider.
+- All AI analysis happens via direct API calls from your browser to your chosen provider. That includes your LinkedIn profile text, if you import it.
+- The H1B / PERM lookup sends only the employer's name to a lookup service run by the upstream JobMatchAI project. Nothing about you is sent.
 - No analytics, no tracking, no data collection of any kind.
 
 Full privacy policy: [`docs/privacy-policy.html`](./docs/privacy-policy.html)
@@ -321,27 +342,37 @@ Full privacy policy: [`docs/privacy-policy.html`](./docs/privacy-policy.html)
 5. Click **Load unpacked** and select the `.output/chrome-mv3` folder (not the repo root)
 6. Pin the extension from the puzzle icon in the Chrome toolbar
 
-After changing code, run `npm run build` again and click the reload icon on the extension's card. `npm run check` runs the typecheck, the tests and the build.
+After changing code, run `npm run build` again and click the reload icon on the extension's card. `npm run check` runs the typecheck, lint, tests and build.
 
 ---
 
 ## Project Structure
 
+The code is mid-migration from the inherited plain-JS files into a typed `src/` tree; new code goes in `src/`.
+
 ```
 AutoJobMatch/
+├── AGENTS.md                # Rules for contributors and coding agents
+├── PROJECT_PLAN.md          # Roadmap and phases
 ├── wxt.config.ts            # Build config; generates the MV3 manifest
-├── src/entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker)
-├── background.js            # Legacy service worker: message routing, AI calls, caching
+├── src/
+│   ├── entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker)
+│   ├── background/          # Message routing, secrets store, script injection, LinkedIn import
+│   ├── core/                # Pure logic: LLM model lists, Q&A suggestions, job-site rules
+│   └── shared/              # Message schemas and constants shared across contexts
+├── background.js            # Legacy service worker: message handlers, AI calls, caching
 ├── content.js               # Side panel UI, job scraping, autofill, notes, badges
 ├── aiService.js             # AI provider abstraction (10 providers, retry logic)
 ├── deterministicMatcher.js  # Rule-based dropdown matching (no AI)
 ├── directFill.js            # Low-level field filling helpers
+├── lib/                     # Small helpers shared by the content scripts and tests
 ├── profile.html / profile.js # Profile, Q&A, Applied Jobs, Stats, AI Settings
 ├── styles.css               # Content script base styles
 ├── icons/                   # Extension icons (16, 48, 128px)
 ├── libs/                    # Vendored pdf.js, mammoth.js, JSZip, jsPDF
 ├── scripts/                 # CI helpers
 ├── tests/                   # Vitest unit tests
+├── docs/                    # Privacy policy and manual smoke test
 └── screenshots/             # README images
 ```
 
@@ -351,9 +382,9 @@ AutoJobMatch/
 
 AutoJobMatch is free and open source — built to help job seekers spend less time on repetitive tasks and more time landing the right role. Contributions are welcome.
 
-1. Fork the repo
-2. Create a feature branch: `git checkout -b feature/my-improvement`
-3. Commit your changes and open a Pull Request
+1. Fork the repo and read [`AGENTS.md`](./AGENTS.md) (the hard rules apply to people too)
+2. Create a branch from `main`, e.g. `git switch -c feat/my-improvement` (`feat`, `fix`, `docs`, …)
+3. Run `npm run check` (typecheck, lint, tests, build), then open a pull request against `main`
 
 Have an idea but not sure where to start? Open an [issue](https://github.com/somebanditgirl/AutoJobMatch/issues).
 
