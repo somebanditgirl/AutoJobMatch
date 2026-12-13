@@ -50,7 +50,7 @@ These are non-negotiable. A PR that breaks any of them is not done.
 
 ## 4. Starting a session
 
-1. **Read `PROJECT_PLAN.md`** to find the current phase and the task you're on. Work in phase order unless the owner says otherwise.
+1. **Read `PROJECT_PLAN.md`** to find the current phase and the task you're on. Work in phase order unless the owner says otherwise. If the previous phase is finished and its README review (§10.1) hasn't been done, do that first.
 2. **Get on a branch before you edit anything** (§11). Never commit on `main`.
 3. **Map the repo as it actually is.** It is mid-migration: legacy plain-JS files (`background.js`, `content.js`, `aiService.js`, `profile.js`, `directFill.js`, `deterministicMatcher.js`, `lib/`) coexist with the new `src/` tree. Don't assume a module exists because the plan mentions it.
 4. **Use the scripts in `package.json`** for build, lint, typecheck and test. Run the existing tests before and after your change.
@@ -260,6 +260,18 @@ Every user-visible event becomes an **inbox message** in IndexedDB first. Notifi
 - [ ] Autonomy-related changes include gate tests that show the new path blocking.
 - [ ] The PR description covers: what changed and why, the PROJECT_PLAN task ID, risks, token/latency impact, ATS quirks, and audit findings that weren't fixed.
 - [ ] The work is on its own branch, rebased on current `main`, with a PR open against `main` (§11).
+
+### 10.1 End of a phase
+
+When the last task of a phase is merged, review `README.md` against what the extension actually ships now, before starting the next phase. Check:
+
+- the feature list, and the screenshots and captions that show them
+- install, build and dev steps, and the scripts they name
+- supported sites and ATSs, AI providers and default models
+- permissions, privacy and what leaves the device
+- the status line about what is shipped and what is planned
+
+Describe only what ships. Planned work stays in `PROJECT_PLAN.md`, never in the README as if it existed. Make the changes in their own PR (`docs/<phase-id>-readme`, e.g. `docs/P1-readme`). If nothing needs to change, tell the owner so the review is on record.
 
 ## 11. Git workflow
 
