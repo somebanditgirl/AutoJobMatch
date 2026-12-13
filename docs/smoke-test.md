@@ -106,6 +106,12 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     `analyze_job@1`), `provider`, `model`, `mode`, `requests`,
     `inputTokens` and `outputTokens`, and no prompt or reply text. Repeat
     Test connection and Analyze with another provider (e.g. OpenAI or Groq).
+25. **AI usage and budget** — after a few AI actions, Settings → **AI usage
+    and budget** shows today's spend against $5.00, with a row per action
+    type. Set the limit to $0.10 and save; once spend passes it, the next AI
+    action fails with "Daily AI budget reached…" and the provider's dashboard
+    shows no new request. Set it back to 5. With a provider that has no known
+    price (e.g. Groq), calls show "at an unknown price" and cost $0.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

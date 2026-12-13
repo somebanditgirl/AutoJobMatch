@@ -80,10 +80,21 @@ export async function store(): Promise<UserData> {
 // background.js calls runLlm() for every model call; the router validates
 // each reply against the task's schema (AGENTS §5.4).
 export { TASKS, dropdownTask, nullsToEmpty, DROPDOWN_SKIP } from '../core/llm/tasks';
-import { llm } from './llm/llm';
+import { llm, usage } from './llm/llm';
 import type { RunArgs } from './llm/router';
+import type { Budget, UsageReport } from './llm/usage';
+import { PRICES_AS_OF } from '../core/llm/pricing';
 import type { z } from 'zod';
 
 export function runLlm<S extends z.ZodType>(args: RunArgs<S>) {
   return llm.run(args);
+}
+
+/** Today's AI usage and the budget, for AI Settings (extension pages). */
+export async function getLlmUsage(): Promise<UsageReport & { pricesAsOf: string }> {
+  return { ...(await usage.report()), pricesAsOf: PRICES_AS_OF };
+}
+
+export function saveLlmBudget(budget: Budget): Promise<void> {
+  return usage.setBudget(budget);
 }

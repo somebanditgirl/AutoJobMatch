@@ -63,5 +63,7 @@ export interface LlmResult<T> {
   /** HTTP requests made, including transport retries and the repair retry. */
   requests: number;
   repaired: boolean;
+  /** USD cost when metered and the model has a known price; otherwise null. */
+  usd: number | null;
   ms: number;
 }

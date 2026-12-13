@@ -124,6 +124,8 @@ import {
   exportDebugLog,
   clearDebugLog,
   runLlm,
+  getLlmUsage,
+  saveLlmBudget,
   TASKS,
   dropdownTask,
   nullsToEmpty,
@@ -164,18 +166,21 @@ const AI_DEFAULTS = { provider: DEFAULT_PROVIDER, model: DEFAULT_MODEL, temperat
 /**
  * Runs one LLM task with the saved provider, model and key, and returns the
  * schema-validated data. Pass `settings` when the caller has loaded them.
+ * The router meters the call against the daily budget; `job` attributes its
+ * cost to a job page.
  *
  * @param {Object} task - From TASKS (or dropdownTask()).
  * @param {Array<{role: string, content: string}>} messages
  * @param {Object} [settings]
+ * @param {string} [job] - From jobKeyOf(sender).
  * @returns {Promise<Object>}
  */
-async function askAI(task, messages, settings) {
+async function askAI(task, messages, settings, job) {
   const s = settings || await getSettings();
   if (!s.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
   const config = PROVIDERS[s.provider];
   if (!config) throw new Error(`Unknown provider: ${s.provider}`);
-  const result = await runLlm({ task, messages, settings: s, config });
+  const result = await runLlm({ task, messages, settings: s, config, job });
   return result.data;
 }
 
@@ -206,6 +211,11 @@ function pageKey(sender) {
   const key = sender && sender.tab && typeof sender.url === 'string' ? normalizeUrlForCache(sender.url) : '';
   if (!key) throw new Error('This action is only available on a job page.');
   return key;
+}
+
+/** The job page a content-script message came from, for per-job AI cost; undefined elsewhere. */
+function jobKeyOf(sender) {
+  return sender && sender.tab && typeof sender.url === 'string' ? normalizeUrlForCache(sender.url) || undefined : undefined;
 }
 
 async function getProfile() {
@@ -374,7 +384,7 @@ async function handleImportLinkedIn() {
  * @throws {Error} If no API key is configured or no profile has been uploaded.
  * @returns {Promise<Object>} Analysis object including score, gaps, highlights, etc.
  */
-async function handleAnalyzeJob(jobDescription, jobTitle, company) {
+async function handleAnalyzeJob(jobDescription, jobTitle, company, job) {
   const settings = await getSettings();
   if (!settings.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
 
@@ -390,7 +400,7 @@ async function handleAnalyzeJob(jobDescription, jobTitle, company) {
     : jobDescription;
 
   const messages = buildJobAnalysisPrompt(profile, truncatedJD, jobTitle, company);
-  const parsed = nullsToEmpty(await askAI(TASKS.analyzeJob, messages, settings));
+  const parsed = nullsToEmpty(await askAI(TASKS.analyzeJob, messages, settings, job));
   parsed.matchScore = Math.round(parsed.matchScore);
   // Annotate the result so the UI can inform the user that analysis was partial
   if (jobDescription.length > maxLen) parsed.jdTruncated = true;
@@ -411,7 +421,7 @@ async function handleAnalyzeJob(jobDescription, jobTitle, company) {
  * @throws {Error} If no API key is configured or no profile has been uploaded.
  * @returns {Promise<Object>} Map of field identifiers to suggested fill values.
  */
-async function handleGenerateAutofill(formFields) {
+async function handleGenerateAutofill(formFields, job) {
   const settings = await getSettings();
   if (!settings.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
 
@@ -423,7 +433,7 @@ async function handleGenerateAutofill(formFields) {
   // Send ALL fields to AI — the prompt attaches Q&A hints to each field
   // so the AI knows exactly what answer to use for each question
   const messages = buildAutofillPrompt(profile, qaList, formFields);
-  const { answers } = await askAI(TASKS.autofill, messages, settings);
+  const { answers } = await askAI(TASKS.autofill, messages, settings, job);
   return nullsToEmpty(answers);
 }
 
@@ -445,7 +455,7 @@ async function handleGenerateAutofill(formFields) {
  * @returns {Promise<string|null>}
  *   The matched option string, or null if neither stage produced a valid match.
  */
-async function handleMatchDropdown(questionText, options) {
+async function handleMatchDropdown(questionText, options, job) {
   const profile = await getProfile();
   const qaList = await getQAList();
 
@@ -465,7 +475,7 @@ async function handleMatchDropdown(questionText, options) {
 
   const messages = buildDropdownMatchPrompt(profile, qaList, questionText, options);
   // The schema limits the choice to these options or SKIP.
-  const { choice } = await askAI(dropdownTask(options), messages, settings);
+  const { choice } = await askAI(dropdownTask(options), messages, settings, job);
   if (choice === DROPDOWN_SKIP) return null;
   const aiChoice = choice.trim();
 
@@ -693,7 +703,7 @@ async function handleMarkApplied(jobData) {
  * @throws {Error} If no API key is configured or no profile has been uploaded.
  * @returns {Promise<string>} The generated cover letter as a plain text string.
  */
-async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta) {
+async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta, job) {
   const settings = await getSettings();
   if (!settings.apiKey) throw new Error('No API key configured. Go to Settings.');
   const profile = await getProfile();
@@ -707,7 +717,7 @@ async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta) {
     : jobDescription;
 
   const messages = buildCoverLetterPrompt(profile, truncatedJD, analysis, jobMeta);
-  const { coverLetter } = await askAI(TASKS.coverLetter, messages, settings);
+  const { coverLetter } = await askAI(TASKS.coverLetter, messages, settings, job);
   const result = { text: coverLetter };
   if (jobDescription.length > maxLen) result.truncated = true;
   return result;
@@ -733,7 +743,7 @@ async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta) {
  * @returns {Promise<Object>} Structured object containing rewritten bullet arrays
  *   keyed by experience entry.
  */
-async function handleRewriteBullets(jobDescription, missingSkills) {
+async function handleRewriteBullets(jobDescription, missingSkills, job) {
   const settings = await getSettings();
   if (!settings.apiKey) throw new Error('No API key configured. Go to Settings.');
   const profile = await getProfile();
@@ -749,7 +759,7 @@ async function handleRewriteBullets(jobDescription, missingSkills) {
   }
 
   const messages = buildBulletRewritePrompt(profile, jobDescription, missingSkills);
-  const { bullets } = await askAI(TASKS.rewriteBullets, messages, settings);
+  const { bullets } = await askAI(TASKS.rewriteBullets, messages, settings, job);
   return nullsToEmpty(bullets);
 }
 
@@ -1180,11 +1190,11 @@ const handlers = {
 
   'PARSE_RESUME': (msg) => handleParseResume(msg.rawText),
 
-  'ANALYZE_JOB': (msg) => handleAnalyzeJob(msg.jobDescription, msg.jobTitle, msg.company),
+  'ANALYZE_JOB': (msg, sender) => handleAnalyzeJob(msg.jobDescription, msg.jobTitle, msg.company, jobKeyOf(sender)),
 
-  'GENERATE_AUTOFILL': (msg) => handleGenerateAutofill(msg.formFields),
+  'GENERATE_AUTOFILL': (msg, sender) => handleGenerateAutofill(msg.formFields, jobKeyOf(sender)),
 
-  'MATCH_DROPDOWN': (msg) => handleMatchDropdown(msg.questionText, msg.options),
+  'MATCH_DROPDOWN': (msg, sender) => handleMatchDropdown(msg.questionText, msg.options, jobKeyOf(sender)),
 
   'H1B_LOOKUP': (msg) => handleH1bLookup(msg.company),
 
@@ -1298,21 +1308,21 @@ const handlers = {
 
   'GET_SAVED_JOBS': (msg) => getSavedJobs(),
 
-  'GENERATE_COVER_LETTER': (msg) => handleGenerateCoverLetter(msg.jobDescription, msg.analysis, msg.jobMeta),
+  'GENERATE_COVER_LETTER': (msg, sender) => handleGenerateCoverLetter(msg.jobDescription, msg.analysis, msg.jobMeta, jobKeyOf(sender)),
   'BUILD_COVER_LETTER_FILE': (msg) => handleBuildCoverLetterFile(msg),
 
-  'REWRITE_BULLETS': (msg) => handleRewriteBullets(msg.jobDescription, msg.missingSkills),
+  'REWRITE_BULLETS': (msg, sender) => handleRewriteBullets(msg.jobDescription, msg.missingSkills, jobKeyOf(sender)),
 
-  'REWRITE_SINGLE_BULLET': async (msg) => {
+  'REWRITE_SINGLE_BULLET': async (msg, sender) => {
     const messages = buildSingleBulletRewritePrompt(msg.originalBullet, msg.jobDescription, msg.missingSkills, msg.currentEdit, msg.excludedSkills);
-    return (await askAI(TASKS.rewriteBullet, messages)).bullet;
+    return (await askAI(TASKS.rewriteBullet, messages, undefined, jobKeyOf(sender))).bullet;
   },
 
   'GENERATE_TAILORED_RESUME': (msg) => handleGenerateTailoredResume(msg.rewrittenBullets, msg.missingSkills, msg.customBullets),
 
-  'GENERATE_CUSTOM_BULLET': async (msg) => {
+  'GENERATE_CUSTOM_BULLET': async (msg, sender) => {
     const messages = buildCustomBulletPrompt(msg.description, msg.targetRole, msg.jobDescription, msg.missingSkills, msg.excludedSkills);
-    return (await askAI(TASKS.customBullet, messages)).bullet;
+    return (await askAI(TASKS.customBullet, messages, undefined, jobKeyOf(sender))).bullet;
   },
 
   'INCREMENT_RESUME_COUNTER': async () => {
@@ -1349,6 +1359,13 @@ const handlers = {
   'CLEAR_DEBUG_LOG': async () => {
     await clearDebugLog();
     return { success: true };
+  },
+
+  // AI usage and the daily budget (extension pages only).
+  'GET_LLM_USAGE': () => getLlmUsage(),
+  'SAVE_LLM_BUDGET': async (msg) => {
+    await saveLlmBudget({ dailyUsd: msg.dailyUsd });
+    return getLlmUsage();
   },
 
   // ── Tab forwarding ─────────────────────────────────────────────────────

@@ -11,7 +11,8 @@ export type LlmErrorKind =
   | 'bad_request'
   | 'refusal'
   | 'truncated'
-  | 'invalid_output';
+  | 'invalid_output'
+  | 'budget';
 
 export interface LlmErrorContext {
   task?: string;
@@ -35,6 +36,7 @@ const MESSAGES: Record<LlmErrorKind, string> = {
   refusal: 'The model declined this request. Try rephrasing it, or pick a different model in Settings.',
   truncated: 'The response was cut off before it was complete. Try again, or pick a model with a larger output limit.',
   invalid_output: 'The AI response did not have the expected shape, even after a retry. Please try again or pick a different model.',
+  budget: 'Daily AI budget reached. AI features pause until midnight, or you can raise the limit in AI Settings.',
 };
 
 export class LlmError extends Error {
