@@ -121,6 +121,9 @@ import {
   rejectionError,
   store,
   ensureUserDataMigrated,
+  log,
+  exportDebugLog,
+  clearDebugLog,
 } from './src/background/legacyBridge';
 
 
@@ -1020,7 +1023,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // schema-parsed copy of the message reaches a handler.
   const admission = admit(message, sender);
   if (!admission.ok) {
-    console.warn('[AutoJobMatch] message rejected:', admission.reason, admission.type ?? '<unknown type>');
+    const fromPage = typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
+    log.warn('message rejected', { reason: admission.reason, type: admission.type ?? null, from: fromPage ? 'extension_page' : sender.tab ? 'content_script' : 'other' });
     sendResponse({ success: false, error: rejectionError(admission.reason) });
     return false;
   }
@@ -1029,7 +1033,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // using the standard success/error envelope so callers have a uniform API.
   handleMessage(admission.message, sender, admission.context)
     .then(result => sendResponse({ success: true, data: result }))
-    .catch(err => sendResponse({ success: false, error: err.message }));
+    .catch(err => {
+      // The caller gets the message; the debug log gets the redacted error.
+      log.warn('handler failed', { type: admission.message.type, error: err });
+      sendResponse({ success: false, error: err.message });
+    });
   // Return true to keep the message channel open while the async handler runs.
   // Without this, Chrome would garbage-collect sendResponse before the Promise
   // resolves and the caller would never receive a response.
@@ -1167,7 +1175,7 @@ async function handleListModels(msg) {
     await (await store()).aiModels.put(provider, { models, fetchedAt });
   } catch (e) {
     // Log and continue: the fresh list still applies to this page session.
-    console.warn('[refresh-models] aiModels persist failed:', e?.message || e);
+    log.warn('model list cache write failed', { provider, error: e });
   }
   return { models, fetchedAt, providerId: provider };
 }
@@ -1363,6 +1371,14 @@ const handlers = {
 
   'GET_PROVIDERS': (msg) => PROVIDERS,
 
+  // Redacted debug log (P1.5), extension pages only.
+  'EXPORT_DEBUG_LOG': () => exportDebugLog(),
+
+  'CLEAR_DEBUG_LOG': async () => {
+    await clearDebugLog();
+    return { success: true };
+  },
+
   // ── Tab forwarding ─────────────────────────────────────────────────────
   // The popup cannot directly address content scripts (it does not have a
   // tab ID), so these messages are relayed through the service worker which
@@ -1469,7 +1485,9 @@ async function forwardToActiveTab(message, options) {
  * @listens chrome.runtime.onStartup
  */
 function migrateUserDataSoon() {
-  ensureUserDataMigrated().catch((e) => console.warn('[storage] legacy data migration failed; will retry', e?.name || 'Error'));
+  ensureUserDataMigrated()
+    .then((report) => { if (report.migrated.length || report.kept.length) log.info('legacy data migrated', report); })
+    .catch((e) => log.error('legacy data migration failed; will retry', { error: e }));
 }
 chrome.runtime.onInstalled.addListener(migrateUserDataSoon);
 chrome.runtime.onStartup.addListener(migrateUserDataSoon);

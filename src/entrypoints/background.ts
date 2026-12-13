@@ -4,10 +4,11 @@
 import '../../background.js';
 import { reconcileAtsScripts } from '../background/injection/atsRegistration';
 import { onActionClicked } from '../background/injection/toolbar';
+import { log } from '../background/logging/log';
 
 function reconcile(): void {
   reconcileAtsScripts().catch((e: unknown) => {
-    console.error('[AutoJobMatch] ATS content-script registration failed:', e instanceof Error ? e.message : e);
+    log.error('ATS content-script registration failed', { error: e });
   });
 }
 

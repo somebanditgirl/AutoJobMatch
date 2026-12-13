@@ -13,7 +13,7 @@ describe('data database v2', () => {
   it('upgrades v1 (kv only) to v2 with the analysis and notes stores', async () => {
     const idb = new IDBFactory();
     (await openDatabase(idb, { ...DATA_DB_SPEC, version: 1 })).close();
-    const db = await openDatabase(idb, DATA_DB_SPEC);
+    const db = await openDatabase(idb, { ...DATA_DB_SPEC, version: 2 });
     expect([...db.objectStoreNames].sort()).toEqual(['analysisCache', 'kv', 'notes']);
     db.close();
   });

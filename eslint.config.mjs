@@ -54,6 +54,11 @@ export default tseslint.config(
     files: ['wxt.config.ts'],
     languageOptions: { globals: { ...globals.node } },
   },
+  // Worker code logs through the redacting logger (P1.5), never console.
+  {
+    files: ['background.js', 'aiService.js', 'deterministicMatcher.js', 'lib/*.mjs', 'src/background/**/*.ts', 'src/entrypoints/background.ts', 'src/storage/**/*.ts', 'src/core/**/*.ts'],
+    rules: { 'no-console': 'error' },
+  },
   // Secrets are read only in the service worker (AGENTS Hard Rule 7, P1.2).
   // credentials.ts also checks at runtime; this catches it at review time.
   {

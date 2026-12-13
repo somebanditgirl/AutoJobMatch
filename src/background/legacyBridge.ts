@@ -16,6 +16,7 @@ import {
   type AiSettingsView,
 } from './settings/aiSettings';
 import { dataDb } from '../storage/dataDb';
+export { log, exportDebugLog, clearDebugLog } from './logging/log';
 import { migrateLegacyLocalStorage, type MigrationReport } from '../storage/migrations/legacyLocalStorage';
 import { userData, type UserData } from '../storage/userData';
 

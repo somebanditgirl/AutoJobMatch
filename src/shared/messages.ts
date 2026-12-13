@@ -160,6 +160,8 @@ export const messageSchema = z.discriminatedUnion('type', [
 
   // ── Extension-page reads (P1.3) ─────────────────────────────────────────
   z.object({ type: z.literal('GET_MODEL_CACHE') }),
+  z.object({ type: z.literal('EXPORT_DEBUG_LOG') }),
+  z.object({ type: z.literal('CLEAR_DEBUG_LOG') }),
   z.object({ type: z.literal('GET_STATS_DATA') }),
 
   // ── Navigation and tab relays ──────────────────────────────────────────

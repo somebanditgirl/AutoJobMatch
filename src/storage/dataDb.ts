@@ -12,6 +12,8 @@ export const KV_STORE = 'kv';
 export const ANALYSIS_STORE = 'analysisCache';
 /** Per-job notes, keyed by normalized page URL (P1.3). */
 export const NOTES_STORE = 'notes';
+/** Redacted debug log ring buffer, auto-increment keys (P1.5). */
+export const LOG_STORE = 'log';
 /** Index on value.updatedAt, for LRU eviction. */
 export const BY_UPDATED = 'byUpdatedAt';
 
@@ -26,9 +28,14 @@ const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
       if (!db.objectStoreNames.contains(name)) db.createObjectStore(name).createIndex(BY_UPDATED, 'value.updatedAt');
     }
   },
+  // v3 (P1.5): the debug log. Keys increase with time, so the oldest entries
+  // are the lowest keys.
+  3: (db) => {
+    if (!db.objectStoreNames.contains(LOG_STORE)) db.createObjectStore(LOG_STORE, { autoIncrement: true });
+  },
 };
 
-export const DATA_DB_VERSION = 2;
+export const DATA_DB_VERSION = 3;
 
 export const DATA_DB_SPEC: DatabaseSpec = {
   name: DATA_DB_NAME,
