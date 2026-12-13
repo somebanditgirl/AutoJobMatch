@@ -1,13 +1,25 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Database, openDatabase } from '../../src/storage/db';
-import { DATA_DB_SPEC } from '../../src/storage/dataDb';
-import { ANALYSIS_MAX, ANALYSIS_TTL_MS, NOTES_MAX, emptySlots, userData, type UserData } from '../../src/storage/userData';
+import { Database, openDatabase, promisify } from '../../src/storage/db';
+import { DATA_DB_SPEC, KV_STORE } from '../../src/storage/dataDb';
+import { ANALYSIS_MAX, ANALYSIS_TTL_MS, NOTES_MAX, emptySlots, fileFor, userData, type ResumeFiles, type ResumeSlots, type UserData } from '../../src/storage/userData';
 
+let db: Database;
 let data: UserData;
 beforeEach(() => {
-  data = userData(new Database(DATA_DB_SPEC, new IDBFactory()));
+  db = new Database(DATA_DB_SPEC, new IDBFactory());
+  data = userData(db);
 });
+
+const FILE = { base64: 'UEsDBA==', fileType: 'docx' };
+const FILE2 = { base64: 'UEsDBB==', fileType: 'docx' };
+const NO_FILE = { base64: null, fileType: null };
+const NONE = { files: [null, null, null], unassigned: null };
+/** Three resumes, the second active. */
+const three = () => data.slots.set({ slots: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], names: ['Backend', 'Data', 'Lead'], active: 1 });
+/** Writes a version-1 rawResume record, as builds before per-slot files did. */
+const putV1 = (value: object) =>
+  db.transaction(KV_STORE, 'readwrite', (tx) => promisify(tx.objectStore(KV_STORE).put({ schemaVersion: 1, value }, 'rawResume')));
 
 describe('data database v2', () => {
   it('upgrades v1 (kv only) to v2 with the analysis and notes stores', async () => {
@@ -46,8 +58,6 @@ describe('resume slots', () => {
 });
 
 describe('deleting a resume', () => {
-  const FILE = { base64: 'UEsDBA==', fileType: 'docx' };
-  const three = () => data.slots.set({ slots: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], names: ['Backend', 'Data', 'Lead'], active: 1 });
 
   it('empties the slot and resets its name, keeping the others', async () => {
     await three();
@@ -70,29 +80,91 @@ describe('deleting a resume', () => {
     expect(s).toEqual({ slots: [null, null, null], names: ['Resume 1', 'Resume 2', 'Resume 3'], active: 1 });
   });
 
-  it('deletes the uploaded file only when it belongs to the deleted slot', async () => {
+  it('deletes only the deleted slot’s file', async () => {
     await three();
-    await data.rawResume.set({ ...FILE, slot: 2 });
+    await data.rawResume.setForSlot(0, FILE);
+    await data.rawResume.setForSlot(2, FILE2);
     await data.slots.deleteResume(0);
-    expect(await data.rawResume.get()).toEqual({ ...FILE, slot: 2 });
+    expect(await data.rawResume.all()).toEqual({ files: [null, null, FILE2], unassigned: null });
     await data.slots.deleteResume(2);
-    expect(await data.rawResume.get()).toEqual({ base64: null, fileType: null });
+    expect(await data.rawResume.all()).toEqual(NONE);
   });
 
-  it('treats a file saved before slots were recorded as the active slot’s', async () => {
+  it('deletes an unassigned file with the active resume only', async () => {
     await three();
-    await data.rawResume.set(FILE);
-    await data.slots.deleteResume(0); // not active: file kept
-    expect((await data.rawResume.get()).base64).toBe(FILE.base64);
-    await data.slots.deleteResume(1); // active: file deleted
-    expect((await data.rawResume.get()).base64).toBeNull();
+    await putV1(FILE);
+    await data.slots.deleteResume(0); // not active: kept
+    expect((await data.rawResume.all()).unassigned).toEqual(FILE);
+    await data.slots.deleteResume(1); // active: deleted
+    expect((await data.rawResume.all()).unassigned).toBeNull();
   });
 
-  it('deletes any file once every slot is empty', async () => {
+  it('deletes every file once every slot is empty', async () => {
     await data.slots.set({ slots: [{ name: 'A' }, null, null], names: ['Resume 1', 'Resume 2', 'Resume 3'], active: 0 });
-    await data.rawResume.set({ ...FILE, slot: 2 });
+    await data.rawResume.setForSlot(2, FILE2);
     await data.slots.deleteResume(0);
-    expect((await data.rawResume.get()).base64).toBeNull();
+    expect(await data.rawResume.all()).toEqual(NONE);
+  });
+});
+
+describe('resume files', () => {
+  it('keeps one file per slot, and uses the active resume’s own', async () => {
+    await three(); // active: 1
+    await data.rawResume.setForSlot(0, FILE);
+    expect(await data.rawResume.active()).toEqual(NO_FILE); // not resume 2's file
+    await data.rawResume.setForSlot(1, FILE2);
+    expect(await data.rawResume.active()).toEqual(FILE2);
+    await data.slots.setActive(0);
+    expect(await data.rawResume.active()).toEqual(FILE);
+  });
+
+  it('a PDF upload replaces the slot’s DOCX; null removes it', async () => {
+    await three();
+    await data.rawResume.setForSlot(1, FILE);
+    await data.rawResume.setForSlot(1, { base64: null, fileType: 'pdf' });
+    expect(await data.rawResume.active()).toEqual({ base64: null, fileType: 'pdf' });
+    await data.rawResume.setForSlot(1, null);
+    expect(await data.rawResume.all()).toEqual(NONE);
+  });
+
+  it('migrates a v1 file to its recorded slot', async () => {
+    await three();
+    await putV1({ ...FILE, slot: 2 });
+    expect(await data.rawResume.all()).toEqual({ files: [null, null, FILE], unassigned: null });
+  });
+
+  it('migrates a v1 file with no slot to unassigned, dropped on the next upload', async () => {
+    await three();
+    await putV1(FILE);
+    expect(await data.rawResume.all()).toEqual({ files: [null, null, null], unassigned: FILE });
+    await data.rawResume.setForSlot(0, FILE2);
+    expect(await data.rawResume.all()).toEqual({ files: [FILE2, null, null], unassigned: null });
+  });
+});
+
+describe('fileFor (unassigned files)', () => {
+  const files = (over: Partial<ResumeFiles> = {}): ResumeFiles => ({ files: [null, null, null], unassigned: FILE, ...over });
+  const state = (slots: ResumeSlots['slots'], active: number): ResumeSlots => ({ slots, names: ['Resume 1', 'Resume 2', 'Resume 3'], active });
+
+  it('uses it for the only resume', () => {
+    expect(fileFor(state([null, { name: 'B' }, null], 1), files())).toEqual(FILE);
+  });
+
+  it('uses it for the only resume uploaded as a DOCX', () => {
+    const s = state([{ name: 'A', resumeFileType: 'pdf' }, { name: 'B', resumeFileType: 'docx' }], 1);
+    expect(fileFor({ ...s, slots: [...s.slots, null] }, files())).toEqual(FILE);
+    expect(fileFor({ ...s, slots: [...s.slots, null], active: 0 }, files())).toEqual(NO_FILE);
+  });
+
+  it('refuses when it could belong to another resume', () => {
+    expect(fileFor(state([{ name: 'A' }, { name: 'B' }, null], 0), files())).toEqual(NO_FILE);
+    const docx = { resumeFileType: 'docx' };
+    expect(fileFor(state([{ name: 'A', ...docx }, { name: 'B', ...docx }, null], 0), files())).toEqual(NO_FILE);
+  });
+
+  it('never for an empty slot, and a slot’s own file always wins', () => {
+    expect(fileFor(state([null, null, null], 0), files())).toEqual(NO_FILE);
+    expect(fileFor(state([{ name: 'A' }, { name: 'B' }, null], 0), files({ files: [FILE2, null, null] }))).toEqual(FILE2);
   });
 });
 
@@ -161,9 +233,4 @@ describe('small records', () => {
     expect(await data.aiModels.get()).toEqual({ openai: { models: [1] }, groq: { models: [2] } });
   });
 
-  it('stores the raw resume', async () => {
-    expect(await data.rawResume.get()).toEqual({ base64: null, fileType: null });
-    await data.rawResume.set({ base64: 'UEsD', fileType: 'docx' });
-    expect(await data.rawResume.get()).toEqual({ base64: 'UEsD', fileType: 'docx' });
-  });
 });

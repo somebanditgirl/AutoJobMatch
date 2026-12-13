@@ -128,6 +128,12 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     that one too: the form is blank and the upload prompt is back. Q&A
     answers, applied and saved jobs are unchanged. Cancel at the prompt
     changes nothing.
+28. **Each resume tailors its own DOCX** — upload a DOCX to Resume 1 and a
+    different DOCX to Resume 2. Analyze a job and **Generate Tailored
+    Resume** with each one active: each download is based on that resume's
+    own file. Upload a PDF to Resume 3 and try it: the panel says this
+    resume has no .docx file. Load the LinkedIn import into Resume 2: it
+    asks for a .docx too.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

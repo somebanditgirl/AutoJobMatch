@@ -716,8 +716,8 @@
 
   <div class="policy-section">
     <h2><span class="ph">📁</span> 8. Resume File Storage</h2>
-    <p>If you upload a DOCX resume, the raw file bytes are stored locally in the extension's IndexedDB database to enable the Tailored Resume feature, which edits your DOCX file directly in the browser without sending the raw file to any server. PDF resumes are parsed for text only; the raw PDF bytes are not stored.</p>
-    <p>Uploading a different file to the same resume slot replaces it. <strong>Delete resume</strong> on the Profile page removes the selected slot's profile and, if it was uploaded to that slot, its DOCX file.</p>
+    <p>If you upload a DOCX resume, the raw file bytes are stored locally in the extension's IndexedDB database, one file per resume slot, to enable the Tailored Resume feature, which edits your DOCX file directly in the browser without sending the raw file to any server. PDF resumes are parsed for text only; the raw PDF bytes are not stored.</p>
+    <p>Uploading a different file to the same resume slot replaces it. <strong>Delete resume</strong> on the Profile page removes the selected slot's profile and its DOCX file. Loading your LinkedIn import into a slot also removes that slot's DOCX.</p>
   </div>
 
   <div class="policy-section">

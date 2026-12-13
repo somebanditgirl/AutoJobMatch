@@ -64,7 +64,8 @@ describe('migrateLegacyLocalStorage', () => {
     expect(await d.qaList.get()).toEqual(v107.qaList);
     expect(await d.appliedJobs.get()).toEqual(v107.appliedJobs);
     expect(await d.savedJobs.get()).toEqual(v107.savedJobs);
-    expect(await d.rawResume.get()).toEqual({ base64: 'UEsDBBQ=', fileType: 'docx' });
+    // Which slot the legacy file came from isn't recorded.
+    expect(await d.rawResume.all()).toEqual({ files: [null, null, null], unassigned: { base64: 'UEsDBBQ=', fileType: 'docx' } });
     expect(await d.analysis.get('https://jobs.test/1', 3_000)).toEqual({ analysis: { matchScore: 81 }, timestamp: 2_000 });
     expect(await d.notes.get(['https://jobs.test/2'])).toBe('Follow up');
     expect(await d.h1bCache.get()).toEqual(v107.jm_h1bCache_v4);

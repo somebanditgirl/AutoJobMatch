@@ -117,7 +117,7 @@ Each bullet card gives you full control before generating:
 **Generate Tailored Resume** — once you're satisfied, click the button. The extension:
 
 1. Takes every **checked** bullet — rewritten and custom
-2. Replaces the original text in your uploaded DOCX with the improved / edited version
+2. Replaces the original text in the active resume's uploaded DOCX with the improved / edited version (each resume slot keeps its own DOCX; a resume without one asks you to upload it)
 3. Inserts custom bullets into their target experience sections
 4. Adds the job's **missing skills** to the skills section of your resume
 5. Downloads the result as **`{your_resume_name}_{company}.docx`**

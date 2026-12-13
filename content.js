@@ -4600,7 +4600,10 @@
       status.className = 'jm-resume-status-card error';
       status.style.color = '';
       if (err.message === 'DOCX_REQUIRED' || err.message.includes('DOCX_REQUIRED')) {
-        status.innerHTML = `<div class="jm-resume-stat-row"><span style="font-size:16px;">&#9888;</span><span>DOCX required — please upload your resume as <strong>.docx</strong> in <strong>Profile</strong>.</span></div>`;
+        // Each resume slot keeps its own file; this one has no .docx.
+        status.replaceChildren(h('div', { className: 'jm-resume-stat-row' },
+          h('span', { style: { fontSize: '16px' } }, '\u26A0'),
+          h('span', null, 'This resume has no .docx file. In ', h('strong', null, 'Profile'), ', select it and upload it as ', h('strong', null, '.docx'), '.')));
       } else {
         status.replaceChildren(h('div', { className: 'jm-resume-stat-row' },
           h('span', { style: { fontSize: '16px' } }, '\u26A0'),

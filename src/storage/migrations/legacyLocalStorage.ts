@@ -86,7 +86,9 @@ function kvPlans(L: Record<string, unknown>): KvPlan[] {
   if (L.appliedJobs !== undefined) add('appliedJobs', ['appliedJobs'], objects(L.appliedJobs));
   if (L.savedJobs !== undefined) add('savedJobs', ['savedJobs'], objects(L.savedJobs));
   if (typeof L.rawResumeBase64 === 'string') {
-    add('rawResume', RAW_RESUME_KEYS, { base64: L.rawResumeBase64, fileType: typeof L.resumeFileType === 'string' ? L.resumeFileType : null });
+    // Which slot this file belonged to isn't recorded: it's unassigned (userData fileFor).
+    const file = { base64: L.rawResumeBase64, fileType: typeof L.resumeFileType === 'string' ? L.resumeFileType : null };
+    add('rawResume', RAW_RESUME_KEYS, { files: [null, null, null], unassigned: file });
   }
   if (L.jm_h1bCache_v4 !== undefined) add('h1bCache', ['jm_h1bCache_v4'], isObject(L.jm_h1bCache_v4) ? L.jm_h1bCache_v4 : {});
   if (L.aiModels !== undefined) add('aiModels', ['aiModels'], isObject(L.aiModels) ? L.aiModels : {});
