@@ -640,6 +640,8 @@
       <li><strong>H1B / PERM data cache</strong> — recently fetched employer sponsorship data is cached locally to avoid redundant lookups. No personal information about you is stored in this cache — only public employer-level approval counts.</li>
       <li><strong>Job tracker data</strong> — the jobs you've analyzed, saved, or applied to, including job title, company, location, salary, match score, the job URL, and any tracking details you set: application status, notes, follow-up dates, priorities.</li>
       <li><strong>Resume bullet preferences</strong> — your per-bullet skill inclusion and exclusion choices when using the Resume Bullet Improver. These are used only to guide AI generation.</li>
+      <li><strong>LinkedIn profile import</strong> — if you click <strong>Import from LinkedIn</strong>, the profile AutoJobMatch parsed from your own LinkedIn profile, its URL, and when you imported it. This is kept in an IndexedDB database that only the extension's background service worker reads. You can delete it from the LinkedIn card, or copy it into a resume slot, which then stores it like any resume.</li>
+      <li><strong>Q&amp;A suggestions</strong> — answers suggested by <strong>Suggest answers from my data</strong>, stored next to your Q&amp;A list until you accept or dismiss them. AutoFill uses an answer only after you accept it.</li>
       <li><strong>Tailored resume counter</strong> — a simple integer used to generate unique filenames for downloaded resumes. No resume content is stored in this counter.</li>
     </ul>
   </div>
@@ -654,6 +656,8 @@
       <li><strong>Improve Resume Bullets</strong> — sends individual resume bullet points, the job description, and your skill inclusion/exclusion preferences so the AI respects which skills to reference or avoid.</li>
       <li><strong>Generate Tailored Resume</strong> — uses locally stored bullet improvements to edit your DOCX file. No additional AI call is made at download time.</li>
       <li><strong>Add Custom Bullet</strong> — sends your rough description, target role, job description, and skill preferences to generate a polished bullet point.</li>
+      <li><strong>Suggest Q&amp;A answers</strong> — sends the questions that simple rules couldn't answer, and your resume (and imported LinkedIn) data without contact details, to suggest answers. Questions about work authorization, sponsorship, salary, demographics, disability, veteran status, criminal history, relocation and clearance are never sent.</li>
+      <li><strong>Import from LinkedIn</strong> — sends the text read from your LinkedIn profile pages to turn it into a structured profile.</li>
     </ul>
     <p>This data is sent directly from your browser to the AI provider — <strong>it does not pass through any server operated by AutoJobMatch</strong>. The AI provider's own privacy policy governs how they handle this data.</p>
 
@@ -661,6 +665,8 @@
     <ul>
       <li><strong>H1B / PERM sponsorship lookup</strong> — when a job page mentions sponsorship-related phrases, the extension sends the <strong>employer name only</strong> to a small Cloudflare Worker (<code>jobmatchai-h1b.wadekargajanan.workers.dev</code>), operated by the maintainer of the upstream JobMatchAI project rather than by AutoJobMatch, that returns aggregate sponsorship data sourced from <strong>public USCIS and DOL OFLC datasets</strong>. According to its operator, the worker logs no personally identifying information. It never receives your resume, profile, API key, or browsing history — only the employer name being looked up.</li>
     </ul>
+
+    <p>When you click <strong>Import from LinkedIn</strong>, the extension opens your own LinkedIn profile and a few of its detail pages (experience, education, skills, certifications, projects) in a background tab, as you, and reads their text. It reads nothing else on LinkedIn and closes the tab when done. LinkedIn's terms don't allow automated reading, and LinkedIn may restrict accounts that do it, so use this sparingly.</p>
 
     <p><strong>AutoJobMatch has no server. Nothing operated by AutoJobMatch receives, stores, or processes your resume, profile, API key, or AI prompts.</strong></p>
   </div>
@@ -689,6 +695,7 @@
       <li><strong>activeTab</strong> and <strong>scripting</strong> — when you click the toolbar button, to load the panel into that tab only, so it can read the job description and detect form fields. Nothing runs on a page you haven’t clicked on, apart from the job sites you turn on (below).</li>
       <li><strong>webNavigation</strong> — to detect all frames (including iframes) within a tab, required to autofill job application forms embedded in third-party iframes (e.g. Greenhouse, Lever).</li>
       <li><strong>Host permissions</strong> (specific AI provider domains + the H1B lookup worker) — to make direct API calls from your browser to (1) the AI provider you select (only that provider is ever contacted for AI), and (2) the Cloudflare Worker described in Section 3, contacted only to look up H1B / PERM sponsorship data for the employer on the current page.</li>
+      <li><strong>Optional linkedin.com permission</strong> — off by default. Chrome asks you to approve it the first time you click <strong>Import from LinkedIn</strong>. It lets the extension open and read your own LinkedIn profile for the import. You can remove it at <code>chrome://extensions</code> → AutoJobMatch → Details → Site access.</li>
       <li><strong>Optional job-site permissions</strong> (Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters) — off by default. If you turn one on in Settings, Chrome asks you to approve it, and the panel then loads on that job site without a click. You can turn it off again in Settings.</li>
     </ul>
   </div>
