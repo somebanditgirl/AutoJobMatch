@@ -1622,6 +1622,44 @@ document.getElementById('testConnBtn').addEventListener('click', async () => {
   }
 });
 
+// ─── Debug log (P1.5) ─────────────────────────────────────────────────────────
+// The worker keeps a redacted ring buffer of errors and events. Export saves
+// it as a JSON file for a bug report; nothing leaves the device otherwise.
+
+document.getElementById('exportDebugLogBtn').addEventListener('click', async () => {
+  const status = document.getElementById('debugLogStatus');
+  try {
+    const data = await sendMessage({ type: 'EXPORT_DEBUG_LOG' });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `autojobmatch-debug-log-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    status.textContent = `Exported ${data.entries.length} entries`;
+    status.className = 'refresh-status success';
+  } catch (err) {
+    status.textContent = (err && err.message) || 'Export failed';
+    status.className = 'refresh-status error';
+  }
+});
+
+document.getElementById('clearDebugLogBtn').addEventListener('click', async () => {
+  const status = document.getElementById('debugLogStatus');
+  if (!confirm('Clear the debug log?')) return;
+  try {
+    await sendMessage({ type: 'CLEAR_DEBUG_LOG' });
+    status.textContent = 'Cleared';
+    status.className = 'refresh-status success';
+  } catch (err) {
+    status.textContent = (err && err.message) || 'Clear failed';
+    status.className = 'refresh-status error';
+  }
+});
+
 /** "Save Settings" button — delegates to saveSettings() then shows a toast. */
 document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
   await saveSettings();

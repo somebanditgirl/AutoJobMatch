@@ -94,6 +94,11 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     `await chrome.runtime.sendMessage({type: 'GET_JOB_NOTES', url: '<A's URL>'})`
     returns B's (empty) note: the URL is ignored. `GET_RESUME_SLOTS` returns
     "not allowed from a web page".
+23. **Debug log** — with a wrong API key saved, click **Test connection**
+    (it fails). AI Settings → Debug log → **Export debug log** downloads
+    `autojobmatch-debug-log-<date>.json` with a "handler failed" entry.
+    Search the file for your key, email, phone and name: none appear.
+    **Clear** empties it (export again: no entries).
 
 ## Per-site sanity checks (do at least one of each per batch)
 
