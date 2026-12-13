@@ -131,6 +131,11 @@ let qaList = [];
  */
 let providerData = {};
 
+// Provider id → hint for its saved API key ("…abcd"), from GET_SETTINGS.
+// Keys themselves never reach this page (P1.2, Hard Rule 7): the key field
+// starts empty, and only a newly typed key is sent with SAVE_SETTINGS.
+let keyHints = {};
+
 // ─── Helper utilities ─────────────────────────────────────────────────────────
 
 /**
@@ -1307,16 +1312,42 @@ function populateProviderDropdown(providers) {
   }
 }
 
+/** Re-reads the saved-key hints from the worker. */
+async function refreshKeyHints() {
+  const settings = await sendMessage({ type: 'GET_SETTINGS' });
+  keyHints = (settings && settings.keyHints) || {};
+}
+
 /**
- * Show the "Clear saved keys" link only when aiSettings.keys has at
- * least one entry. Called from init() and after each successful Save.
+ * Shows whether the selected provider has a saved key. The field itself stays
+ * empty (the page never has the key); its placeholder carries the hint.
  */
-async function updateClearKeysVisibility() {
+function updateKeyField(providerId) {
+  const input  = document.getElementById('sApiKey');
+  const config = providerData[providerId] || {};
+  const hint   = keyHints[providerId];
+  input.placeholder = hint
+    ? `Saved key ${hint === 'saved' ? '' : hint + ' '}— type a new key to replace it`
+    : (config.keyPlaceholder || 'Enter API key...');
+  updateRefreshButton();
+}
+
+/** The refresh button works with a typed key or a saved one. */
+function updateRefreshButton() {
+  const refreshBtn = document.getElementById('refreshModelsBtn');
+  if (!refreshBtn) return;
+  const providerId = document.getElementById('sProvider').value;
+  refreshBtn.disabled = !document.getElementById('sApiKey').value.trim() && !keyHints[providerId];
+}
+
+/**
+ * Show the "Clear saved keys" link only when at least one key is saved.
+ * Called from init() and after each successful Save.
+ */
+function updateClearKeysVisibility() {
   const link = document.getElementById('clearSavedKeysBtn');
   if (!link) return;
-  const stored = { aiSettings: await sendMessage({ type: 'GET_SETTINGS' }) };
-  const count  = Object.keys(stored.aiSettings?.keys || {}).length;
-  link.hidden  = count === 0;
+  link.hidden = Object.keys(keyHints).length === 0;
 }
 
 /**
@@ -1334,7 +1365,6 @@ async function updateProviderUI(providerId, desiredModelId) {
 
   const modelSelect = document.getElementById('sModel');
   const customInput = document.getElementById('sModelCustom');
-  const refreshBtn  = document.getElementById('refreshModelsBtn');
 
   // Determine which model to restore after rebuilding the dropdown.
   // - If caller passed a desiredModelId (e.g. from saved settings on init),
@@ -1388,8 +1418,8 @@ async function updateProviderUI(providerId, desiredModelId) {
     modelSelect.value = config.defaultModel || models[0]?.id || '';
   }
 
-  // Update API key placeholder + hint (PRESERVED from the original updateProviderUI).
-  document.getElementById('sApiKey').placeholder = config.keyPlaceholder || 'Enter API key...';
+  // Update API key placeholder (saved-key hint, or the provider's example) + hint.
+  updateKeyField(providerId);
   const hintEl = document.getElementById('providerHint');
   if (hintEl) {
     if (config.keyUrl) {
@@ -1403,8 +1433,8 @@ async function updateProviderUI(providerId, desiredModelId) {
     }
   }
 
-  // Enable/disable the refresh button based on whether an API key is set.
-  if (refreshBtn) refreshBtn.disabled = !document.getElementById('sApiKey').value.trim();
+  // Enable/disable the refresh button based on whether an API key is typed or saved.
+  updateRefreshButton();
 
   // Clear any stale refresh-status message when switching providers.
   const status = document.getElementById('refreshStatus');
@@ -1413,30 +1443,10 @@ async function updateProviderUI(providerId, desiredModelId) {
 
 /** Refresh the model list and UI hints whenever the provider selection changes. */
 document.getElementById('sProvider').addEventListener('change', async (e) => {
-  const requestedProvider = e.target.value;
-  await updateProviderUI(requestedProvider);
-  // If the user toggles providers faster than storage can resolve,
-  // two handler invocations race and the last *resolution* wins, not
-  // the last *click*. Worst case is a transient UI mismatch (the field
-  // shows the key for the previous provider). The next change
-  // self-corrects. Acceptable for a settings form — formal locking
-  // would add complexity without protecting against meaningful damage.
-
-  // Auto-fill the API key field with the saved key for this provider
-  // (if any). Empty string is also valid — means the user has explicitly
-  // saved "no key" for this provider.
-  // Shape contract: aiSettings.keys is { [providerId]: string }.
-  // See lib/aiSettingsMigration.mjs — that helper runs inside
-  // getSettings() in background.js and guarantees the field exists.
-  // Settings are read through GET_SETTINGS (extension pages only): since
-  // P0.3 they are no longer in chrome.storage.local.
-  const stored   = { aiSettings: await sendMessage({ type: 'GET_SETTINGS' }) };
-  const savedKey = stored.aiSettings?.keys?.[requestedProvider] ?? '';
-  const sApiKey  = document.getElementById('sApiKey');
-  sApiKey.value  = savedKey;
-  // Programmatic value-set doesn't fire 'input' — trigger it so the
-  // existing input listener can toggle refreshModelsBtn.disabled.
-  sApiKey.dispatchEvent(new Event('input'));
+  // A key typed for the previous provider must not be saved under this one.
+  document.getElementById('sApiKey').value = '';
+  await refreshKeyHints().catch(() => {});
+  await updateProviderUI(e.target.value);
 });
 
 /** Show/hide the Custom… text input when the model dropdown selection changes. */
@@ -1453,10 +1463,7 @@ document.getElementById('sModel').addEventListener('change', (e) => {
 });
 
 /** Enable/disable the refresh button when the API key field is edited. */
-document.getElementById('sApiKey').addEventListener('input', () => {
-  const refreshBtn = document.getElementById('refreshModelsBtn');
-  if (refreshBtn) refreshBtn.disabled = !document.getElementById('sApiKey').value.trim();
-});
+document.getElementById('sApiKey').addEventListener('input', updateRefreshButton);
 
 /** Clear saved keys button: wiping all provider keys after user confirmation. */
 document.getElementById('clearSavedKeysBtn').addEventListener('click', async (e) => {
@@ -1464,12 +1471,10 @@ document.getElementById('clearSavedKeysBtn').addEventListener('click', async (e)
   const ok = confirm('Clear all saved API keys? The currently-typed key stays.');
   if (!ok) return;
 
-  // Read current settings, wipe keys, write back.
-  const stored = { aiSettings: await sendMessage({ type: 'GET_SETTINGS' }) };
-  const next = { ...(stored.aiSettings || {}), keys: {} };
-  await sendMessage({ type: 'SAVE_SETTINGS', settings: next });
-
-  await updateClearKeysVisibility();
+  await sendMessage({ type: 'CLEAR_API_KEYS' });
+  await refreshKeyHints();
+  updateKeyField(document.getElementById('sProvider').value);
+  updateClearKeysVisibility();
 });
 
 /** 🔄 Refresh models button: fetches live models and rebuilds the dropdown. */
@@ -1481,7 +1486,7 @@ document.getElementById('refreshModelsBtn').addEventListener('click', async () =
   const providerId  = document.getElementById('sProvider').value;
   const apiKey      = document.getElementById('sApiKey').value.trim();
 
-  if (!apiKey) {
+  if (!apiKey && !keyHints[providerId]) {
     status.textContent = 'Set an API key first';
     status.className   = 'refresh-status error';
     return;
@@ -1493,7 +1498,8 @@ document.getElementById('refreshModelsBtn').addEventListener('click', async () =
   status.className   = 'refresh-status';
 
   try {
-    const result = await sendMessage({ type: 'LIST_MODELS', provider: providerId, apiKey });
+    // Without a typed key the worker uses the saved one.
+    const result = await sendMessage({ type: 'LIST_MODELS', provider: providerId, ...(apiKey ? { apiKey } : {}) });
 
     // Race-condition defense: drop the response if the user changed providers mid-fetch.
     if (!result || result.providerId !== document.getElementById('sProvider').value) {
@@ -1567,7 +1573,7 @@ document.getElementById('refreshModelsBtn').addEventListener('click', async () =
     status.textContent = (err && err.message) || 'Could not refresh models';
     status.className   = 'refresh-status error';
   } finally {
-    refreshBtn.disabled = !document.getElementById('sApiKey').value.trim();
+    updateRefreshButton();
     refreshBtn.classList.remove('spinning');
   }
 });
@@ -1645,24 +1651,23 @@ async function saveSettings() {
     return;
   }
 
-  // Read existing per-provider keys so we don't blow them away. The
-  // active key for the current provider is stamped in (or overwritten
-  // by) the just-typed value.
-  const provider    = document.getElementById('sProvider').value;
-  const apiKey      = document.getElementById('sApiKey').value.trim();
-  const stored      = { aiSettings: await sendMessage({ type: 'GET_SETTINGS' }) };
-  const existingKeys = stored.aiSettings?.keys || {};
-  const keys        = { ...existingKeys, [provider]: apiKey };
-
+  // Only a newly typed key is sent; an empty field keeps the saved key.
+  const provider = document.getElementById('sProvider').value;
+  const apiKey   = document.getElementById('sApiKey').value.trim();
   const settings = {
     provider,
-    apiKey,
     model,
     temperature: parseFloat(document.getElementById('sTemp').value),
-    keys
+    ...(apiKey ? { apiKey } : {}),
   };
   await sendMessage({ type: 'SAVE_SETTINGS', settings });
-  await updateClearKeysVisibility();
+  const keyInput = document.getElementById('sApiKey');
+  keyInput.value = '';
+  keyInput.type  = 'password';
+  document.getElementById('toggleKeyBtn').textContent = 'Show';
+  await refreshKeyHints();
+  updateKeyField(provider);
+  updateClearKeysVisibility();
 }
 
 // ─── Q&A migration ────────────────────────────────────────────────────────────
@@ -1761,8 +1766,8 @@ async function init() {
     if (settings) {
       // Apply stored settings to the form; fall back to sensible defaults if missing
       document.getElementById('sProvider').value = settings.provider || 'anthropic';
-      document.getElementById('sApiKey').value  = settings.apiKey || '';
-      // updateProviderUI must run after both provider and apiKey are set so the
+      keyHints = settings.keyHints || {};
+      // updateProviderUI must run after provider and keyHints are set so the
       // model list, refresh button state, and selection restore are all correct.
       // It is now async — await so the dropdown is populated before we continue.
       await updateProviderUI(settings.provider || 'anthropic', settings.model);
@@ -1774,7 +1779,7 @@ async function init() {
     }
 
     // Update visibility of the "Clear saved keys" link
-    await updateClearKeysVisibility();
+    updateClearKeysVisibility();
 
     // Pre-load applied jobs so the Applied tab is ready before the user clicks it
     loadAppliedJobs();
