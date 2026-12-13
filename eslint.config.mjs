@@ -14,6 +14,7 @@ const legacyContentGlobals = {
   JMUrlKey: 'readonly',
   JMFieldFilter: 'readonly',
   JMVisaPhrases: 'readonly',
+  JMPanelWheel: 'readonly',
 };
 
 export default tseslint.config(
@@ -65,7 +66,7 @@ export default tseslint.config(
 
   // Legacy content scripts (classic scripts sharing globals, in load order)
   {
-    files: ['content.js', 'directFill.js', 'lib/urlKey.js', 'lib/fieldFilter.js', 'lib/visaPhrases.js'],
+    files: ['content.js', 'directFill.js', 'lib/urlKey.js', 'lib/fieldFilter.js', 'lib/visaPhrases.js', 'lib/panelWheel.js'],
     languageOptions: {
       sourceType: 'script',
       globals: { ...globals.browser, chrome: 'readonly', module: 'readonly', ...legacyContentGlobals },

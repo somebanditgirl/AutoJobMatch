@@ -60,7 +60,13 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     authorization, salary, demographics, background and relocation questions
     show nothing. Before accepting, run AutoFill on a form: suggested values
     are not used. Accept all, save, and AutoFill uses them.
-19. **LinkedIn import** — signed in to LinkedIn in this browser, open
+19. **Panel mouse-wheel scroll** — open the panel on a long job page (Workday
+    and LinkedIn are good tests) and analyze a job so the panel overflows.
+    With the pointer over the panel, the wheel and trackpad scroll the panel
+    up and down; the page behind it does not move, even at the panel's top
+    or bottom. Over the Q&A preview list or cover letter, the inner box
+    scrolls first, then the panel. Ctrl+wheel still zooms the page.
+20. **LinkedIn import** — signed in to LinkedIn in this browser, open
     Profile → LinkedIn Profile → **Import from LinkedIn** and accept
     Chrome's linkedin.com prompt. A background tab opens and closes on its
     own; within about a minute the card shows your name and counts. Click

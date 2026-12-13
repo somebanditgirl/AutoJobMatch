@@ -15,6 +15,7 @@ const LEGACY_FILES = [
   'lib/urlKey.js',
   'lib/fieldFilter.js',
   'lib/visaPhrases.js',
+  'lib/panelWheel.js',
   'directFill.js',
   'content.js',
   'styles.css',
