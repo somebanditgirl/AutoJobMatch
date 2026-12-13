@@ -13,6 +13,9 @@
 // cyclic object can't blow up a log entry.
 
 const SECRET_KEY = /key|token|secret|passw|auth|cookie|session|credential|bearer|signature/i;
+// LLM usage counts ("inputTokens", "max_tokens", "thoughtsTokenCount") are
+// numbers about tokens, not tokens.
+const TOKEN_COUNT = /^(?:input|output|total|prompt|completion|max|cache\w*|thoughts?|reasoning)_?tokens?(?:_?count)?$/i;
 
 // Compared after lowercasing and removing _ and -.
 const PII_KEYS = new Set([
@@ -40,7 +43,7 @@ const MAX_KEYS = 50;
 const normKey = (k: string) => k.toLowerCase().replace(/[_-]/g, '');
 
 export function isSecretKey(key: string): boolean {
-  return SECRET_KEY.test(key);
+  return SECRET_KEY.test(key) && !TOKEN_COUNT.test(key);
 }
 
 export function isPiiKey(key: string): boolean {

@@ -58,3 +58,12 @@ export function supportsServerFallback(id: string): boolean {
 export function supportsEffort(id: string): boolean {
   return /^claude-(opus-(4-[5-9]|[5-9])|sonnet-(4-[6-9]|[5-9])|haiku-[5-9]|fable-|mythos-)/.test(id);
 }
+
+/**
+ * Models that accept structured outputs (`output_config.format`): Opus 4.5
+ * and later, Sonnet 4.6 and later, Haiku 4.5 and later, and the Fable /
+ * Mythos families. Others get the schema in the prompt instead.
+ */
+export function supportsStructuredOutput(id: string): boolean {
+  return /^claude-(opus-(4-[5-9]|[5-9])|sonnet-(4-[6-9]|[5-9])|haiku-(4-5|[5-9])|fable-|mythos-)/.test(id);
+}

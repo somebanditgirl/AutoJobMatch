@@ -65,6 +65,11 @@ describe('redact (structured)', () => {
     expect(out).toMatchObject({ provider: 'anthropic', status: 429, attempt: 2, ok: false, empty: '' });
   });
 
+  it('keeps LLM token counts, which only look like secret keys', () => {
+    const out = redact({ inputTokens: 10, output_tokens: 5, max_tokens: 4096, thoughtsTokenCount: 3, token: 'x', sessionToken: 'y', tokens: 'z' });
+    expect(out).toEqual({ inputTokens: 10, output_tokens: 5, max_tokens: 4096, thoughtsTokenCount: 3, token: '[redacted:secret]', sessionToken: '[redacted:secret]', tokens: '[redacted:secret]' });
+  });
+
   it('scrubs strings at any depth, including inside arrays', () => {
     const out = JSON.stringify(redact({ a: { b: [{ c: `contact ada@example.test key ${SECRETS.openai}` }] } }));
     expect(out).not.toContain('ada@example.test');

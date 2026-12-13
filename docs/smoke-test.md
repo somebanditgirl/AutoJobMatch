@@ -99,6 +99,13 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     `autojobmatch-debug-log-<date>.json` with a "handler failed" entry.
     Search the file for your key, email, phone and name: none appear.
     **Clear** empties it (export again: no entries).
+24. **LLM router** — with a valid key, run Test connection, Analyze, AutoFill,
+    Cover Letter, Rewrite bullets (all, one, and a custom bullet) and
+    **Suggest answers** on the Q&A tab. Each works as before. Export the
+    debug log: there is one `llm call` entry per call with `task` (e.g.
+    `analyze_job@1`), `provider`, `model`, `mode`, `requests`,
+    `inputTokens` and `outputTokens`, and no prompt or reply text. Repeat
+    Test connection and Analyze with another provider (e.g. OpenAI or Groq).
 
 ## Per-site sanity checks (do at least one of each per batch)
 

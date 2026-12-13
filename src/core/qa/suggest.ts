@@ -2,15 +2,15 @@
 //
 // Rules first (AGENTS §5.4): questions whose answer maps directly onto a
 // profile field are answered deterministically. The rest go to the LLM in
-// one call, with a schema check and a post-check on its output.
+// one call through the LLM router, which validates the reply against
+// qaSuggestSchema (with one repair retry); this module post-checks it.
 //
 // Suggestions never become answers on their own. The caller stores them in a
 // separate `suggestion` field, and every AutoFill path reads only `answer`,
 // so nothing reaches an employer until the user clicks Accept (Hard Rule 2).
 // Sensitive questions are never suggested at all (Hard Rule 3).
-import { z } from 'zod';
-
-export const QA_SUGGEST_PROMPT_VERSION = 'qa-suggest-v1';
+import type { z } from 'zod';
+import { qaSuggestSchema } from '../llm/tasks';
 
 export interface QaQuestion {
   /** Position in the caller's Q&A list. */
@@ -64,7 +64,10 @@ export interface SuggestResult {
 }
 
 /** Messages in the shape aiService.callAI takes; returns the raw response text. */
-export type CallModel = (messages: { role: 'user'; content: string }[]) => Promise<string>;
+/** Runs the qa_suggest task and resolves to schema-validated data. */
+export type CallModel = (messages: { role: 'user'; content: string }[]) => Promise<QaAiResponse>;
+
+export type QaAiResponse = z.output<typeof qaSuggestSchema>;
 
 // ─── Sensitivity (Hard Rule 3) ──────────────────────────────────────────────
 
@@ -231,18 +234,6 @@ ${data}`;
   return [{ role: 'user', content }];
 }
 
-const aiResponseSchema = z.object({
-  answers: z
-    .array(
-      z.object({
-        index: z.number().int().min(0),
-        answer: z.string().trim().min(1).max(1_000),
-        source: z.string().max(80).optional(),
-      }),
-    )
-    .max(200),
-});
-
 const URL_RE = /\bhttps?:\/\/[^\s"'<>]+|\bwww\.[^\s"'<>]+/gi;
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const PHONE_RE = /\+?\d[\d\s().-]{7,}\d/g;
@@ -268,21 +259,14 @@ function contactsAreFromSources(answer: string, sourceText: string): boolean {
   return true;
 }
 
-/** Pulls the first JSON object out of model text (tolerates code fences). */
-function extractJson(raw: string): unknown {
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('no JSON object in the response');
-  return JSON.parse(raw.slice(start, end + 1)) as unknown;
-}
-
-/** Schema check plus post-checks. Throws when the response shape is wrong. */
+/** Post-checks on the validated reply: asked questions only, no sensitive ones, owned contact details. */
 export function validateAiSuggestions(
-  raw: string,
+  reply: unknown,
   asked: readonly QaQuestion[],
   sources: readonly ProfileSource[],
 ): QaSuggestion[] {
-  const parsed = aiResponseSchema.parse(extractJson(raw));
+  // Re-checked here too, so this module never trusts its caller's validation.
+  const parsed = qaSuggestSchema.parse(reply);
   const byIndex = new Map(asked.map((q) => [q.index, q]));
   const labels = new Set(sources.map((s) => s.label));
   // The whole profile, not the slimmed prompt copy: contact details the user
@@ -324,23 +308,11 @@ export async function suggestQaAnswers(args: {
   const remaining = safe.filter((q) => !ruled.has(q.index));
   if (!callModel || !remaining.length) return { suggestions: rules, skippedSensitive, aiRequested: 0 };
 
-  const prompt = buildSuggestPrompt(remaining, sources);
-  let lastError: unknown;
-  // One repair retry on a malformed response, then give up (AGENTS §5.4).
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const messages =
-      attempt === 0
-        ? prompt
-        : [{ role: 'user' as const, content: `${prompt[0]?.content ?? ''}\n\nYour previous reply was not valid JSON in the required shape. Reply with the JSON object only.` }];
-    try {
-      const ai = validateAiSuggestions(await callModel(messages), remaining, sources);
-      return { suggestions: [...rules, ...ai], skippedSensitive, aiRequested: remaining.length };
-    } catch (e) {
-      lastError = e;
-      // A failed API call (network, auth, rate limit) isn't fixed by re-asking.
-      if (!(e instanceof SyntaxError || e instanceof z.ZodError || (e instanceof Error && e.message.startsWith('no JSON')))) break;
-    }
+  try {
+    const ai = validateAiSuggestions(await callModel(buildSuggestPrompt(remaining, sources)), remaining, sources);
+    return { suggestions: [...rules, ...ai], skippedSensitive, aiRequested: remaining.length };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown error';
+    return { suggestions: rules, skippedSensitive, aiRequested: remaining.length, aiError: msg.slice(0, 200) };
   }
-  const msg = lastError instanceof Error ? lastError.message : 'unknown error';
-  return { suggestions: rules, skippedSensitive, aiRequested: remaining.length, aiError: msg.slice(0, 200) };
 }
