@@ -11,6 +11,8 @@ import {
   saveLinkedIn,
   setLinkedInUseAsSource,
 } from '../../src/background/linkedin/linkedinStore';
+import { Database } from '../../src/storage/db';
+import { DATA_DB_SPEC } from '../../src/storage/dataDb';
 import {
   LINKEDIN_ORIGIN,
   assembleProfileText,
@@ -153,7 +155,7 @@ describe('linkedinStore', () => {
   const value = { profile: { name: 'Ada' }, profileUrl: 'https://www.linkedin.com/in/ada/', importedAt: '2026-12-12T00:00:00.000Z', useAsSource: true };
 
   it('saves, toggles, loads and deletes the import', async () => {
-    const idb = new IDBFactory();
+    const idb = new Database(DATA_DB_SPEC, new IDBFactory());
     expect(await loadLinkedIn(idb)).toBeNull();
     expect(await setLinkedInUseAsSource(false, idb)).toBeNull();
     await saveLinkedIn(value, idb);
@@ -164,7 +166,25 @@ describe('linkedinStore', () => {
     expect(await loadLinkedIn(idb)).toBeNull();
   });
 
+  it('reads an import stored by the pre-P1.1 store (same envelope)', async () => {
+    const idb = new IDBFactory();
+    const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = idb.open('autojobmatch-data', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => { resolve(r.result); };
+      r.onerror = () => { reject(r.error ?? new Error('open failed')); };
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = legacy.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put({ schemaVersion: 1, value }, 'linkedinProfile');
+      tx.oncomplete = () => { resolve(); };
+      tx.onerror = () => { reject(tx.error ?? new Error('write failed')); };
+    });
+    legacy.close();
+    expect(await loadLinkedIn(new Database(DATA_DB_SPEC, idb))).toEqual(value);
+  });
+
   it('refuses to save a malformed import', async () => {
-    await expect(saveLinkedIn({ ...value, useAsSource: 'yes' as unknown as boolean }, new IDBFactory())).rejects.toThrow();
+    await expect(saveLinkedIn({ ...value, useAsSource: 'yes' as unknown as boolean }, new Database(DATA_DB_SPEC, new IDBFactory()))).rejects.toThrow();
   });
 });
