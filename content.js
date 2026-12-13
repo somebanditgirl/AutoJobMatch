@@ -21,12 +21,12 @@
  * 3. Job data extraction — scrapes title, company, location, salary, and the
  *    full job description from the host page using site-specific CSS selectors.
  * 4. Job analysis — sends extracted data to background.js for AI scoring and
- *    caches results in chrome.storage.local to avoid redundant API calls.
+ *    caches results in IndexedDB (via the worker) to avoid redundant API calls.
  * 5. AutoFill pipeline — detects form fields (text, select, radio, checkbox,
  *    custom dropdowns), sends them to the AI for answer generation, shows a
  *    preview for user review, then fills the form on confirmation.
  * 6. Cover letter & bullet rewriter — post-analysis AI writing tools.
- * 7. Job notes — per-URL free-text notes saved to chrome.storage.local.
+ * 7. Job notes — per-URL free-text notes saved in IndexedDB (via the worker).
  * 8. SPA navigation detection — resets state when LinkedIn/Indeed navigate to a
  *    new job posting without a full page reload.
  */
@@ -97,60 +97,43 @@
   let _badgeScrollHandler = null;     // scroll listener for badge repositioning
   let _badgeResizeObs    = null;      // ResizeObserver for badge repositioning
 
-  // Resume slot switcher state — mirrors chrome.storage.local slot data
+  // Resume slot switcher state — mirrors the worker's slot summary
   let _activeSlot = 0;                                  // Currently selected slot index (0-2)
   let _slotNames  = ['Resume 1', 'Resume 2', 'Resume 3']; // Display names for each slot
   let _slotHasData = [false, false, false];             // Whether each slot has a profile loaded
 
-  // ─── Persistent analysis cache (chrome.storage.local) ──────────
+  // ─── Persistent analysis cache (IndexedDB, via the service worker) ─────
   // Caching analysis results prevents redundant API calls when the user
   // closes and reopens the panel or navigates back to a job they already viewed.
-  // Results are stored under a single 'jm_analysisCache' key as a URL→data map.
-
-  const CACHE_STORAGE_KEY = 'jm_analysisCache'; // Key used in chrome.storage.local
-  const MAX_CACHE_ENTRIES = 50;                  // LRU eviction kicks in beyond this limit
+  // Since P1.3 the cache lives in the extension's IndexedDB, which pages and
+  // content scripts can't read. The worker keys it by this page's URL (from
+  // the message sender), keeps the newest 50 entries and expires them after
+  // 24 hours.
 
   /**
-   * Retrieves a cached analysis result for the given page URL.
+   * Retrieves the cached analysis for this page.
    * @async
-   * @param {string} url - The full URL of the job posting page.
    * @returns {Promise<Object|null>} Cached result or null if not found.
    */
-  const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24-hour TTL for cache entries
-
-  async function getCachedAnalysis(url) {
-    const key = normalizeUrl(url);
-    const result = await chrome.storage.local.get(CACHE_STORAGE_KEY);
-    const cache = result[CACHE_STORAGE_KEY] || {};
-    const entry = cache[key];
-    if (!entry) return null;
-    // Expire entries older than 24 hours
-    if (entry.timestamp && Date.now() - entry.timestamp > CACHE_TTL_MS) {
-      delete cache[key];
-      await chrome.storage.local.set({ [CACHE_STORAGE_KEY]: cache });
-      return null;
+  async function getCachedAnalysis() {
+    try {
+      return (await sendMessage({ type: 'GET_CACHED_ANALYSIS' })) || null;
+    } catch (_) {
+      return null; // a cache miss is never fatal
     }
-    return entry;
   }
 
   /**
-   * Stores an analysis result for the given URL, evicting the oldest entries
-   * when the cache exceeds MAX_CACHE_ENTRIES.
+   * Stores the analysis for this page. `url` is the page the analysis was made
+   * for; the worker drops the write if the tab has since navigated elsewhere.
    * @async
-   * @param {string} url  - The full URL of the job posting page.
+   * @param {string} url  - Normalized URL the analysis belongs to.
    * @param {Object} data - The analysis payload to cache.
    */
   async function setCachedAnalysis(url, data) {
-    const key = normalizeUrl(url);
-    const result = await chrome.storage.local.get(CACHE_STORAGE_KEY);
-    const cache = result[CACHE_STORAGE_KEY] || {};
-    cache[key] = { ...data, timestamp: Date.now() };
-    // Evict oldest entries (Object.keys preserves insertion order in V8)
-    const keys = Object.keys(cache);
-    if (keys.length > MAX_CACHE_ENTRIES) {
-      keys.slice(0, keys.length - MAX_CACHE_ENTRIES).forEach(k => delete cache[k]);
-    }
-    await chrome.storage.local.set({ [CACHE_STORAGE_KEY]: cache });
+    try {
+      await sendMessage({ type: 'SET_CACHED_ANALYSIS', url, data });
+    } catch (_) { /* best-effort cache write */ }
   }
 
   // ─── Theme management ────────────────────────────────────────────
@@ -2212,18 +2195,23 @@
 
   // ─── Resume slot switcher ─────────────────────────────────────
 
+  /** Applies a slot summary ({names, active, hasData}) from the worker. */
+  function applySlotSummary(summary) {
+    if (!summary) return;
+    _activeSlot  = summary.active ?? 0;
+    _slotNames   = summary.names || ['Resume 1', 'Resume 2', 'Resume 3'];
+    _slotHasData = summary.hasData || [false, false, false];
+  }
+
   /**
-   * Loads slot state from chrome.storage.local and renders the switcher pills.
+   * Loads slot state from the worker and renders the switcher pills. The panel
+   * gets slot names and which slots have data, never the profiles.
    * Called when the panel opens so the switcher always reflects current storage.
    * @async
    */
   async function loadSlotState() {
     try {
-      const result = await chrome.storage.local.get(['profileSlots', 'activeProfileSlot', 'slotNames']);
-      _activeSlot  = result.activeProfileSlot ?? 0;
-      _slotNames   = result.slotNames   || ['Resume 1', 'Resume 2', 'Resume 3'];
-      const slots  = result.profileSlots || [null, null, null];
-      _slotHasData = slots.map(s => !!s);
+      applySlotSummary(await sendMessage({ type: 'GET_SLOT_SUMMARY' }));
       renderSlotSwitcher();
     } catch (e) { /* ignore — switcher stays hidden */ }
   }
@@ -2248,7 +2236,7 @@
   }
 
   /**
-   * Switches the active resume slot, updates chrome.storage.local, and resets
+   * Switches the active resume slot (in the worker), and resets
    * the current analysis so the user re-analyzes with the new resume.
    * @async
    * @param {number} slotIndex - The slot index (0, 1, or 2) to switch to.
@@ -2256,19 +2244,12 @@
   async function switchSlot(slotIndex) {
     if (slotIndex === _activeSlot) return;
     try {
-      const result = await chrome.storage.local.get(['profileSlots', 'slotNames']);
-      const slots  = result.profileSlots || [null, null, null];
-      if (!slots[slotIndex]) return; // slot is empty — should not happen (button is disabled)
-
-      // Persist the new active slot and update the top-level `profile` key
-      // so background.js always reads the correct resume for AI calls.
-      await chrome.storage.local.set({
-        activeProfileSlot: slotIndex,
-        profile: slots[slotIndex]
-      });
-
-      _activeSlot = slotIndex;
+      // The worker switches only to a slot that has a profile; the AI calls
+      // read the active slot from there.
+      const summary = await sendMessage({ type: 'SWITCH_SLOT', slot: slotIndex });
+      applySlotSummary(summary);
       renderSlotSwitcher();
+      if (_activeSlot !== slotIndex) return; // slot was empty — button should have been disabled
 
       // Reset analysis — it was scored against the previous resume
       currentAnalysis = null;
@@ -2956,7 +2937,7 @@
     const isStale = () => _analyzeGen !== myGen;
 
     // Check cache first (unless force re-analyze)
-    const cached = await getCachedAnalysis(pageUrl);
+    const cached = await getCachedAnalysis();
     if (isStale()) return; // user navigated while cache lookup was in flight
     if (!forceRefresh && cached) {
       currentAnalysis = cached.analysis;
@@ -4799,54 +4780,33 @@
   }
 
   // ─── Job notes ────────────────────────────────────────────────
-  // Per-URL free-text notes stored in chrome.storage.local under 'jm_jobNotes'.
+  // Per-page free-text notes, kept in the extension's IndexedDB since P1.3.
+  // The worker keys them by this page's URL (normalized, with a fallback to
+  // the raw URL used by older versions) and keeps the newest 200.
   // Notes are loaded when the panel opens and auto-saved on input/blur.
 
-  const NOTES_STORAGE_KEY = 'jm_jobNotes'; // Key for the notes map in chrome.storage.local
-
   /**
-   * Loads saved notes for the current page URL and populates the notes textarea.
+   * Loads saved notes for the current page and populates the notes textarea.
    * @async
    */
   async function loadJobNotes() {
     try {
-      const url = normalizeUrl(window.location.href);
-      const result = await chrome.storage.local.get(NOTES_STORAGE_KEY);
-      const notes = result[NOTES_STORAGE_KEY] || {};
+      const value = await sendMessage({ type: 'GET_JOB_NOTES' });
       const textarea = shadowRoot && shadowRoot.getElementById('jmNotesInput');
-      // Try the normalized key first, then fall back to raw URL for any
-      // notes saved by the pre-I2 code path so the user doesn't lose them.
-      const value = notes[url] || notes[window.location.href] || '';
-      if (textarea) textarea.value = value;
+      if (textarea) textarea.value = value || '';
     } catch (e) { /* ignore */ }
   }
 
   /**
-   * Saves the current notes textarea value for the current page URL.
-   * Called on textarea blur and input events (auto-save).
-   * Caps the notes map at 200 entries by evicting the oldest.
+   * Saves the current notes textarea value for the current page (empty text
+   * deletes the note). Called on textarea blur and input events (auto-save).
    * @async
    */
   async function saveJobNotes() {
     try {
-      const url = normalizeUrl(window.location.href);
       const textarea = shadowRoot && shadowRoot.getElementById('jmNotesInput');
       if (!textarea) return;
-      const result = await chrome.storage.local.get(NOTES_STORAGE_KEY);
-      const notes = result[NOTES_STORAGE_KEY] || {};
-      const val = textarea.value.trim();
-      if (val) {
-        notes[url] = val;
-      } else {
-        delete notes[url];
-      }
-      // Drop any duplicate entry under the unnormalized URL left by older
-      // versions of this function so we don't show stale notes elsewhere.
-      if (url !== window.location.href) delete notes[window.location.href];
-      // Prune to 200 entries
-      const keys = Object.keys(notes);
-      if (keys.length > 200) keys.slice(0, keys.length - 200).forEach(k => delete notes[k]);
-      await chrome.storage.local.set({ [NOTES_STORAGE_KEY]: notes });
+      await sendMessage({ type: 'SAVE_JOB_NOTES', text: textarea.value });
     } catch (e) { /* ignore */ }
   }
 

@@ -16,6 +16,8 @@ import {
   type AiSettingsView,
 } from './settings/aiSettings';
 import { dataDb } from '../storage/dataDb';
+import { migrateLegacyLocalStorage, type MigrationReport } from '../storage/migrations/legacyLocalStorage';
+import { userData, type UserData } from '../storage/userData';
 
 export { contentProfile, rejectionError };
 
@@ -50,4 +52,25 @@ export function clearAiKeys(defaults: AiPrefs): Promise<void> {
 /** The saved key for one provider (LIST_MODELS without a typed key). */
 export function getProviderKey(provider: string): Promise<string | undefined> {
   return credentialsStore().get(provider);
+}
+
+// ── User data (P1.3) ──────────────────────────────────────────────────────
+// Everything the legacy code kept in chrome.storage.local now lives in the
+// data database. The first access in each worker lifetime moves any legacy
+// copy over (idempotent), so no read can see stale or missing data.
+
+let userDataMigration: Promise<MigrationReport> | null = null;
+
+export function ensureUserDataMigrated(): Promise<MigrationReport> {
+  userDataMigration ??= migrateLegacyLocalStorage(dataDb(), chrome.storage.local).catch((err: unknown) => {
+    userDataMigration = null; // retry on the next access
+    throw err;
+  });
+  return userDataMigration;
+}
+
+/** The user-data accessors, after the legacy migration has run. */
+export async function store(): Promise<UserData> {
+  await ensureUserDataMigrated();
+  return userData(dataDb());
 }

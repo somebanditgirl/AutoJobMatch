@@ -8,14 +8,14 @@
  *   - Editable profile form: contact info, skills, certifications, experience,
  *     education, and projects — all kept in sync with the in-memory `profileData` object
  *   - Multi-slot resume management: up to 3 named resume profiles that can be
- *     switched, renamed, and persisted independently in chrome.storage.local
+ *     switched, renamed, and persisted independently in IndexedDB (via the worker)
  *   - Q&A list: a set of pre-filled answers to common job-application questions,
  *     backed by DEFAULT_QA_QUESTIONS; supports category filtering and migration of
  *     stored entries to keep type/options in sync with the current defaults
  *   - AI provider settings: provider dropdown, model selection, API key, temperature
  *   - Applied jobs tracker: loads the saved application log and renders a sortable table
  *   - Stats dashboard: computes aggregate match-score stats and top missing skills
- *     directly from the jm_analysisCache entry in chrome.storage.local
+ *     from the cached analyses (GET_STATS_DATA)
  *   - Hash-based navigation so external pages can deep-link to a specific tab
  *     (e.g. profile.html#settings)
  */
@@ -24,7 +24,7 @@
 
 /**
  * In-memory representation of the currently active resume profile.
- * Populated from chrome.storage via GET_PROFILE on init, updated by the form,
+ * Populated via GET_PROFILE on init, updated by the form,
  * and flushed to the active slot on every save.
  * @type {{
  *   name: string, email: string, phone: string, location: string,
@@ -86,9 +86,9 @@ async function autoSaveProfile() {
   profileData.summary  = document.getElementById('pSummary').value.trim();
 
   try {
+    // SAVE_PROFILE writes the active slot in the worker (IndexedDB, P1.3).
     await sendMessage({ type: 'SAVE_PROFILE', profile: profileData });
     profileSlots[activeSlot] = JSON.parse(JSON.stringify(profileData));
-    await chrome.storage.local.set({ profileSlots });
     updateSlotButtons();
     markProfileClean();
     const btn = document.getElementById('saveProfileBtn');
@@ -735,8 +735,8 @@ document.getElementById('addProjBtn').addEventListener('click', () => {
  * 1. Reads the plain-text fields from the form into `profileData` (list fields
  *    are already kept in sync by their individual input listeners).
  * 2. Persists via the background (SAVE_PROFILE message).
- * 3. Deep-copies the updated profile into the active slot and writes
- *    profileSlots back to chrome.storage.local so slot state stays consistent.
+ * 3. Deep-copies the updated profile into the page's copy of the active slot
+ *    (the worker already wrote it) so slot state stays consistent.
  */
 document.getElementById('saveProfileBtn').addEventListener('click', async () => {
   // Sync the plain text fields that are not live-updated by sub-component listeners
@@ -759,10 +759,10 @@ document.getElementById('saveProfileBtn').addEventListener('click', async () => 
   }
 
   try {
+    // SAVE_PROFILE writes the active slot in the worker (IndexedDB, P1.3).
     await sendMessage({ type: 'SAVE_PROFILE', profile: profileData });
-    // Deep-copy into the active slot so the slot array always reflects the latest save
+    // Deep-copy into the active slot so the in-page slot array reflects the latest save
     profileSlots[activeSlot] = JSON.parse(JSON.stringify(profileData));
-    await chrome.storage.local.set({ profileSlots });
     updateSlotButtons();
     markProfileClean();
     showToast('Profile saved!');
@@ -1383,8 +1383,8 @@ async function updateProviderUI(providerId, desiredModelId) {
   // Prefer cached fetched models over the curated list.
   let cached = null;
   try {
-    const stored = await chrome.storage.local.get('aiModels');
-    cached = stored.aiModels?.[providerId]?.models || null;
+    const stored = await sendMessage({ type: 'GET_MODEL_CACHE' });
+    cached = stored?.[providerId]?.models || null;
   } catch (_) { /* ignore — fall back to curated */ }
 
   const models = (cached && cached.length) ? cached : (config.models || []);
@@ -1689,7 +1689,7 @@ async function saveSettings() {
  *   4. If anything changed, silently re-save the full list to storage so the
  *      migration is only applied once.
  *
- * @param {Array} stored - The raw qaList loaded from chrome.storage.
+ * @param {Array} stored - The raw qaList loaded via GET_QA_LIST.
  * @returns {Array} The (possibly updated) list; safe to assign directly to `qaList`.
  */
 function migrateQAList(stored) {
@@ -1931,14 +1931,14 @@ let activeSlot = 0;
 
 /**
  * Array of up to three saved profile snapshots.  null means the slot is empty.
- * Persisted as 'profileSlots' in chrome.storage.local.
+ * Persisted in IndexedDB via SAVE_RESUME_SLOTS (persistSlots).
  * @type {(Object|null)[]}
  */
 let profileSlots = [null, null, null];
 
 /**
- * Display names for the three slots.  Persisted as 'slotNames' in
- * chrome.storage.local and editable via the slot name input.
+ * Display names for the three slots.  Persisted with the slots (persistSlots)
+ * and editable via the slot name input.
  * @type {string[]}
  */
 let slotNames = ['Resume 1', 'Resume 2', 'Resume 3'];
@@ -1982,16 +1982,31 @@ function updateSlotButtons() {
 }
 
 /**
- * Loads the multi-slot state from chrome.storage.local and refreshes the UI.
+ * Writes this page's slot state (profiles, names, active slot) to the worker
+ * in one atomic save.
+ */
+async function persistSlots() {
+  await sendMessage({
+    type: 'SAVE_RESUME_SLOTS',
+    state: {
+      slots: [0, 1, 2].map((i) => profileSlots[i] || null),
+      names: [0, 1, 2].map((i) => (slotNames[i] || '').trim() || `Resume ${i + 1}`),
+      active: activeSlot,
+    },
+  });
+}
+
+/**
+ * Loads the multi-slot state from the worker (IndexedDB) and refreshes the UI.
  * Called during init.  Silently ignores storage errors (extension context loss,
  * incognito mode, etc.).
  */
 async function loadProfileSlots() {
   try {
-    const result = await chrome.storage.local.get(['profileSlots', 'activeProfileSlot', 'slotNames']);
-    profileSlots = result.profileSlots || [null, null, null];
-    activeSlot   = result.activeProfileSlot || 0;
-    slotNames    = result.slotNames || ['Resume 1', 'Resume 2', 'Resume 3'];
+    const state = await sendMessage({ type: 'GET_RESUME_SLOTS' });
+    profileSlots = state.slots;
+    activeSlot   = state.active;
+    slotNames    = state.names;
     updateSlotButtons();
   } catch (e) { /* ignore */ }
 }
@@ -2001,7 +2016,7 @@ async function loadProfileSlots() {
  * Switching slots involves three steps:
  *   1. Snapshot the current profile (with any unsaved form edits) into the old slot.
  *   2. Load the new slot's profile (or blank it if the slot is empty).
- *   3. Persist the updated slots + active index to chrome.storage.local so the
+ *   3. Persist the updated slots + active index in the worker so the
  *      background service worker also sees the newly active profile.
  */
 document.querySelectorAll('.profile-slot-btn').forEach(btn => {
@@ -2038,13 +2053,9 @@ document.querySelectorAll('.profile-slot-btn').forEach(btn => {
         <div class="hint">Supports PDF and DOCX</div>`;
     }
 
-    // Step 3: Persist both the slots array and the active slot index.
-    // Also write 'profile' so the background service worker picks up the new active profile.
-    await chrome.storage.local.set({
-      profileSlots,
-      activeProfileSlot: activeSlot,
-      profile: profileSlots[activeSlot] || null  // null signals an empty slot to the background
-    });
+    // Step 3: Persist the slots and the active slot index in one write; the
+    // worker's AI calls read the active slot's profile from there.
+    await persistSlots();
     updateSlotButtons();
     showToast(`Switched to ${slotNames[activeSlot]}.`);
   });
@@ -2058,7 +2069,7 @@ document.getElementById('saveSlotNameBtn').addEventListener('click', async () =>
   const name = document.getElementById('slotNameInput').value.trim();
   if (!name) return;
   slotNames[activeSlot] = name;
-  await chrome.storage.local.set({ slotNames });
+  await persistSlots();
   updateSlotButtons();
   showToast('Profile renamed.');
 });
@@ -2176,14 +2187,12 @@ document.getElementById('liLoadSlotBtn').addEventListener('click', async () => {
   data.resumeFileName = 'LinkedIn profile';
   profileSlots[slot] = data;
   if (/^Resume \d$/.test(slotNames[slot] || '')) slotNames[slot] = 'LinkedIn';
-  const update = { profileSlots, slotNames };
   if (slot === activeSlot) {
     profileData = JSON.parse(JSON.stringify(data));
     populateProfileForm();
     showResumeLoaded('LinkedIn profile');
-    update.profile = data;
   }
-  await chrome.storage.local.set(update);
+  await persistSlots();
   updateSlotButtons();
   renderLinkedInCard();
   showToast(`LinkedIn profile loaded into ${slotNames[slot]}.`);
@@ -2192,12 +2201,11 @@ document.getElementById('liLoadSlotBtn').addEventListener('click', async () => {
 // ─── Stats dashboard ──────────────────────────────────────────────────────────
 
 /**
- * Computes and renders the stats dashboard by reading directly from
- * chrome.storage.local — specifically two keys:
+ * Computes and renders the stats dashboard from GET_STATS_DATA (the worker
+ * reads IndexedDB):
  *
- *   jm_analysisCache  — Object keyed by URL, each value containing
- *                       { analysis: { matchScore, missingSkills, ... } }
- *   appliedJobs       — Array of applied-job records (used only for the count)
+ *   analyses      — every cached analysis, each { analysis: { matchScore, missingSkills, ... } }
+ *   appliedCount  — number of applied-job records
  *
  * Derived metrics:
  *   - Total jobs analyzed  (count of cache entries)
@@ -2214,12 +2222,9 @@ async function renderStats() {
   if (!container) return;
   container.innerHTML = '<p style="color:#94a3b8;text-align:center;padding:20px;">Loading\u2026</p>';
   try {
-    // Read both storage keys in a single call for efficiency
-    const result    = await chrome.storage.local.get(['jm_analysisCache', 'appliedJobs']);
-    const cache     = result.jm_analysisCache || {};
-    const applied   = result.appliedJobs || [];
-    // Flatten the cache object into an array of analysis records
-    const analyses  = Object.values(cache);
+    const stats     = await sendMessage({ type: 'GET_STATS_DATA' });
+    const analyses  = stats.analyses || [];
+    const appliedCount = stats.appliedCount || 0;
 
     // Extract all numeric matchScore values (skip entries where score is undefined)
     const scores    = analyses.map(a => a.analysis?.matchScore).filter(s => typeof s === 'number');
@@ -2258,7 +2263,7 @@ async function renderStats() {
     const parts = [
       h('div', { className: 'stats-grid' },
         statCard(analyses.length, 'Jobs Analyzed'),
-        statCard(applied.length, 'Jobs Applied'),
+        statCard(appliedCount, 'Jobs Applied'),
         statCard(avgScore !== null ? avgScore + '%' : '\u2014', 'Avg Match Score', { color: scoreColor })),
     ];
 

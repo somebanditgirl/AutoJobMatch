@@ -54,6 +54,19 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('PARSE_RESUME'), rawText: z.string().max(JD_MAX) }),
   z.object({ type: z.literal('GET_PROFILE') }),
   z.object({ type: z.literal('SAVE_PROFILE'), profile: blob.nullable() }),
+  // Resume slots (P1.3). Full state is for extension pages; content scripts
+  // get only names and which slots have data, and can switch the active slot.
+  z.object({ type: z.literal('GET_RESUME_SLOTS') }),
+  z.object({
+    type: z.literal('SAVE_RESUME_SLOTS'),
+    state: z.object({
+      slots: z.array(blob.nullable()).length(3),
+      names: z.array(short).length(3),
+      active: z.number().int().min(0).max(2),
+    }),
+  }),
+  z.object({ type: z.literal('GET_SLOT_SUMMARY') }),
+  z.object({ type: z.literal('SWITCH_SLOT'), slot: z.number().int().min(0).max(2) }),
   z.object({
     type: z.literal('SAVE_RAW_RESUME'),
     // ~15 MB of base64; chrome.storage.local holds 10 MB in total anyway.
@@ -137,6 +150,18 @@ export const messageSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('INCREMENT_RESUME_COUNTER') }),
 
+  // ── Per-page data (P1.3): the worker keys these by the sender's URL ─────
+  z.object({ type: z.literal('GET_CACHED_ANALYSIS') }),
+  // url: the page the analysis was made for. The worker drops the write if
+  // the sender has navigated elsewhere since (SPA job boards).
+  z.object({ type: z.literal('SET_CACHED_ANALYSIS'), url: z.string().max(4_000), data: blob }),
+  z.object({ type: z.literal('GET_JOB_NOTES') }),
+  z.object({ type: z.literal('SAVE_JOB_NOTES'), text: z.string().max(100_000) }),
+
+  // ── Extension-page reads (P1.3) ─────────────────────────────────────────
+  z.object({ type: z.literal('GET_MODEL_CACHE') }),
+  z.object({ type: z.literal('GET_STATS_DATA') }),
+
   // ── Navigation and tab relays ──────────────────────────────────────────
   z.object({ type: z.literal('OPEN_PROFILE_TAB'), hash: z.string().regex(/^[a-z0-9-]{0,40}$/i).nullish() }),
   z.object({ type: z.literal('TOGGLE_PANEL') }),
@@ -165,9 +190,12 @@ export const CONTENT_SCRIPT_ALLOWED: ReadonlySet<MessageType> = new Set<MessageT
   'GENERATE_CUSTOM_BULLET',
   'GENERATE_TAILORED_RESUME',
   'GET_APPLIED_JOBS',
+  'GET_CACHED_ANALYSIS',
+  'GET_JOB_NOTES',
   'GET_PROFILE',
   'GET_QA_LIST',
   'GET_SAVED_JOBS',
+  'GET_SLOT_SUMMARY',
   'H1B_LOOKUP',
   'INCREMENT_RESUME_COUNTER',
   'MARK_APPLIED',
@@ -176,4 +204,7 @@ export const CONTENT_SCRIPT_ALLOWED: ReadonlySet<MessageType> = new Set<MessageT
   'REWRITE_BULLETS',
   'REWRITE_SINGLE_BULLET',
   'SAVE_JOB',
+  'SAVE_JOB_NOTES',
+  'SET_CACHED_ANALYSIS',
+  'SWITCH_SLOT',
 ]);
