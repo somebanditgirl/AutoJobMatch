@@ -306,7 +306,7 @@ The existing in-page side panel stays for on-page assist (analyze, fill, resume 
 
 ## 5. Roadmap
 
-Sizes are relative (S < M < L < XL). Each phase ends with its **exit criteria** met and the smoke test updated.
+Sizes are relative (S < M < L < XL). Each phase ends with its **exit criteria** met, the smoke test updated and the README reviewed (AGENTS.md §10.1).
 
 ### Phase 0: Foundations and security fixes
 | ID | Task | Size |
