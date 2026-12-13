@@ -87,6 +87,7 @@ import { buildCoverLetterFilename } from './lib/coverLetterFilename.mjs';
 import { buildCoverLetterDocxParts } from './lib/coverLetterDocx.mjs';
 import { populateCoverLetterPdf } from './lib/coverLetterPdf.mjs';
 import { normalizeAnthropicModel } from './src/core/llm/anthropicModels';
+import { normalizeGeminiModel } from './src/core/llm/geminiModels';
 import { suggestQaAnswers } from './src/core/qa/suggest';
 import { chromeImportDeps, importLinkedInProfile } from './src/background/linkedin/importProfile';
 import {
@@ -192,9 +193,9 @@ async function askAI(task, messages, settings, job) {
 // A saved model the API has retired would 404 on every call. Swap in the
 // current default at read time; the next Save in Settings persists it.
 function withCurrentModel(settings) {
-  return settings.provider === 'anthropic'
-    ? { ...settings, model: normalizeAnthropicModel(settings.model) }
-    : settings;
+  if (settings.provider === 'anthropic') return { ...settings, model: normalizeAnthropicModel(settings.model) };
+  if (settings.provider === 'gemini') return { ...settings, model: normalizeGeminiModel(settings.model) };
+  return settings;
 }
 
 /**
