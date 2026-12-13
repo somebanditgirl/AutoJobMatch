@@ -432,6 +432,8 @@ Sizes are relative (S < M < L < XL). Each phase ends with its **exit criteria** 
 | D5 | Third-party H1B lookup (upstream author's worker) | Self-host the same open dataset, or ship a bundled periodic snapshot, so company names don't go to a third party |
 | D6 | Chrome Web Store distribution vs personal/unpacked use | Affects D2, permissions copy and the review burden |
 | D7 | Default autonomy caps and thresholds | The §4.3 defaults; revisit after shadow-mode data |
+| D8 | Ollama host access | **Decided in P1.4: optional, asked on select.** `http://localhost/*` and `http://127.0.0.1/*` are `optional_host_permissions`, requested when the user picks Ollama; never granted at install. The user sets `OLLAMA_ORIGINS` themselves; the extension explains how |
+| D9 | Daily LLM budget | **Decided in P1.4: $5/day default, a hard stop.** Once today's estimated spend reaches the limit, AI calls fail with "daily budget reached" until local midnight or until the user raises it (range $0.10–$1,000). Models without a known price count tokens at $0. No separate token cap |
 
 ## 8. Success metrics
 
