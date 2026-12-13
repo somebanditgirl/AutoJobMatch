@@ -33,6 +33,11 @@ export type ResumeSlots = z.infer<typeof slotsSchema>;
 const rawResumeSchema = z.object({
   base64: z.string().nullable(),
   fileType: z.string().max(200).nullable(),
+  /**
+   * The slot the file was uploaded to. Absent on records written before
+   * resumes could be deleted; those count as the active slot's file.
+   */
+  slot: z.number().int().min(0).max(SLOT_COUNT - 1).optional(),
 });
 export type RawResume = z.infer<typeof rawResumeSchema>;
 
@@ -74,6 +79,7 @@ async function trimOldest(os: IDBObjectStore, max: number): Promise<void> {
 export function userData(db: Database) {
   const kv = <T>(key: keyof typeof RECORDS, def: RecordDef<T>) => kvRecord(db, KV_STORE, key, def);
   const slots = kv('resumeSlots', RECORDS.resumeSlots);
+  const raw = kv('rawResume', RECORDS.rawResume);
   const list = (key: 'qaList' | 'appliedJobs' | 'savedJobs') => {
     const r = kv(key, RECORDS[key]);
     return {
@@ -104,6 +110,32 @@ export function userData(db: Database) {
           return { ...s, slots: next };
         });
       },
+      /**
+       * Deletes the resume in `slot`: its profile, its custom name, and the
+       * stored file if it belongs to that slot. If the slot was active,
+       * another slot with a profile becomes active. Resolves with the new state.
+       */
+      deleteResume: async (slot: number): Promise<ResumeSlots> => {
+        let wasActive = false;
+        const next =
+          (await slots.update((cur) => {
+            const s = cur ?? emptySlots();
+            wasActive = s.active === slot;
+            const profiles = s.slots.map((p, i) => (i === slot ? null : p));
+            const names = s.names.map((n, i) => (i === slot ? DEFAULT_SLOT_NAMES[i] ?? n : n));
+            const fallback = profiles.findIndex(Boolean);
+            const active = wasActive && fallback !== -1 ? fallback : s.active;
+            return { slots: profiles, names, active };
+          })) ?? emptySlots();
+        const allEmpty = next.slots.every((p) => !p);
+        // Returning undefined deletes the record, file bytes and all.
+        await raw.update((cur) => {
+          if (!cur) return undefined;
+          const owned = cur.slot === undefined ? wasActive : cur.slot === slot;
+          return owned || allEmpty ? undefined : cur;
+        });
+        return next;
+      },
       /** Makes `slot` active if it has a profile. Resolves with the resulting state. */
       setActive: async (slot: number): Promise<ResumeSlots> => {
         const next = await slots.update((cur) => {
@@ -117,8 +149,8 @@ export function userData(db: Database) {
     appliedJobs: list('appliedJobs'),
     savedJobs: list('savedJobs'),
     rawResume: {
-      get: async (): Promise<RawResume> => (await kv('rawResume', RECORDS.rawResume).get()) ?? { base64: null, fileType: null },
-      set: (value: RawResume) => kv('rawResume', RECORDS.rawResume).set(value),
+      get: async (): Promise<RawResume> => (await raw.get()) ?? { base64: null, fileType: null },
+      set: (value: RawResume) => raw.set(value),
     },
     h1bCache: {
       get: async () => (await kv('h1bCache', RECORDS.h1bCache).get()) ?? {},

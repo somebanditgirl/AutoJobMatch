@@ -45,6 +45,57 @@ describe('resume slots', () => {
   });
 });
 
+describe('deleting a resume', () => {
+  const FILE = { base64: 'UEsDBA==', fileType: 'docx' };
+  const three = () => data.slots.set({ slots: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], names: ['Backend', 'Data', 'Lead'], active: 1 });
+
+  it('empties the slot and resets its name, keeping the others', async () => {
+    await three();
+    const s = await data.slots.deleteResume(0);
+    expect(s.slots).toEqual([null, { name: 'B' }, { name: 'C' }]);
+    expect(s.names).toEqual(['Resume 1', 'Data', 'Lead']);
+    expect(s.active).toBe(1);
+    expect(await data.slots.get()).toEqual(s);
+  });
+
+  it('moves off a deleted active slot to one with a profile', async () => {
+    await three();
+    expect((await data.slots.deleteResume(1)).active).toBe(0);
+    expect(await data.slots.activeProfile()).toEqual({ name: 'A' });
+  });
+
+  it('stays put when no resume is left', async () => {
+    await data.slots.set({ slots: [null, { name: 'B' }, null], names: ['Resume 1', 'Data', 'Resume 3'], active: 1 });
+    const s = await data.slots.deleteResume(1);
+    expect(s).toEqual({ slots: [null, null, null], names: ['Resume 1', 'Resume 2', 'Resume 3'], active: 1 });
+  });
+
+  it('deletes the uploaded file only when it belongs to the deleted slot', async () => {
+    await three();
+    await data.rawResume.set({ ...FILE, slot: 2 });
+    await data.slots.deleteResume(0);
+    expect(await data.rawResume.get()).toEqual({ ...FILE, slot: 2 });
+    await data.slots.deleteResume(2);
+    expect(await data.rawResume.get()).toEqual({ base64: null, fileType: null });
+  });
+
+  it('treats a file saved before slots were recorded as the active slot’s', async () => {
+    await three();
+    await data.rawResume.set(FILE);
+    await data.slots.deleteResume(0); // not active: file kept
+    expect((await data.rawResume.get()).base64).toBe(FILE.base64);
+    await data.slots.deleteResume(1); // active: file deleted
+    expect((await data.rawResume.get()).base64).toBeNull();
+  });
+
+  it('deletes any file once every slot is empty', async () => {
+    await data.slots.set({ slots: [{ name: 'A' }, null, null], names: ['Resume 1', 'Resume 2', 'Resume 3'], active: 0 });
+    await data.rawResume.set({ ...FILE, slot: 2 });
+    await data.slots.deleteResume(0);
+    expect((await data.rawResume.get()).base64).toBeNull();
+  });
+});
+
 describe('lists', () => {
   it('update is atomic: concurrent prepends are all kept', async () => {
     await Promise.all(Array.from({ length: 10 }, (_, i) => data.appliedJobs.update((jobs) => [{ id: String(i) }, ...jobs])));

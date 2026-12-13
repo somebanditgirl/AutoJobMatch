@@ -2166,27 +2166,8 @@ document.querySelectorAll('.profile-slot-btn').forEach(btn => {
     profileSlots[activeSlot] = JSON.parse(JSON.stringify(profileData));
     activeSlot = newSlot;
 
-    const newProfile = profileSlots[activeSlot];
-    if (newProfile) {
-      // Step 2a: Slot has data — deep-copy it into profileData and repopulate the form
-      profileData = JSON.parse(JSON.stringify(newProfile));
-      populateProfileForm();
-      // Show the resume filename or name in the upload zone
-      const displayName = profileData.resumeFileName || profileData.name || 'Resume';
-      showResumeLoaded(displayName);
-    } else {
-      // Step 2b: Slot is empty — reset profileData and restore the default upload zone
-      profileData = {
-        name: '', email: '', phone: '', location: '', linkedin: '', website: '',
-        summary: '', skills: [], experience: [], education: [], certifications: [], projects: []
-      };
-      populateProfileForm();
-      // Restore the original drag-and-drop prompt in the upload zone
-      document.getElementById('uploadZone').innerHTML = `
-        <div class="icon">&#128196;</div>
-        <div class="text">Drag & drop your resume or click to browse</div>
-        <div class="hint">Supports PDF and DOCX</div>`;
-    }
+    // Step 2: Load the new slot's profile (or a blank form) into the page
+    showActiveSlotProfile();
 
     // Step 3: Persist the slots and the active slot index in one write; the
     // worker's AI calls read the active slot's profile from there.
@@ -2194,6 +2175,62 @@ document.querySelectorAll('.profile-slot-btn').forEach(btn => {
     updateSlotButtons();
     showToast(`Switched to ${slotNames[activeSlot]}.`);
   });
+});
+
+/**
+ * Loads the active slot's profile into the form and upload zone, or a blank
+ * form and the upload prompt when the slot is empty.
+ */
+function showActiveSlotProfile() {
+  const profile = profileSlots[activeSlot];
+  if (profile) {
+    // Deep-copy so form edits don't alter the stored slot until saved
+    profileData = JSON.parse(JSON.stringify(profile));
+    populateProfileForm();
+    showResumeLoaded(profileData.resumeFileName || profileData.name || 'Resume');
+  } else {
+    profileData = {
+      name: '', email: '', phone: '', location: '', linkedin: '', website: '',
+      summary: '', skills: [], experience: [], education: [], certifications: [], projects: []
+    };
+    populateProfileForm();
+    document.getElementById('uploadZone').replaceChildren(
+      h('div', { className: 'icon' }, '\u{1F4C4}'),
+      h('div', { className: 'text' }, 'Drag & drop your resume or click to browse'),
+      h('div', { className: 'hint' }, 'Supports PDF and DOCX'),
+    );
+  }
+}
+
+/**
+ * "Delete resume": removes the active slot's profile, its custom name and
+ * its uploaded file, after confirmation. Q&A answers and jobs are kept.
+ */
+document.getElementById('deleteSlotBtn').addEventListener('click', async () => {
+  const slot = activeSlot;
+  const name = slotNames[slot] || `Resume ${slot + 1}`;
+  if (!profileSlots[slot] && !profileDirty) {
+    showToast(`"${name}" is already empty.`);
+    return;
+  }
+  if (!confirm(`Delete "${name}"? Its profile and uploaded file are removed from this computer. Your Q&A answers and job lists are kept.`)) return;
+  // Drop pending edits so autosave can't write the deleted profile back.
+  if (autosaveTimer) clearTimeout(autosaveTimer);
+  autosaveTimer = null;
+  profileDirty = false;
+  const btn = document.getElementById('saveProfileBtn');
+  if (btn) btn.style.background = '';
+  try {
+    const state = await sendMessage({ type: 'DELETE_RESUME_SLOT', slot });
+    profileSlots = state.slots;
+    activeSlot = state.active;
+    slotNames = state.names;
+    showActiveSlotProfile();
+    updateSlotButtons();
+    showToast(`Deleted "${name}".`);
+  } catch (err) {
+    showToast((err && err.message) || 'Delete failed');
+  }
 });
 
 /**

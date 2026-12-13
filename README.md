@@ -141,7 +141,7 @@ Every job has a **Notes** section at the bottom of the panel — a free-text are
 
 ### Three Resume Slots
 
-Store up to **3 resume profiles** and switch between them with one click directly from the panel. Each slot is independently parsed and stored. Rename any slot to keep them organized — for example, "Backend Eng", "Data Eng", "Lead".
+Store up to **3 resume profiles** and switch between them with one click directly from the panel. Each slot is independently parsed and stored. Rename any slot to keep them organized — for example, "Backend Eng", "Data Eng", "Lead". **Delete resume** removes the selected slot's profile, name and uploaded file; your Q&A answers and job lists stay.
 
 <p align="center">
   <img src="screenshots/profile.png" alt="Profile page with three resume slots, upload area, and parsed profile fields" width="900">
@@ -201,7 +201,7 @@ The Stats tab gives you a live overview of your search: total jobs analyzed, tot
 
 ### Saved Jobs
 
-Bookmark any job from the panel. The Saved tab shows score badges, company names, and quick links back to each posting for when you're ready to apply.
+Bookmark any job from the panel. The panel's Saved tab shows score badges, company names, and quick links back to each posting for when you're ready to apply. The ✕ on a card removes it.
 
 ---
 
