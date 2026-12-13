@@ -51,6 +51,20 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('GET_RAW_RESUME') }),
   z.object({ type: z.literal('GET_QA_LIST') }),
   z.object({ type: z.literal('SAVE_QA_LIST'), qaList: z.array(blob).max(200) }),
+  z.object({
+    type: z.literal('SUGGEST_QA_ANSWERS'),
+    questions: z
+      .array(
+        z.object({
+          index: z.number().int().min(0).max(199),
+          question: short,
+          category: short.nullish(),
+          type: short.nullish(),
+          options: z.array(short).max(LIST_MAX).nullish(),
+        }),
+      )
+      .max(200),
+  }),
 
   // ── Job analysis and tracking ──────────────────────────────────────────
   z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),

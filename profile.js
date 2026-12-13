@@ -869,6 +869,11 @@ function renderQA() {
       );
     }
 
+    // A pending suggestion (from "Suggest answers") shows under the field until
+    // the user accepts or dismisses it. It's dropped once they type an answer.
+    if (qa.suggestion && String(qa.answer || '').trim()) delete qa.suggestion;
+    if (qa.suggestion) div.appendChild(suggestionRow(i, qa.suggestion));
+
     // Remove: splice from qaList and re-render (all indices above i shift down by 1)
     div.querySelector('.remove-qa').addEventListener('click', () => {
       qaList.splice(i, 1);
@@ -887,11 +892,118 @@ function renderQA() {
     list.appendChild(div);
   });
 
+  updateAcceptAllButton();
+
   // Friendly empty-state message when a filter yields no results
   if (visibleCount === 0 && activeQAFilter !== 'all') {
     list.innerHTML = '<p style="text-align:center;color:#94a3b8;padding:20px;">No questions in this category.</p>';
   }
 }
+
+// ─── Q&A suggestions ──────────────────────────────────────────────────────────
+// "Suggest answers from my data" asks the worker for answers drawn from the
+// user's resumes. They're kept in `qa.suggestion`, which AutoFill never reads,
+// until the user accepts them into `qa.answer` (AGENTS Hard Rule 2).
+
+/**
+ * Builds the "Suggested …  [Accept] [Dismiss]" row for one Q&A entry.
+ * @param {number} i - Index into qaList.
+ * @param {{value: string, source: string, method: string}} s
+ * @returns {HTMLElement}
+ */
+function suggestionRow(i, s) {
+  const label = s.method === 'ai'
+    ? (s.source && s.source !== 'AI' ? `AI suggestion from ${s.source}:` : 'AI suggestion:')
+    : `From ${s.source}:`;
+  const accept = h('button', { className: 'btn btn-primary btn-sm' }, 'Accept');
+  const dismiss = h('button', { className: 'btn btn-secondary btn-sm' }, 'Dismiss');
+  accept.addEventListener('click', () => {
+    qaList[i].answer = s.value;
+    delete qaList[i].suggestion;
+    renderQA();
+    showToast('Accepted. Click "Save Q&A Answers" to keep it.');
+  });
+  dismiss.addEventListener('click', () => {
+    delete qaList[i].suggestion;
+    renderQA();
+  });
+  return h('div', { className: 'qa-suggestion' },
+    h('span', { className: 'qa-suggestion-label' }, label),
+    h('span', { className: 'qa-suggestion-value' }, s.value),
+    accept, dismiss);
+}
+
+/** Shows "Accept all suggestions (N)" while any suggestion is pending. */
+function updateAcceptAllButton() {
+  const btn = document.getElementById('acceptAllQABtn');
+  if (!btn) return;
+  const n = qaList.filter(qa => qa.suggestion).length;
+  btn.hidden = n === 0;
+  btn.textContent = `Accept all suggestions (${n})`;
+}
+
+document.getElementById('suggestQABtn').addEventListener('click', async () => {
+  const btn = document.getElementById('suggestQABtn');
+  const status = document.getElementById('qaSuggestStatus');
+  // Only empty, unsuggested questions; remember the text to detect edits made while waiting.
+  const asked = [];
+  qaList.forEach((qa, index) => {
+    if (String(qa.answer || '').trim() || qa.suggestion || !String(qa.question || '').trim()) return;
+    asked.push({
+      index,
+      question: String(qa.question).slice(0, 1000),
+      category: qa.category || null,
+      type: qa.type || null,
+      options: Array.isArray(qa.options) ? qa.options.map(o => String(o).slice(0, 1000)) : null,
+    });
+  });
+  if (!asked.length) {
+    status.textContent = qaList.length
+      ? 'Every question already has an answer or a suggestion.'
+      : 'Add questions first, for example with "Load Common US Job Application Questions".';
+    return;
+  }
+  btn.disabled = true;
+  status.textContent = `Looking for answers to ${asked.length} questions…`;
+  try {
+    const result = await sendMessage({ type: 'SUGGEST_QA_ANSWERS', questions: asked });
+    if (!result.sources.length) {
+      status.textContent = 'No resume data yet. Upload a resume on the Profile tab first.';
+      return;
+    }
+    const sentText = new Map(asked.map(q => [q.index, q.question]));
+    let applied = 0;
+    for (const s of result.suggestions) {
+      const qa = qaList[s.index];
+      // Skip if the list changed or the user answered while we waited.
+      if (!qa || String(qa.question).slice(0, 1000) !== sentText.get(s.index) || String(qa.answer || '').trim()) continue;
+      qa.suggestion = { value: s.value, source: s.source, method: s.method };
+      applied++;
+    }
+    renderQA();
+    const parts = [`${applied} suggestion${applied === 1 ? '' : 's'} from ${result.sources.join(', ')}. Review and accept them, then save.`];
+    if (result.skippedSensitive) parts.push(`${result.skippedSensitive} sensitive question${result.skippedSensitive === 1 ? ' was' : 's were'} left for you.`);
+    if (!result.aiAvailable) parts.push('Add an API key in AI Settings to get AI suggestions for the rest.');
+    else if (result.aiError) parts.push(`AI suggestions failed: ${result.aiError}`);
+    status.textContent = parts.join(' ');
+  } catch (err) {
+    status.textContent = 'Error: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('acceptAllQABtn').addEventListener('click', () => {
+  let n = 0;
+  qaList.forEach(qa => {
+    if (!qa.suggestion) return;
+    qa.answer = qa.suggestion.value;
+    delete qa.suggestion;
+    n++;
+  });
+  renderQA();
+  showToast(`Accepted ${n} suggestion${n === 1 ? '' : 's'}. Click "Save Q&A Answers" to keep them.`);
+});
 
 // ─── DEFAULT_QA_QUESTIONS categories ─────────────────────────────────────────
 // The US states list is used by the 'State / Province' dropdown option set.

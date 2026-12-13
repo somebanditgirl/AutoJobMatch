@@ -88,6 +88,7 @@ import { buildCoverLetterFilename } from './lib/coverLetterFilename.mjs';
 import { buildCoverLetterDocxParts } from './lib/coverLetterDocx.mjs';
 import { populateCoverLetterPdf } from './lib/coverLetterPdf.mjs';
 import { normalizeAnthropicModel } from './src/core/llm/anthropicModels';
+import { suggestQaAnswers } from './src/core/qa/suggest';
 
 // Pure helpers for the H1B lookup cache (TTL check + LRU eviction). The
 // chrome.storage.local I/O lives below; these stay testable in isolation.
@@ -259,6 +260,48 @@ async function handleParseResume(rawText) {
     maxTokens: 4096   // Large ceiling to accommodate verbose resumes
   });
   return parseJSONResponse(result);
+}
+
+/**
+ * Suggests answers for the given Q&A questions from the user's saved resume
+ * slots (active slot first). Rules run first; the AI answers what's left when
+ * an API key is set. Sensitive questions are never answered (Hard Rule 3).
+ * The page stores results as suggestions, not answers, until the user accepts.
+ *
+ * @param {Array<{index:number, question:string, category?:string, type?:string, options?:string[]}>} questions
+ * @returns {Promise<{suggestions: Array, skippedSensitive: number, aiRequested: number, aiError?: string, sources: string[]}>}
+ */
+async function handleSuggestQaAnswers(questions) {
+  const sources = await getQaSources();
+  const settings = await getSettings();
+  const callModel = settings.apiKey
+    ? (messages) => callAI(settings.provider, settings.apiKey, messages, { model: settings.model, temperature: 0, maxTokens: 4096 })
+    : undefined;
+  const result = await suggestQaAnswers({ questions, sources, callModel });
+  return { ...result, sources: sources.map((s) => s.label), aiAvailable: !!callModel };
+}
+
+/**
+ * The user's data sources for Q&A suggestions: every saved resume slot, the
+ * active one first. Falls back to the single legacy profile when no slots exist.
+ *
+ * @returns {Promise<Array<{label: string, profile: Object}>>}
+ */
+async function getQaSources() {
+  const { profileSlots, activeProfileSlot, slotNames, profile } =
+    await chrome.storage.local.get(['profileSlots', 'activeProfileSlot', 'slotNames', 'profile']);
+  const slots = Array.isArray(profileSlots) ? profileSlots : [];
+  const active = Number.isInteger(activeProfileSlot) ? activeProfileSlot : 0;
+  const order = [active, ...slots.map((_, i) => i).filter((i) => i !== active)];
+  const sources = [];
+  for (const i of order) {
+    const p = slots[i];
+    if (p && typeof p === 'object') {
+      sources.push({ label: (Array.isArray(slotNames) && slotNames[i]) || `Resume ${i + 1}`, profile: p });
+    }
+  }
+  if (!sources.length && profile && typeof profile === 'object') sources.push({ label: 'Resume', profile });
+  return sources;
 }
 
 /**
@@ -1165,7 +1208,16 @@ const handlers = {
     return { success: true };
   },
 
-  'GET_QA_LIST': (msg) => getQAList(),
+  // Content scripts get answers only. Unaccepted suggestions stay on the
+  // extension pages (Hard Rule 2).
+  'GET_QA_LIST': async (msg, sender, context) => {
+    const list = await getQAList();
+    if (context !== 'content_script') return list;
+    return list.map(({ suggestion: _suggestion, ...qa }) => qa);
+  },
+
+  // Extension pages only: suggest Q&A answers from the user's resumes.
+  'SUGGEST_QA_ANSWERS': (msg) => handleSuggestQaAnswers(msg.questions),
 
   // ── Job management ─────────────────────────────────────────────────────
   // CRUD operations for saved / applied job lists plus AI-assisted writing.

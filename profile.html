@@ -431,6 +431,15 @@
     .qa-filter-btn:hover { background: var(--jm-hover-bg); }
     .qa-filter-btn.active { background: var(--jm-primary); color: white; border-color: var(--jm-primary); }
 
+    .qa-suggest-note { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+    .qa-suggest-status { font-size: 12px; color: var(--jm-text-secondary); margin-top: 4px; min-height: 16px; }
+    .qa-suggestion {
+      display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px 8px;
+      border: 1px dashed var(--jm-primary); border-radius: 6px; font-size: 12px;
+    }
+    .qa-suggestion-label { color: var(--jm-text-secondary); white-space: nowrap; }
+    .qa-suggestion-value { flex: 1; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+
     .qa-entry .qa-category-badge {
       display: inline-block;
       padding: 1px 8px;
@@ -755,6 +764,16 @@
           <p style="font-size:11px;color:#94a3b8;margin-top:4px;">
             Loads ~25 commonly asked questions across work authorization, availability, salary, background, and more.
           </p>
+        </div>
+        <div id="qaSuggestSection" style="margin-bottom:16px;">
+          <button class="btn btn-primary btn-sm" id="suggestQABtn">&#10022; Suggest answers from my data</button>
+          <button class="btn btn-secondary btn-sm" id="acceptAllQABtn" hidden>Accept all suggestions</button>
+          <p class="qa-suggest-note">
+            Suggests answers for empty questions from your saved resumes, using AI for the ones that need it.
+            Suggestions aren't used for AutoFill until you accept them. Work authorization, salary, demographics,
+            background and relocation questions are always left for you to answer.
+          </p>
+          <div class="qa-suggest-status" id="qaSuggestStatus" aria-live="polite"></div>
         </div>
         <div id="qaCategoryFilter" style="display:none;margin-bottom:16px;">
           <label style="margin-bottom:6px;">Filter by category:</label>

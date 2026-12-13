@@ -66,7 +66,7 @@ describe('admitMessage', () => {
   });
 
   it('keeps secrets, the raw resume and profile writes page-only', () => {
-    for (const t of ['GET_SETTINGS', 'SAVE_SETTINGS', 'LIST_MODELS', 'TEST_CONNECTION', 'GET_RAW_RESUME', 'SAVE_RAW_RESUME', 'SAVE_PROFILE', 'SAVE_QA_LIST'] as const) {
+    for (const t of ['GET_SETTINGS', 'SAVE_SETTINGS', 'LIST_MODELS', 'TEST_CONNECTION', 'GET_RAW_RESUME', 'SAVE_RAW_RESUME', 'SAVE_PROFILE', 'SAVE_QA_LIST', 'SUGGEST_QA_ANSWERS'] as const) {
       expect(CONTENT_SCRIPT_ALLOWED.has(t)).toBe(false);
     }
   });
