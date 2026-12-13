@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createLlmRouter } from '../../src/background/llm/router';
 import { DEFAULT_DAILY_USD, HISTORY_DAYS, JOBS_MAX, localDay, usageStore } from '../../src/background/llm/usage';
 import { LlmError } from '../../src/core/llm/errors';
+import { PROVIDERS } from '../../aiService.js';
 import { costUsd, priceFor } from '../../src/core/llm/pricing';
 import type { LlmTask, ProviderConfig } from '../../src/core/llm/types';
 import { createLogger, type LogEntry } from '../../src/shared/logger';
@@ -24,6 +25,26 @@ describe('pricing', () => {
   it('uses the long-prompt rate above the threshold', () => {
     expect(costUsd('anthropic', 'claude-haiku-5-5', { inputTokens: 100_000, outputTokens: 0 })).toBeCloseTo(0.01);
     expect(costUsd('anthropic', 'claude-haiku-5-5', { inputTokens: 100_001, outputTokens: 0 })).toBeCloseTo(0.0500005);
+  });
+
+  it('prices the curated Gemini models, including the default', () => {
+    expect(costUsd('gemini', 'gemini-3.8-flash', { inputTokens: M, outputTokens: M }, '2026-12-13')).toBeCloseTo(4.5);
+    expect(costUsd('gemini', 'gemini-4-carbon', { inputTokens: M, outputTokens: M })).toBe(24);
+    for (const m of PROVIDERS.gemini?.models ?? []) expect(priceFor('gemini', m.id), m.id).toBeDefined();
+  });
+
+  it('applies an announced price change from its day on', () => {
+    const u = { inputTokens: M, outputTokens: M };
+    expect(costUsd('gemini', 'gemini-3.8-flash', u, '2026-12-31')).toBeCloseTo(4.5);
+    expect(costUsd('gemini', 'gemini-3.8-flash', u, '2027-01-01')).toBeCloseTo(9);
+    // Long-prompt rates still apply on top of the base price.
+    expect(costUsd('gemini', 'gemini-3.1-pro-preview', { inputTokens: 200_001, outputTokens: 0 })).toBeCloseTo(0.800004);
+  });
+
+  it('records the price in force on the call’s local day', async () => {
+    const store = usageStore(newDb(), () => new Date(2027, 0, 1, 9, 0).getTime());
+    const usd = await store.record({ task: 't', provider: 'gemini', model: 'gemini-3.8-flash', usage: { inputTokens: M, outputTokens: 0 } });
+    expect(usd).toBeCloseTo(1.5);
   });
 
   it('returns null for unknown prices', () => {

@@ -121,9 +121,9 @@ export function usageStore(db: Database, now: () => number = Date.now) {
 
     /** Adds one call's usage to today's totals, its task, and its job. Returns the call's cost. */
     async record(entry: UsageEntry): Promise<number | null> {
-      const cost = costUsd(entry.provider, entry.model, entry.usage);
-      const usd = cost ?? 0;
       const day = localDay(now());
+      const cost = costUsd(entry.provider, entry.model, entry.usage, day);
+      const usd = cost ?? 0;
       await usage.update((cur) => {
         const days = cur?.days ?? [];
         const first = days[0]?.day === day ? days[0] : emptyDay(day);

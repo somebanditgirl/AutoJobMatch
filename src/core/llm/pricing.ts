@@ -14,6 +14,8 @@ export interface Price {
   output: number;
   /** A higher rate for the whole call once the prompt exceeds `above` input tokens. */
   long?: { above: number; input: number; output: number };
+  /** An announced price change: from local day `from` (YYYY-MM-DD) on, these rates apply. */
+  change?: { from: string; input: number; output: number };
 }
 
 const PRICES: Record<string, Record<string, Price>> = {
@@ -33,16 +35,31 @@ const PRICES: Record<string, Record<string, Price>> = {
     'gpt-4o': { input: 2.5, output: 10 },
     'gpt-4o-mini': { input: 0.15, output: 0.6 },
   },
+  // aistudio.google.com/docs/pricing (standard tier; output includes thinking)
+  gemini: {
+    'gemini-3.8-flash': { input: 0.75, output: 3.75, change: { from: '2027-01-01', input: 1.5, output: 7.5 } },
+    'gemini-3.6-flash': { input: 0.75, output: 3.75, change: { from: '2027-01-01', input: 1.5, output: 7.5 } },
+    'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
+    'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
+    'gemini-4-hydrogen': { input: 1.5, output: 7.5 },
+    'gemini-4-neon': { input: 3, output: 15 },
+    'gemini-4-carbon': { input: 4, output: 20 },
+    'gemini-3.1-pro-preview': { input: 2, output: 12, long: { above: 200_000, input: 4, output: 18 } },
+  },
 };
 
 export function priceFor(provider: string, model: string): Price | undefined {
   return PRICES[provider]?.[model.trim()];
 }
 
-/** The call's cost in USD, or null when the model has no known price. */
-export function costUsd(provider: string, model: string, usage: Usage): number | null {
-  const p = priceFor(provider, model);
-  if (!p) return null;
+/**
+ * The call's cost in USD, or null when the model has no known price. `day` is
+ * the local day of the call (YYYY-MM-DD), for announced price changes.
+ */
+export function costUsd(provider: string, model: string, usage: Usage, day?: string): number | null {
+  const listed = priceFor(provider, model);
+  if (!listed) return null;
+  const p: Price = listed.change && day !== undefined && day >= listed.change.from ? { ...listed, ...listed.change } : listed;
   const rate = p.long && usage.inputTokens > p.long.above ? p.long : p;
   return (usage.inputTokens * rate.input + usage.outputTokens * rate.output) / 1_000_000;
 }

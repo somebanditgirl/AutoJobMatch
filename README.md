@@ -268,6 +268,8 @@ Supported providers — several with free tiers:
 
 **Anthropic:** the default model is Claude Opus 5.5, with Claude Sonnet 5.5 and Claude Haiku 5.5 in the list. Claude models ignore the temperature setting. If you had a retired Claude model saved, it switches to the default automatically.
 
+**Google Gemini:** the default model is Gemini 3.8 Flash, with Gemini 3.5 Flash-Lite and the Gemini 4 models (Hydrogen, Neon, Carbon) in the list. Gemini 3.8 Flash and Gemini 4 Hydrogen have a free tier. Models Google has shut down or deprecated (Gemini 2.0 and 2.5) don't appear, and a saved one switches to the default automatically.
+
 ### Live Model Refresh & Per-Provider Keys
 
 - **🔄 Refresh models** — click the refresh button next to the model dropdown and the extension pulls the provider's **current** model list directly from their `/models` API. No more being stuck on a deprecated model id.
@@ -291,7 +293,7 @@ If something's wrong, the error says what to do: Ollama isn't running, the model
 
 ### AI Usage and Daily Budget
 
-**AI Settings → AI usage and budget** shows today's AI spend, broken down by action (Analyze, AutoFill, Cover Letter, …), against a daily limit of **$5.00** by default. Once the limit is reached, AI actions stop with "Daily AI budget reached" until midnight, or until you raise the limit. Costs are estimated from token counts and a built-in price table for Anthropic and OpenAI models. Calls to other providers, and to Ollama, count their tokens at $0.
+**AI Settings → AI usage and budget** shows today's AI spend, broken down by action (Analyze, AutoFill, Cover Letter, …), against a daily limit of **$5.00** by default. Once the limit is reached, AI actions stop with "Daily AI budget reached" until midnight, or until you raise the limit. Costs are estimated from token counts and a built-in price table for Anthropic, OpenAI and Gemini models. Calls to other providers, and to Ollama, count their tokens at $0.
 
 ### Debug Log
 

@@ -135,29 +135,40 @@ describe('parseGeminiModels', () => {
     const json = {
       models: [
         {
-          name: 'models/gemini-2.5-flash',
-          displayName: 'Gemini 2.5 Flash',
+          name: 'models/gemini-3.8-flash',
+          displayName: 'Gemini 3.8 Flash',
           supportedGenerationMethods: ['generateContent', 'countTokens'],
         },
         {
-          name: 'models/gemini-2.5-pro',
-          displayName: 'Gemini 2.5 Pro',
+          name: 'models/gemini-4-carbon',
+          displayName: 'Gemini 4 Carbon',
           supportedGenerationMethods: ['generateContent'],
         },
       ],
     };
     expect(parseGeminiModels(json)).toEqual([
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
-      { id: 'gemini-2.5-pro',   name: 'Gemini 2.5 Pro'   },
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
+      { id: 'gemini-4-carbon',   name: 'Gemini 4 Carbon'   },
     ]);
+  });
+
+  it('drops shut-down and deprecated models', () => {
+    const json = {
+      models: ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.8-flash'].map(id => ({
+        name: `models/${id}`,
+        displayName: id,
+        supportedGenerationMethods: ['generateContent'],
+      })),
+    };
+    expect(parseGeminiModels(json).map(m => m.id)).toEqual(['gemini-3.8-flash']);
   });
 
   it('drops models without generateContent support', () => {
     const json = {
       models: [
         {
-          name: 'models/gemini-2.5-flash',
-          displayName: 'Gemini 2.5 Flash',
+          name: 'models/gemini-3.8-flash',
+          displayName: 'Gemini 3.8 Flash',
           supportedGenerationMethods: ['generateContent'],
         },
         {
@@ -172,17 +183,17 @@ describe('parseGeminiModels', () => {
         },
       ],
     };
-    expect(parseGeminiModels(json).map(m => m.id)).toEqual(['gemini-2.5-flash']);
+    expect(parseGeminiModels(json).map(m => m.id)).toEqual(['gemini-3.8-flash']);
   });
 
   it('drops non-gemini-prefixed names', () => {
     const json = {
       models: [
-        { name: 'models/gemini-2.5-flash', displayName: 'Flash',  supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/gemini-3.8-flash', displayName: 'Flash',  supportedGenerationMethods: ['generateContent'] },
         { name: 'models/embedding-001',     displayName: 'Embed',  supportedGenerationMethods: ['generateContent'] },
       ],
     };
-    expect(parseGeminiModels(json).map(m => m.id)).toEqual(['gemini-2.5-flash']);
+    expect(parseGeminiModels(json).map(m => m.id)).toEqual(['gemini-3.8-flash']);
   });
 
   it('returns [] for empty models', () => {
@@ -198,10 +209,10 @@ describe('parseGeminiModels', () => {
 
   it('falls back to id when displayName is missing', () => {
     const json = {
-      models: [{ name: 'models/gemini-2.0-flash', supportedGenerationMethods: ['generateContent'] }],
+      models: [{ name: 'models/gemini-3.5-flash-lite', supportedGenerationMethods: ['generateContent'] }],
     };
     expect(parseGeminiModels(json)).toEqual([
-      { id: 'gemini-2.0-flash', name: 'gemini-2.0-flash' },
+      { id: 'gemini-3.5-flash-lite', name: 'gemini-3.5-flash-lite' },
     ]);
   });
 
@@ -209,10 +220,10 @@ describe('parseGeminiModels', () => {
     const json = {
       models: [
         { supportedGenerationMethods: ['generateContent'] },
-        { name: 'models/gemini-2.5-flash', displayName: 'Flash', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/gemini-3.8-flash', displayName: 'Flash', supportedGenerationMethods: ['generateContent'] },
       ],
     };
-    expect(parseGeminiModels(json).map(m => m.id)).toEqual(['gemini-2.5-flash']);
+    expect(parseGeminiModels(json).map(m => m.id)).toEqual(['gemini-3.8-flash']);
   });
 });
 
@@ -371,7 +382,7 @@ describe('parseOpenRouterModels', () => {
       data: [
         { id: 'anthropic/claude-sonnet-4', name: 'Claude Sonnet 4', architecture: { modality: 'text->text' } },
         { id: 'openai/gpt-4o',              name: 'GPT-4o',          architecture: { modality: 'text+image->text' } },
-        { id: 'google/gemini-2.5-pro',      name: 'Gemini 2.5 Pro',  architecture: { modality: 'text+image+audio->text' } },
+        { id: 'google/gemini-4-carbon',      name: 'Gemini 4 Carbon',  architecture: { modality: 'text+image+audio->text' } },
         { id: 'openai/dall-e-3',            name: 'DALL·E 3',        architecture: { modality: 'text->image' } },
         { id: 'stability/sd-3',             name: 'SD 3',            architecture: { modality: 'image->image' } },
       ],
@@ -379,7 +390,7 @@ describe('parseOpenRouterModels', () => {
     expect(parseOpenRouterModels(json).map(m => m.id)).toEqual([
       'anthropic/claude-sonnet-4',
       'openai/gpt-4o',
-      'google/gemini-2.5-pro',
+      'google/gemini-4-carbon',
     ]);
     // Drops dall-e-3 and stability/sd-3 — modality does not end in '->text'.
   });

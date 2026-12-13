@@ -32,6 +32,7 @@
  */
 
 import { ANTHROPIC_DEFAULT_MODEL, ANTHROPIC_MODELS } from './src/core/llm/anthropicModels';
+import { GEMINI_DEFAULT_MODEL, GEMINI_MODELS, RETIRED_GEMINI_MODELS } from './src/core/llm/geminiModels';
 import { OLLAMA_BASE_URL, OLLAMA_HOST_PERMISSIONS, ollamaListError, parseOllamaModels } from './src/core/llm/ollama';
 
 // ─── Global constants ────────────────────────────────────────────────
@@ -139,13 +140,8 @@ const PROVIDERS = {
     hint: 'Get key at aistudio.google.com/apikey — Free tier available',
     keyUrl: 'https://aistudio.google.com/apikey',
     free: true,
-    models: [
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
-      { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
-      { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash' },
-      { id: 'gemini-2.0-flash-lite', name: 'Gemini 2.0 Flash Lite' },
-    ],
-    defaultModel: 'gemini-2.5-flash',
+    models: GEMINI_MODELS.map((m) => ({ ...m })),
+    defaultModel: GEMINI_DEFAULT_MODEL,
     listModels: fetchGeminiModels,
   },
 
@@ -446,6 +442,8 @@ export function parseGeminiModels(json) {
     })
     .filter(m =>
       /^gemini-/.test(m._id) &&
+      // Deprecated models may still be listed but are answered by another model.
+      !RETIRED_GEMINI_MODELS.has(m._id) &&
       Array.isArray(m.supportedGenerationMethods) &&
       m.supportedGenerationMethods.includes('generateContent')
     )
