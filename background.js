@@ -163,6 +163,11 @@ async function getSettingsView() {
 
 const AI_DEFAULTS = { provider: DEFAULT_PROVIDER, model: DEFAULT_MODEL, temperature: DEFAULT_TEMPERATURE };
 
+/** True when the provider can be called: it has a key, or needs none (Ollama). */
+function hasAICredentials(settings) {
+  return !!settings.apiKey || !!PROVIDERS[settings.provider]?.noKey;
+}
+
 /**
  * Runs one LLM task with the saved provider, model and key, and returns the
  * schema-validated data. Pass `settings` when the caller has loaded them.
@@ -177,7 +182,7 @@ const AI_DEFAULTS = { provider: DEFAULT_PROVIDER, model: DEFAULT_MODEL, temperat
  */
 async function askAI(task, messages, settings, job) {
   const s = settings || await getSettings();
-  if (!s.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  if (!hasAICredentials(s)) throw new Error('No API key configured. Go to Profile → AI Settings.');
   const config = PROVIDERS[s.provider];
   if (!config) throw new Error(`Unknown provider: ${s.provider}`);
   const result = await runLlm({ task, messages, settings: s, config, job });
@@ -280,7 +285,7 @@ async function handleTestConnection() {
   const settings = await getSettings();
   // An empty API key would result in a 401 from the provider; surface this
   // immediately with a clear message rather than letting the HTTP call fail.
-  if (!settings.apiKey) throw new Error('No API key configured');
+  if (!hasAICredentials(settings)) throw new Error('No API key configured');
 
   await askAI(TASKS.testConnection, buildTestPrompt(), settings);
   return { status: 'ok', message: 'Connection successful' };
@@ -301,7 +306,7 @@ async function handleTestConnection() {
  */
 async function handleParseResume(rawText) {
   const settings = await getSettings();
-  if (!settings.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Profile → AI Settings.');
 
   const profile = await askAI(TASKS.parseResume, buildResumeParsePrompt(rawText), settings);
   // Missing fields may come back as null; the profile editor expects strings.
@@ -320,7 +325,7 @@ async function handleParseResume(rawText) {
 async function handleSuggestQaAnswers(questions) {
   const sources = await getQaSources();
   const settings = await getSettings();
-  const callModel = settings.apiKey
+  const callModel = hasAICredentials(settings)
     ? (messages) => askAI(TASKS.qaSuggest, messages, settings)
     : undefined;
   const result = await suggestQaAnswers({ questions, sources, callModel });
@@ -356,7 +361,7 @@ async function getQaSources() {
  */
 async function handleImportLinkedIn() {
   const settings = await getSettings();
-  if (!settings.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Profile → AI Settings.');
   const previous = await loadLinkedIn().catch(() => null);
   const { profile, profileUrl } = await importLinkedInProfile(chromeImportDeps((text) => handleParseResume(text)));
   const stored = {
@@ -386,7 +391,7 @@ async function handleImportLinkedIn() {
  */
 async function handleAnalyzeJob(jobDescription, jobTitle, company, job) {
   const settings = await getSettings();
-  if (!settings.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Profile → AI Settings.');
 
   const profile = await getProfile();
   if (!profile) throw new Error('No resume profile found. Upload your resume first.');
@@ -423,7 +428,7 @@ async function handleAnalyzeJob(jobDescription, jobTitle, company, job) {
  */
 async function handleGenerateAutofill(formFields, job) {
   const settings = await getSettings();
-  if (!settings.apiKey) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Profile → AI Settings.');
 
   const profile = await getProfile();
   if (!profile) throw new Error('No resume profile found. Upload your resume first.');
@@ -471,7 +476,7 @@ async function handleMatchDropdown(questionText, options, job) {
   // Settings are loaded lazily here to avoid the async storage read when the
   // deterministic path succeeds (the common case for well-known fields).
   const settings = await getSettings();
-  if (!settings.apiKey) throw new Error('No API key configured.');
+  if (!hasAICredentials(settings)) throw new Error('No API key configured.');
 
   const messages = buildDropdownMatchPrompt(profile, qaList, questionText, options);
   // The schema limits the choice to these options or SKIP.
@@ -705,7 +710,7 @@ async function handleMarkApplied(jobData) {
  */
 async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta, job) {
   const settings = await getSettings();
-  if (!settings.apiKey) throw new Error('No API key configured. Go to Settings.');
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Settings.');
   const profile = await getProfile();
   if (!profile) throw new Error('No resume profile found. Upload your resume first.');
 
@@ -745,7 +750,7 @@ async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta, job)
  */
 async function handleRewriteBullets(jobDescription, missingSkills, job) {
   const settings = await getSettings();
-  if (!settings.apiKey) throw new Error('No API key configured. Go to Settings.');
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Settings.');
   const profile = await getProfile();
   if (!profile) throw new Error('No resume profile found. Upload your resume first.');
 
@@ -1159,7 +1164,7 @@ async function handleListModels(msg) {
   }
   // A key typed into the form (not saved yet) wins; otherwise use the saved one.
   const apiKey = (msg.apiKey || '').trim() || (await getProviderKey(provider)) || '';
-  if (!apiKey) {
+  if (!apiKey && !PROVIDERS[provider]?.noKey) {
     throw new Error('API key is required to refresh models');
   }
 

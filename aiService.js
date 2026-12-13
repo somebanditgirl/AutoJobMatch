@@ -32,6 +32,7 @@
  */
 
 import { ANTHROPIC_DEFAULT_MODEL, ANTHROPIC_MODELS } from './src/core/llm/anthropicModels';
+import { OLLAMA_BASE_URL, OLLAMA_HOST_PERMISSIONS, ollamaListError, parseOllamaModels } from './src/core/llm/ollama';
 
 // ─── Global constants ────────────────────────────────────────────────
 
@@ -309,6 +310,31 @@ const PROVIDERS = {
     ],
     defaultModel: 'command-a-03-2025',
     listModels: fetchCohereModels,
+  },
+
+  // ── Ollama (local models) ─────────────────────────────────────────
+  // Runs on the user's own computer: no API key, nothing leaves the device.
+  // Needs the optional localhost host permission (requested when the user
+  // picks Ollama) and OLLAMA_ORIGINS set to this extension's origin; see
+  // src/core/llm/ollama.ts. The curated models are common ones; ↻ lists
+  // the models actually installed.
+  ollama: {
+    name: 'Ollama (local)',
+    apiStyle: 'ollama',
+    endpoint: `${OLLAMA_BASE_URL}/api/chat`,
+    keyPlaceholder: '',
+    hint: 'Runs models on your computer. No API key needed. Start Ollama with OLLAMA_ORIGINS set to this extension (Test Connection shows how), then click ↻ to list your installed models.',
+    free: true,
+    noKey: true,
+    hostPermissions: [...OLLAMA_HOST_PERMISSIONS],
+    models: [
+      { id: 'llama3.2', name: 'Llama 3.2' },
+      { id: 'qwen3', name: 'Qwen 3' },
+      { id: 'gemma3', name: 'Gemma 3' },
+      { id: 'mistral', name: 'Mistral 7B' },
+    ],
+    defaultModel: 'llama3.2',
+    listModels: fetchOllamaModels,
   },
 };
 
@@ -615,6 +641,26 @@ async function fetchOpenRouterModels(apiKey) {
   try { json = await res.json(); }
   catch { throw new Error('Unexpected response from OpenRouter — use Custom… to enter a model ID manually'); }
   return parseOpenRouterModels(json);
+}
+
+// ─── Ollama ───────────────────────────────────────────────────────
+
+/** Lists the models installed in the local Ollama (GET /api/tags). No key. */
+async function fetchOllamaModels() {
+  const origin = typeof chrome !== 'undefined' && chrome.runtime?.getURL ? chrome.runtime.getURL('').replace(/\/$/, '') : 'chrome-extension://<extension id>';
+  let res;
+  try {
+    res = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { method: 'GET', signal: AbortSignal.timeout(8000) });
+  } catch {
+    throw ollamaListError(undefined, origin);
+  }
+  if (!res.ok) throw ollamaListError(res.status, origin);
+  let json;
+  try { json = await res.json(); }
+  catch { throw new Error('Unexpected response from Ollama — use Custom… to enter a model name'); }
+  const models = parseOllamaModels(json);
+  if (!models.length) throw new Error('Ollama has no models installed. Install one with `ollama pull llama3.2`.');
+  return models;
 }
 
 // ─── Dispatcher ───────────────────────────────────────────────────

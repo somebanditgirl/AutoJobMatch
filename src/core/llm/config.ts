@@ -43,6 +43,7 @@ export const STRUCTURED_MODE: Record<string, StructuredMode> = {
   together: 'json_object',
   deepseek: 'json_object', // JSON mode only
   openrouter: 'prompt', // depends on the routed model
+  ollama: 'schema', // `format` takes a JSON Schema
 };
 
 export function structuredModeFor(provider: string): StructuredMode {

@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
 import { ATS_ORIGINS } from './src/core/sources/atsHosts';
 import { LINKEDIN_ORIGIN } from './src/core/sources/linkedin';
+import { OLLAMA_HOST_PERMISSIONS } from './src/core/llm/ollama';
 
 // P0.1: the service worker is a WXT entrypoint (src/entrypoints/background.ts)
 // that bundles the legacy background.js and everything it imports. The legacy
@@ -64,7 +65,8 @@ export default defineConfig({
     // (Profile → AI Settings → Job sites). See src/core/sources/atsHosts.ts.
     // linkedin.com is requested when the user clicks "Import from LinkedIn"
     // (Hard Rule 6 as amended 2026-12-12; src/core/sources/linkedin.ts).
-    optional_host_permissions: [...ATS_ORIGINS, LINKEDIN_ORIGIN],
+    // Ollama's localhost permissions are requested only when the user picks it (P1.4).
+    optional_host_permissions: [...ATS_ORIGINS, LINKEDIN_ORIGIN, ...OLLAMA_HOST_PERMISSIONS],
     action: {
       default_icon: {
         16: 'icons/icon16.png',

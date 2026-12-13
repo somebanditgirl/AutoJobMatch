@@ -181,7 +181,7 @@ export function createLlmRouter(deps: RouterDeps) {
     };
 
     try {
-      if (!settings.apiKey) throw new LlmError('no_key', ctx);
+      if (!settings.apiKey && !config.noKey) throw new LlmError('no_key', ctx);
       if (deps.meter) await deps.meter.check();
       const schema = toWireSchema(task.schema);
       let messages: readonly ChatMessage[] = args.messages;

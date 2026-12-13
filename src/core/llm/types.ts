@@ -13,7 +13,7 @@ export interface ChatMessage {
  */
 export type Tier = 'fast' | 'reasoning';
 
-export type ApiStyle = 'anthropic' | 'openai' | 'gemini' | 'cohere';
+export type ApiStyle = 'anthropic' | 'openai' | 'gemini' | 'cohere' | 'ollama';
 
 /**
  * How a provider is asked for JSON:
@@ -30,6 +30,8 @@ export interface ProviderConfig {
   endpoint: string;
   defaultModel?: string;
   extraHeaders?: Record<string, string>;
+  /** True for local providers (Ollama) that take no API key. */
+  noKey?: boolean;
 }
 
 /**

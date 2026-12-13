@@ -3,3 +3,5 @@
 import type { ProviderConfig } from './src/core/llm/types';
 
 export declare const PROVIDERS: Record<string, ProviderConfig & { name: string; models: { id: string; name: string }[] }>;
+
+export declare function listProviderModels(providerId: string, apiKey: string): Promise<{ id: string; name: string }[]>;
