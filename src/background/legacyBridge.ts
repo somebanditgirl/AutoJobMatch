@@ -84,10 +84,20 @@ import { llm, usage } from './llm/llm';
 import type { RunArgs } from './llm/router';
 import type { Budget, UsageReport } from './llm/usage';
 import { PRICES_AS_OF } from '../core/llm/pricing';
+import { OLLAMA_HOST_PERMISSIONS, ollamaError } from '../core/llm/ollama';
 import type { z } from 'zod';
 
-export function runLlm<S extends z.ZodType>(args: RunArgs<S>) {
-  return llm.run(args);
+export async function runLlm<S extends z.ZodType>(args: RunArgs<S>) {
+  if (args.config.apiStyle !== 'ollama') return llm.run(args);
+  // Local models: the localhost permission is optional and asked for in AI Settings.
+  if (!(await chrome.permissions.contains({ origins: [...OLLAMA_HOST_PERMISSIONS] }))) {
+    throw new Error('AutoJobMatch needs your permission to reach Ollama on this computer. Open AI Settings and click Save Settings or Test Connection to allow it.');
+  }
+  try {
+    return await llm.run(args);
+  } catch (err) {
+    throw ollamaError(err, args.settings.model || args.config.defaultModel || '', chrome.runtime.getURL('').replace(/\/$/, ''));
+  }
 }
 
 /** Today's AI usage and the budget, for AI Settings (extension pages). */

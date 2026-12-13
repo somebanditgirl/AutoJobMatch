@@ -112,6 +112,14 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     action fails with "Daily AI budget reached…" and the provider's dashboard
     shows no new request. Set it back to 5. With a provider that has no known
     price (e.g. Groq), calls show "at an unknown price" and cost $0.
+26. **Ollama (local models)** — install Ollama and pull a small model
+    (`ollama pull llama3.2`). In AI Settings pick **Ollama (local)**: Chrome
+    asks for access to localhost (allow it), and the API key field disappears.
+    Start Ollama normally and click **Test Connection**: it fails with steps
+    to set `OLLAMA_ORIGINS` to this extension's origin. Restart Ollama with
+    that set: ↻ lists your installed models, Test Connection succeeds, and
+    Analyze works on a job page (slower than a cloud model). The usage card
+    counts the calls at $0. Stop Ollama: Test Connection says it can't reach it.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

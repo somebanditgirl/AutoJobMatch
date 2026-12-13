@@ -10,6 +10,7 @@ import {
 } from './anthropicModels';
 import type { ApiStyle, ChatMessage, ProviderConfig, StructuredMode, Tier, Usage } from './types';
 import { TIERS } from './config';
+import { OLLAMA_NUM_CTX } from './ollama';
 
 /** Floor for Anthropic max_tokens, so thinking can't use up a small answer budget. */
 export const ANTHROPIC_MIN_MAX_TOKENS = 4096;
@@ -141,11 +142,25 @@ function cohereRequest(input: WireInput): WireRequest {
   };
 }
 
+function ollamaRequest(input: WireInput): WireRequest {
+  const body: Record<string, unknown> = {
+    model: input.model,
+    messages: input.mode === 'schema' ? input.messages : withSchemaInstruction(input.messages, input.schema),
+    stream: false,
+    options: { temperature: input.temperature, num_predict: input.maxTokens, num_ctx: OLLAMA_NUM_CTX },
+  };
+  if (input.mode === 'schema') body.format = input.schema;
+  else if (input.mode === 'json_object') body.format = 'json';
+  // Local server: no key, no auth header.
+  return { url: input.config.endpoint, headers: { 'Content-Type': 'application/json' }, body, mode: input.mode };
+}
+
 const BUILDERS: Record<ApiStyle, (input: WireInput) => WireRequest> = {
   anthropic: anthropicRequest,
   openai: openaiRequest,
   gemini: geminiRequest,
   cohere: cohereRequest,
+  ollama: ollamaRequest,
 };
 
 export function buildRequest(input: WireInput): WireRequest {
@@ -214,11 +229,19 @@ function readCohere(data: Obj): WireResponse {
   return { text, stop, usage };
 }
 
+function readOllama(data: Obj): WireResponse {
+  // Thinking models put their reasoning in message.thinking; the answer is content.
+  const text = str(obj(data.message).content);
+  const usage = { inputTokens: num(data.prompt_eval_count), outputTokens: num(data.eval_count) };
+  return { text, stop: data.done_reason === 'length' ? 'max_tokens' : 'end', usage };
+}
+
 const READERS: Record<ApiStyle, (data: Obj) => WireResponse> = {
   anthropic: readAnthropic,
   openai: readOpenai,
   gemini: readGemini,
   cohere: readCohere,
+  ollama: readOllama,
 };
 
 export function readResponse(style: ApiStyle, data: unknown): WireResponse {
@@ -231,5 +254,5 @@ export function readResponse(style: ApiStyle, data: unknown): WireResponse {
  */
 export function rejectsStructuredOutput(status: number, body: string): boolean {
   if (status !== 400 && status !== 422) return false;
-  return /response_format|json_schema|json_object|responseJsonSchema|responseMimeType|output_config|structured output/i.test(body);
+  return /response_format|json_schema|json_object|responseJsonSchema|responseMimeType|output_config|structured output|invalid format|json schema/i.test(body);
 }

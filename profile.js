@@ -1326,6 +1326,8 @@ async function refreshKeyHints() {
 function updateKeyField(providerId) {
   const input  = document.getElementById('sApiKey');
   const config = providerData[providerId] || {};
+  // Local providers (Ollama) take no key.
+  document.getElementById('apiKeyGroup').hidden = !!config.noKey;
   const hint   = keyHints[providerId];
   input.placeholder = hint
     ? `Saved key ${hint === 'saved' ? '' : hint + ' '}— type a new key to replace it`
@@ -1338,7 +1340,30 @@ function updateRefreshButton() {
   const refreshBtn = document.getElementById('refreshModelsBtn');
   if (!refreshBtn) return;
   const providerId = document.getElementById('sProvider').value;
-  refreshBtn.disabled = !document.getElementById('sApiKey').value.trim() && !keyHints[providerId];
+  refreshBtn.disabled = !providerData[providerId]?.noKey && !document.getElementById('sApiKey').value.trim() && !keyHints[providerId];
+}
+
+/**
+ * Asks for a provider's optional host permissions (Ollama's localhost access).
+ * Must run inside a click or change handler, before any other await, so
+ * Chrome sees the user gesture. Resolves true when granted (or none needed).
+ */
+async function ensureProviderPermission(providerId) {
+  const origins = providerData[providerId]?.hostPermissions;
+  if (!origins || !origins.length) return true;
+  try {
+    return await chrome.permissions.request({ origins });
+  } catch {
+    return false;
+  }
+}
+
+function showPermissionNeeded(providerId) {
+  const result = document.getElementById('testResult');
+  const name = providerData[providerId]?.name || providerId;
+  result.textContent = `${name} needs access to this computer (localhost). Click Save Settings and allow it when Chrome asks.`;
+  result.className = 'test-result error';
+  result.style.display = 'block';
 }
 
 /**
@@ -1444,10 +1469,14 @@ async function updateProviderUI(providerId, desiredModelId) {
 
 /** Refresh the model list and UI hints whenever the provider selection changes. */
 document.getElementById('sProvider').addEventListener('change', async (e) => {
+  // Ask for Ollama's localhost access right away, while the gesture is fresh.
+  // Declining is fine here; Save Settings asks again.
+  const permission = ensureProviderPermission(e.target.value);
   // A key typed for the previous provider must not be saved under this one.
   document.getElementById('sApiKey').value = '';
   await refreshKeyHints().catch(() => {});
   await updateProviderUI(e.target.value);
+  await permission;
 });
 
 /** Show/hide the Custom… text input when the model dropdown selection changes. */
@@ -1487,7 +1516,12 @@ document.getElementById('refreshModelsBtn').addEventListener('click', async () =
   const providerId  = document.getElementById('sProvider').value;
   const apiKey      = document.getElementById('sApiKey').value.trim();
 
-  if (!apiKey && !keyHints[providerId]) {
+  if (!(await ensureProviderPermission(providerId))) {
+    status.textContent = 'Allow access to this computer to list local models';
+    status.className   = 'refresh-status error';
+    return;
+  }
+  if (!apiKey && !keyHints[providerId] && !providerData[providerId]?.noKey) {
     status.textContent = 'Set an API key first';
     status.className   = 'refresh-status error';
     return;
@@ -1729,6 +1763,12 @@ document.getElementById('saveSettingsBtn').addEventListener('click', async () =>
  * Called both from the save button and pre-emptively before a connection test.
  */
 async function saveSettings() {
+  // First await, so the click still counts as a user gesture for the prompt.
+  const providerForPermission = document.getElementById('sProvider').value;
+  if (!(await ensureProviderPermission(providerForPermission))) {
+    showPermissionNeeded(providerForPermission);
+    return;
+  }
   const modelSelect = document.getElementById('sModel');
   const customInput = document.getElementById('sModelCustom');
   const model = (modelSelect.value === '__custom__')
