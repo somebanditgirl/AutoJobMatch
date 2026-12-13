@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
 import { ATS_ORIGINS } from './src/core/sources/atsHosts';
+import { LINKEDIN_ORIGIN } from './src/core/sources/linkedin';
 
 // P0.1: the service worker is a WXT entrypoint (src/entrypoints/background.ts)
 // that bundles the legacy background.js and everything it imports. The legacy
@@ -61,7 +62,9 @@ export default defineConfig({
     ],
     // ATS job sites, requested one by one when the user opts in
     // (Profile → AI Settings → Job sites). See src/core/sources/atsHosts.ts.
-    optional_host_permissions: [...ATS_ORIGINS],
+    // linkedin.com is requested when the user clicks "Import from LinkedIn"
+    // (Hard Rule 6 as amended 2026-12-12; src/core/sources/linkedin.ts).
+    optional_host_permissions: [...ATS_ORIGINS, LINKEDIN_ORIGIN],
     action: {
       default_icon: {
         16: 'icons/icon16.png',

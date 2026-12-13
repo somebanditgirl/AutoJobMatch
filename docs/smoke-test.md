@@ -66,6 +66,14 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     up and down; the page behind it does not move, even at the panel's top
     or bottom. Over the Q&A preview list or cover letter, the inner box
     scrolls first, then the panel. Ctrl+wheel still zooms the page.
+20. **LinkedIn import** — signed in to LinkedIn in this browser, open
+    Profile → LinkedIn Profile → **Import from LinkedIn** and accept
+    Chrome's linkedin.com prompt. A background tab opens and closes on its
+    own; within about a minute the card shows your name and counts. Click
+    **Load into resume slot** on an empty slot: it fills and is renamed
+    "LinkedIn". Q&A suggestions now list LinkedIn as a source; untick
+    **Use for Q&A suggestions** and they don't. Sign out of LinkedIn and
+    import again: it fails with "Sign in to LinkedIn…" and leaves no tab.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

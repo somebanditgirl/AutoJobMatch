@@ -51,6 +51,10 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('GET_RAW_RESUME') }),
   z.object({ type: z.literal('GET_QA_LIST') }),
   z.object({ type: z.literal('SAVE_QA_LIST'), qaList: z.array(blob).max(200) }),
+  z.object({ type: z.literal('IMPORT_LINKEDIN_PROFILE') }),
+  z.object({ type: z.literal('GET_LINKEDIN_PROFILE') }),
+  z.object({ type: z.literal('DELETE_LINKEDIN_PROFILE') }),
+  z.object({ type: z.literal('SET_LINKEDIN_SOURCE'), enabled: z.boolean() }),
   z.object({
     type: z.literal('SUGGEST_QA_ANSWERS'),
     questions: z
