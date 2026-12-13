@@ -53,6 +53,13 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     Greenhouse and accept Chrome's prompt. Open a `*.greenhouse.io` job page:
     the ★ button appears without clicking the toolbar icon. Turn Greenhouse
     off, reload: it no longer appears.
+18. **Q&A suggestions** — with a resume uploaded and an API key set, open
+    Q&A, load the common questions, and click **Suggest answers from my
+    data**. Name, contact and link questions show "From Resume …"
+    suggestions; some free-text questions may show "AI suggestion …". Work
+    authorization, salary, demographics, background and relocation questions
+    show nothing. Before accepting, run AutoFill on a form: suggested values
+    are not used. Accept all, save, and AutoFill uses them.
 
 ## Per-site sanity checks (do at least one of each per batch)
 
