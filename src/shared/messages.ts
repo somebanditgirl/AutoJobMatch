@@ -163,6 +163,9 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('EXPORT_DEBUG_LOG') }),
   z.object({ type: z.literal('CLEAR_DEBUG_LOG') }),
   z.object({ type: z.literal('GET_STATS_DATA') }),
+  // AI usage and the daily budget (P1.4).
+  z.object({ type: z.literal('GET_LLM_USAGE') }),
+  z.object({ type: z.literal('SAVE_LLM_BUDGET'), dailyUsd: z.number().min(0.1).max(1_000) }),
 
   // ── Navigation and tab relays ──────────────────────────────────────────
   z.object({ type: z.literal('OPEN_PROFILE_TAB'), hash: z.string().regex(/^[a-z0-9-]{0,40}$/i).nullish() }),

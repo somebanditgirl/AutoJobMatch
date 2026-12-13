@@ -21,6 +21,7 @@ import { issuePaths, parseModelJson, toWireSchema } from '../../core/llm/schema'
 import type { ChatMessage, LlmResult, LlmTask, ProviderConfig, StructuredMode, Usage } from '../../core/llm/types';
 import { buildRequest, readResponse, rejectsStructuredOutput, type WireResponse } from '../../core/llm/wire';
 import type { Logger } from '../../shared/logger';
+import type { UsageEntry } from './usage';
 
 export interface RouterDeps {
   fetch: (url: string, init: RequestInit) => Promise<Response>;
@@ -28,6 +29,15 @@ export interface RouterDeps {
   now: () => number;
   random: () => number;
   log: Logger;
+  /** Usage metering and the daily budget (usage.ts). Omit to skip both. */
+  meter?: Meter;
+}
+
+export interface Meter {
+  /** Throws LlmError('budget') when today's budget is spent. */
+  check(): Promise<void>;
+  /** Records one call's usage; resolves with its USD cost, or null when unpriced. */
+  record(entry: UsageEntry): Promise<number | null>;
 }
 
 export interface CallSettings {
@@ -43,6 +53,8 @@ export interface RunArgs<S extends z.ZodType> {
   config: ProviderConfig;
   /** Cancels the whole call, including retries. */
   signal?: AbortSignal;
+  /** The job page the call is for (normalized URL), for per-job cost. */
+  job?: string;
 }
 
 /** Longest model reply echoed back in a repair request. */
@@ -51,6 +63,8 @@ const REPAIR_ECHO_MAX = 8_000;
 interface CallState {
   mode: StructuredMode;
   requests: number;
+  /** Replies read (each may have billed tokens). */
+  responses: number;
   usage: Usage;
 }
 
@@ -148,17 +162,32 @@ export function createLlmRouter(deps: RouterDeps) {
     const started = deps.now();
     const model = modelForTier(task.tier, settings.model, config.defaultModel);
     const ctx: LlmErrorContext = { task: `${task.id}@${String(task.promptVersion)}`, provider: settings.provider, model };
-    const state: CallState = { mode: structuredModeFor(settings.provider), requests: 0, usage: { inputTokens: 0, outputTokens: 0 } };
+    const state: CallState = { mode: structuredModeFor(settings.provider), requests: 0, responses: 0, usage: { inputTokens: 0, outputTokens: 0 } };
     let repaired = false;
+    let usd: number | null | undefined;
 
-    const summary = () => ({ ...ctx, tier: task.tier, mode: state.mode, requests: state.requests, repaired, ...state.usage, ms: deps.now() - started });
+    const summary = () => ({ ...ctx, tier: task.tier, mode: state.mode, requests: state.requests, repaired, ...state.usage, usd, ms: deps.now() - started });
+
+    // Bills whatever the provider charged for, whether the call succeeded or not.
+    let metered = false;
+    const meterUsage = async () => {
+      if (!deps.meter || state.responses === 0 || metered) return;
+      metered = true;
+      try {
+        usd = await deps.meter.record({ task: task.id, provider: settings.provider, model, usage: { ...state.usage }, job: args.job });
+      } catch (err) {
+        log.warn('usage not recorded', { ...ctx, error: err });
+      }
+    };
 
     try {
       if (!settings.apiKey) throw new LlmError('no_key', ctx);
+      if (deps.meter) await deps.meter.check();
       const schema = toWireSchema(task.schema);
       let messages: readonly ChatMessage[] = args.messages;
       for (let pass = 0; pass < 2; pass++) {
         const res = await send(args, model, schema, messages, state, ctx);
+        state.responses++;
         state.usage.inputTokens += res.usage.inputTokens;
         state.usage.outputTokens += res.usage.outputTokens;
         if (res.stop === 'refusal') throw new LlmError('refusal', ctx);
@@ -167,6 +196,7 @@ export function createLlmRouter(deps: RouterDeps) {
         try {
           const parsed = task.schema.safeParse(parseModelJson(res.text));
           if (parsed.success) {
+            await meterUsage();
             const result: LlmResult<z.output<S>> = {
               data: parsed.data,
               task: task.id,
@@ -176,6 +206,7 @@ export function createLlmRouter(deps: RouterDeps) {
               usage: { ...state.usage },
               requests: state.requests,
               repaired,
+              usd: usd ?? null,
               ms: deps.now() - started,
             };
             log.info('llm call', summary());
@@ -201,6 +232,7 @@ export function createLlmRouter(deps: RouterDeps) {
       }
       throw new LlmError('invalid_output', ctx);
     } catch (err) {
+      await meterUsage();
       const e = err instanceof LlmError ? { kind: err.kind, status: err.status, issues: err.context.issues } : { error: err };
       log.warn('llm call failed', { ...summary(), ...e });
       throw err;

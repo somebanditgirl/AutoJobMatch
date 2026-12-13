@@ -221,6 +221,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     // Refresh data-heavy tabs every time they become visible
     if (tab.dataset.tab === 'applied') loadAppliedJobs();
     if (tab.dataset.tab === 'stats') renderStats();
+    if (tab.dataset.tab === 'settings') loadLlmUsage();
   });
 });
 
@@ -1620,6 +1621,62 @@ document.getElementById('testConnBtn').addEventListener('click', async () => {
     resultEl.textContent = 'Connection failed: ' + err.message;
     resultEl.className   = 'test-result error';
   }
+  loadLlmUsage();
+});
+
+// ─── AI usage and budget (P1.4) ───────────────────────────────────────────────
+// The worker meters every AI call. Text only (Hard Rule 9).
+
+const TASK_LABELS = {
+  analyze_job: 'Job analysis', autofill: 'AutoFill', match_dropdown: 'Dropdown matching',
+  cover_letter: 'Cover letters', rewrite_bullets: 'Bullet rewrites', rewrite_bullet: 'Single bullet rewrites',
+  custom_bullet: 'Custom bullets', parse_resume: 'Resume parsing', qa_suggest: 'Q&A suggestions',
+  test_connection: 'Connection tests',
+};
+const usd = (n) => '$' + (n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2));
+const tokens = (t) => (t.inputTokens + t.outputTokens).toLocaleString();
+
+function renderLlmUsage(report) {
+  const { today, budget } = report;
+  const calls = today.calls === 1 ? '1 call' : `${today.calls} calls`;
+  document.getElementById('llmUsageSummary').textContent =
+    `Today: ${usd(today.usd)} of ${usd(budget.dailyUsd)} · ${calls} · ${tokens(today)} tokens` +
+    (today.unpricedCalls ? ` (${today.unpricedCalls} at an unknown price)` : '');
+  const list = document.getElementById('llmUsageByTask');
+  list.replaceChildren(...Object.entries(today.byTask)
+    .sort((a, b) => b[1].usd - a[1].usd || b[1].calls - a[1].calls)
+    .map(([task, t]) => {
+      const li = document.createElement('li');
+      li.textContent = `${TASK_LABELS[task] || task}: ${usd(t.usd)} · ${t.calls} · ${tokens(t)} tokens`;
+      return li;
+    }));
+  document.getElementById('dailyBudgetInput').value = String(budget.dailyUsd);
+}
+
+async function loadLlmUsage() {
+  try {
+    renderLlmUsage(await sendMessage({ type: 'GET_LLM_USAGE' }));
+  } catch (err) {
+    document.getElementById('llmUsageSummary').textContent = 'Could not load usage: ' + err.message;
+  }
+}
+
+document.getElementById('saveBudgetBtn').addEventListener('click', async () => {
+  const status = document.getElementById('budgetStatus');
+  const value = Number(document.getElementById('dailyBudgetInput').value);
+  if (!Number.isFinite(value) || value < 0.1 || value > 1000) {
+    status.textContent = 'Enter an amount from $0.10 to $1,000.';
+    status.className = 'refresh-status error';
+    return;
+  }
+  try {
+    renderLlmUsage(await sendMessage({ type: 'SAVE_LLM_BUDGET', dailyUsd: Math.round(value * 100) / 100 }));
+    status.textContent = 'Saved.';
+    status.className = 'refresh-status success';
+  } catch (err) {
+    status.textContent = 'Could not save: ' + err.message;
+    status.className = 'refresh-status error';
+  }
 });
 
 // ─── Debug log (P1.5) ─────────────────────────────────────────────────────────
@@ -2357,6 +2414,7 @@ function handleHash() {
     // Lazy-load data for tabs that fetch it on demand
     if (hash === 'applied') loadAppliedJobs();
     if (hash === 'stats')   renderStats();
+    if (hash === 'settings') loadLlmUsage();
   }
 }
 

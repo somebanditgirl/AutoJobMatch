@@ -646,6 +646,12 @@
     .ats-site { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; font-weight: 400; cursor: pointer; }
     .ats-site input { width: auto; margin: 0; }
     .ats-site-name { font-weight: 600; min-width: 130px; }
+    /* AI usage and budget */
+    .usage-summary { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .usage-tasks { list-style: none; padding: 0; margin: 0 0 12px; font-size: 12px; color: var(--jm-text-secondary); }
+    .usage-tasks li { padding: 2px 0; }
+    .budget-row { display: flex; align-items: center; gap: 8px; }
+    .budget-row input { width: 110px; margin: 0; }
     .ats-site-hosts { font-size: 12px; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   </style>
 </head>
@@ -911,6 +917,24 @@
           access to each one, and you can turn it off at any time.
         </p>
         <div id="atsSites"></div>
+      </div>
+
+      <div class="card">
+        <h2>AI usage and budget</h2>
+        <p class="ats-sites-intro">
+          AutoJobMatch counts the tokens each AI call uses and estimates what it
+          cost. When today's spend reaches your daily limit, AI features pause
+          until midnight. Models without a known price count as $0, so check
+          your provider's dashboard for those.
+        </p>
+        <div class="usage-summary" id="llmUsageSummary" aria-live="polite"></div>
+        <ul class="usage-tasks" id="llmUsageByTask"></ul>
+        <div class="budget-row">
+          <label for="dailyBudgetInput" class="li-inline-label">Daily limit (USD)</label>
+          <input type="number" id="dailyBudgetInput" min="0.1" max="1000" step="0.5" value="5">
+          <button class="btn btn-secondary btn-sm" id="saveBudgetBtn">Save limit</button>
+        </div>
+        <span class="refresh-status" id="budgetStatus"></span>
       </div>
 
       <div class="card">
