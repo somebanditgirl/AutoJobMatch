@@ -5,6 +5,7 @@ export const CONTENT_JS = [
   'lib/urlKey.js',
   'lib/fieldFilter.js',
   'lib/visaPhrases.js',
+  'lib/panelWheel.js',
   'directFill.js',
   'content.js',
 ] as const;

@@ -449,6 +449,10 @@
     `;
     shadowRoot.appendChild(panel);
 
+    // Scroll the panel with the mouse wheel ourselves: many job sites cancel
+    // wheel events page-wide, which would otherwise freeze the panel.
+    if (typeof JMPanelWheel !== 'undefined') JMPanelWheel.attach(panel);
+
     // Wire up event listeners inside shadow DOM
     wireEvents(panel);
 
@@ -640,6 +644,7 @@
       .jm-body {
         flex: 1;
         overflow-y: auto;
+        overscroll-behavior: contain;
         padding: 20px;
       }
 
