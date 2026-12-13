@@ -107,16 +107,16 @@ import {
   H1B_CACHE_MAX,
 } from './lib/h1bCache.mjs';
 
-// Migration helper to add the `keys` field for per-provider API key memory.
-import { migrateAiSettings } from './lib/aiSettingsMigration.mjs';
-
-// Typed modules from src/ (P0.3): message admission control and the
-// IndexedDB-backed settings store that keeps API keys out of
-// chrome.storage.local, where content scripts could read them.
+// Typed modules from src/: message admission control (P0.3) and the split
+// AI settings / service-worker-only credentials stores (P1.2) that keep API
+// keys out of chrome.storage.local and out of message payloads.
 import {
   admit,
+  clearAiKeys,
   contentProfile,
-  getStoredAiSettings,
+  getAiSettings,
+  getAiSettingsView,
+  getProviderKey,
   putAiSettings,
   rejectionError,
 } from './src/background/legacyBridge';
@@ -137,25 +137,27 @@ import {
  * AI handlers from having to handle partial objects.
  *
  * @async
- * @returns {Promise<{provider: string, apiKey: string, model: string, temperature: number, keys: Object<string, string>}>}
- *   The stored aiSettings object, or a default object if none exists.
+ * @returns {Promise<{provider: string, apiKey: string, model: string, temperature: number}>}
+ *   The active provider's settings and key, or defaults if none are saved.
+ *   Only this worker sees the key; pages get getSettingsView().
  */
 async function getSettings() {
-  // Settings (with API keys) live in an IndexedDB store only this worker
-  // opens; the first read moves any legacy chrome.storage.local copy there.
-  const migrated = migrateAiSettings(await getStoredAiSettings());
-  if (migrated && migrated.provider === 'anthropic') {
-    // A saved model the API has retired would 404 on every call. Swap in the
-    // current default at read time; the next Save in Settings persists it.
-    return { ...migrated, model: normalizeAnthropicModel(migrated.model) };
-  }
-  return migrated || {
-    provider: DEFAULT_PROVIDER,
-    apiKey: '',
-    model: DEFAULT_MODEL,
-    temperature: DEFAULT_TEMPERATURE,
-    keys: {},
-  };
+  return withCurrentModel(await getAiSettings(AI_DEFAULTS));
+}
+
+/** Settings for extension pages: key hints, never keys (Hard Rule 7). */
+async function getSettingsView() {
+  return withCurrentModel(await getAiSettingsView(AI_DEFAULTS));
+}
+
+const AI_DEFAULTS = { provider: DEFAULT_PROVIDER, model: DEFAULT_MODEL, temperature: DEFAULT_TEMPERATURE };
+
+// A saved model the API has retired would 404 on every call. Swap in the
+// current default at read time; the next Save in Settings persists it.
+function withCurrentModel(settings) {
+  return settings.provider === 'anthropic'
+    ? { ...settings, model: normalizeAnthropicModel(settings.model) }
+    : settings;
 }
 
 /**
@@ -1156,20 +1158,22 @@ async function handleBuildCoverLetterFile(msg) {
  * responses if the user changed providers mid-fetch.
  *
  * Input message shape:
- *   { provider: string, apiKey: string }
+ *   { provider: string, apiKey?: string }  (apiKey omitted → the saved key)
  *
  * Output: { models: [{id, name}], fetchedAt: ISO string, providerId: string }
  */
 async function handleListModels(msg) {
-  const { provider, apiKey } = msg;
+  const { provider } = msg;
   if (!provider || typeof provider !== 'string') {
     throw new Error('Provider id is required');
   }
-  if (!apiKey || !apiKey.trim()) {
+  // A key typed into the form (not saved yet) wins; otherwise use the saved one.
+  const apiKey = (msg.apiKey || '').trim() || (await getProviderKey(provider)) || '';
+  if (!apiKey) {
     throw new Error('API key is required to refresh models');
   }
 
-  const models = await listProviderModels(provider, apiKey.trim());
+  const models = await listProviderModels(provider, apiKey);
   const fetchedAt = new Date().toISOString();
 
   // Read-modify-write of `aiModels` is not atomic — if two refresh clicks
@@ -1226,11 +1230,16 @@ const handlers = {
     context === 'content_script' ? contentProfile(await getProfile()) : getProfile(),
 
   'SAVE_SETTINGS': async (msg) => {
-    await putAiSettings(msg.settings);
+    await putAiSettings(AI_DEFAULTS, msg.settings);
     return { success: true };
   },
 
-  'GET_SETTINGS': (msg) => getSettings(),
+  'GET_SETTINGS': (msg) => getSettingsView(),
+
+  'CLEAR_API_KEYS': async () => {
+    await clearAiKeys(AI_DEFAULTS);
+    return { success: true };
+  },
 
   'SAVE_QA_LIST': async (msg) => {
     if (msg.qaList && msg.qaList.length > 200) {

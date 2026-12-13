@@ -54,6 +54,18 @@ export default tseslint.config(
     files: ['wxt.config.ts'],
     languageOptions: { globals: { ...globals.node } },
   },
+  // Secrets are read only in the service worker (AGENTS Hard Rule 7, P1.2).
+  // credentials.ts also checks at runtime; this catches it at review time.
+  {
+    files: ['src/**/*.ts', 'profile.js', 'content.js', 'directFill.js', 'lib/*.js'],
+    ignores: ['src/background/**', 'src/entrypoints/background.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/background/secrets/**', '**/background/settings/**'], message: 'Secrets are service-worker-only (AGENTS Hard Rule 7).' }] },
+      ],
+    },
+  },
 
   // Legacy service worker and the modules it imports (bundled by WXT)
   {

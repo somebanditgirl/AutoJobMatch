@@ -33,9 +33,21 @@ const jobRecord = z.looseObject({
 export const messageSchema = z.discriminatedUnion('type', [
   // ── Settings and connection (extension pages only) ─────────────────────
   z.object({ type: z.literal('TEST_CONNECTION') }),
-  z.object({ type: z.literal('LIST_MODELS'), provider: short, apiKey: short }),
+  // apiKey is a key typed into the form but not saved yet; omitted → the saved key.
+  z.object({ type: z.literal('LIST_MODELS'), provider: short, apiKey: short.optional() }),
+  // Returns settings with key hints only; keys never leave the worker (P1.2).
   z.object({ type: z.literal('GET_SETTINGS') }),
-  z.object({ type: z.literal('SAVE_SETTINGS'), settings: blob }),
+  z.object({
+    type: z.literal('SAVE_SETTINGS'),
+    settings: z.object({
+      provider: z.string().min(1).max(100),
+      model: z.string().max(300),
+      temperature: z.number().min(0).max(2),
+      // A newly typed key for `provider`; omitted or empty keeps the saved one.
+      apiKey: z.string().max(10_000).optional(),
+    }),
+  }),
+  z.object({ type: z.literal('CLEAR_API_KEYS') }),
   z.object({ type: z.literal('GET_PROVIDERS') }),
 
   // ── Profile, resume and Q&A ────────────────────────────────────────────

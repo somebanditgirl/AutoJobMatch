@@ -40,10 +40,17 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     context dropdown has no AutoJobMatch content-script context: nothing is
     injected until you click the toolbar icon.
 15. **Settings survive an upgrade** — with an API key saved in v1.0.7 (or an
-    earlier build of this repo), load the new build. Profile → AI Settings
-    still shows the key, and Analyze still works. In the service worker's
-    DevTools console, `await chrome.storage.local.get('aiSettings')` returns
-    `{}` (the key now lives in IndexedDB).
+    earlier build of this repo), load the new build. In Profile → AI
+    Settings, the key field is empty and its placeholder reads "Saved key
+    …abcd" (the key's last four characters); Analyze still works. In the
+    service worker's DevTools console,
+    `await chrome.storage.local.get('aiSettings')` returns `{}` (keys now
+    live in the service-worker-only secrets store). Save without typing a
+    key: the key is kept. Switch provider: the field stays empty and shows
+    that provider's hint, if any. **↻** refreshes models with the saved key.
+    In the settings page's console,
+    `await chrome.runtime.sendMessage({type: 'GET_SETTINGS'})` shows
+    `keyHints`, never a key.
 16. **Content scripts can't read settings** — on any job page, click the
     toolbar icon, open DevTools,
     pick the extension's content-script context in the console's context
