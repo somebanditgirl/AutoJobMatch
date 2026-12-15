@@ -73,6 +73,8 @@ export const messageSchema = z.discriminatedUnion('type', [
     // ~15 MB of base64; chrome.storage.local holds 10 MB in total anyway.
     rawResumeBase64: z.string().max(20_000_000).nullable(),
     fileType: short.nullish(),
+    /** The slot the file belongs to; defaults to the active slot. */
+    slot: z.number().int().min(0).max(2).optional(),
   }),
   z.object({ type: z.literal('GET_RAW_RESUME') }),
   z.object({ type: z.literal('GET_QA_LIST') }),

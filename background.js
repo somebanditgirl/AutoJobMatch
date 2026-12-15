@@ -789,7 +789,8 @@ async function handleGenerateTailoredResume(rewrittenBullets, missingSkills, cus
   const profile = await getProfile();
   if (!profile) throw new Error('No resume profile found. Upload your resume first.');
 
-  const raw = await (await store()).rawResume.get();
+  // The active resume's own file, never another resume's (userData fileFor).
+  const raw = await (await store()).rawResume.active();
   const rawResumeBase64 = raw.base64;
   const resumeFileType = raw.fileType;
   if (!rawResumeBase64 || resumeFileType !== 'docx') {
@@ -1338,16 +1339,17 @@ const handlers = {
     return (await store()).nextResumeNumber();
   },
 
-  // The file belongs to the active slot: uploads always go to it.
+  // Uploads go to the active slot. A null file with no type clears the slot's file.
   'SAVE_RAW_RESUME': async (msg) => {
     const s = await store();
-    const { active } = await s.slots.get();
-    await s.rawResume.set({ base64: msg.rawResumeBase64, fileType: msg.fileType ?? null, slot: active });
+    const slot = msg.slot ?? (await s.slots.get()).active;
+    const file = msg.rawResumeBase64 === null && !msg.fileType ? null : { base64: msg.rawResumeBase64, fileType: msg.fileType ?? null };
+    await s.rawResume.setForSlot(slot, file);
     return { success: true };
   },
 
   'GET_RAW_RESUME': async () => {
-    const data = await (await store()).rawResume.get();
+    const data = await (await store()).rawResume.active();
     return { rawResumeBase64: data.base64 || null, fileType: data.fileType || null };
   },
 

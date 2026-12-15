@@ -2365,6 +2365,8 @@ document.getElementById('liLoadSlotBtn').addEventListener('click', async () => {
     showResumeLoaded('LinkedIn profile');
   }
   await persistSlots();
+  // The slot's old DOCX no longer matches its profile: tailoring mustn't edit it.
+  await sendMessage({ type: 'SAVE_RAW_RESUME', rawResumeBase64: null, fileType: null, slot });
   updateSlotButtons();
   renderLinkedInCard();
   showToast(`LinkedIn profile loaded into ${slotNames[slot]}.`);

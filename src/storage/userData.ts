@@ -30,16 +30,56 @@ const slotsSchema = z.object({
 });
 export type ResumeSlots = z.infer<typeof slotsSchema>;
 
-const rawResumeSchema = z.object({
+/** One uploaded resume file. base64 is null for a PDF (only its text is kept). */
+const resumeFileSchema = z.object({
   base64: z.string().nullable(),
   fileType: z.string().max(200).nullable(),
-  /**
-   * The slot the file was uploaded to. Absent on records written before
-   * resumes could be deleted; those count as the active slot's file.
-   */
-  slot: z.number().int().min(0).max(SLOT_COUNT - 1).optional(),
 });
-export type RawResume = z.infer<typeof rawResumeSchema>;
+export type RawResume = z.infer<typeof resumeFileSchema>;
+
+/**
+ * v2: one file per slot. `unassigned` is a file saved before files were
+ * stored per slot, so which resume it belongs to isn't known (see fileFor).
+ */
+const resumeFilesSchema = z.object({
+  files: z.array(resumeFileSchema.nullable()).length(SLOT_COUNT),
+  unassigned: resumeFileSchema.nullable(),
+});
+export type ResumeFiles = z.infer<typeof resumeFilesSchema>;
+
+const NO_FILE: RawResume = { base64: null, fileType: null };
+const noFiles = (): ResumeFiles => ({ files: [null, null, null], unassigned: null });
+
+/** v1 held one file, with the slot it was uploaded to when known. */
+function rawResumeV1toV2(value: unknown): ResumeFiles {
+  const v = (value ?? {}) as { base64?: unknown; fileType?: unknown; slot?: unknown };
+  const file: RawResume = {
+    base64: typeof v.base64 === 'string' ? v.base64 : null,
+    fileType: typeof v.fileType === 'string' ? v.fileType : null,
+  };
+  const out = noFiles();
+  if (typeof v.slot === 'number' && Number.isInteger(v.slot) && v.slot >= 0 && v.slot < SLOT_COUNT) out.files[v.slot] = file;
+  else out.unassigned = file;
+  return out;
+}
+
+/**
+ * The file for the active resume. A slot's own file always wins. A file
+ * saved before files were per slot is used only when it can only belong to
+ * the active resume: it's the only resume, or the only one uploaded as a
+ * DOCX. Otherwise there is no file, and tailoring asks for an upload rather
+ * than editing another resume's document.
+ */
+export function fileFor(state: ResumeSlots, files: ResumeFiles): RawResume {
+  const own = files.files[state.active];
+  if (own) return own;
+  const u = files.unassigned;
+  if (!u || !state.slots[state.active]) return NO_FILE;
+  const filled = state.slots.flatMap((p, i) => (p ? [i] : []));
+  const docx = state.slots.flatMap((p, i) => (p?.resumeFileType === 'docx' ? [i] : []));
+  const only = (list: number[]) => list.length === 1 && list[0] === state.active;
+  return only(filled) || only(docx) ? u : NO_FILE;
+}
 
 const analysisSchema = z.object({ key: z.string().min(1), data: loose, updatedAt: z.number() });
 const noteSchema = z.object({ key: z.string().min(1), text: z.string().max(100_000), updatedAt: z.number() });
@@ -51,7 +91,7 @@ export const RECORDS = {
   qaList: defineRecord({ name: 'qaList', version: 1, schema: z.array(loose).max(200) }),
   appliedJobs: defineRecord({ name: 'appliedJobs', version: 1, schema: z.array(loose) }),
   savedJobs: defineRecord({ name: 'savedJobs', version: 1, schema: z.array(loose) }),
-  rawResume: defineRecord({ name: 'rawResume', version: 1, schema: rawResumeSchema }),
+  rawResume: defineRecord({ name: 'rawResume', version: 2, schema: resumeFilesSchema, migrations: { 2: rawResumeV1toV2 } }),
   h1bCache: defineRecord({ name: 'h1bCache', version: 1, schema: z.record(z.string(), z.unknown()) }),
   aiModels: defineRecord({ name: 'aiModels', version: 1, schema: z.record(z.string(), z.unknown()) }),
   tailoredResumeCounter: defineRecord({ name: 'tailoredResumeCounter', version: 1, schema: z.number().int().min(0) }),
@@ -111,8 +151,8 @@ export function userData(db: Database) {
         });
       },
       /**
-       * Deletes the resume in `slot`: its profile, its custom name, and the
-       * stored file if it belongs to that slot. If the slot was active,
+       * Deletes the resume in `slot`: its profile, its custom name, and its
+       * file (plus an unassigned file, if the slot was active). If it was active,
        * another slot with a profile becomes active. Resolves with the new state.
        */
       deleteResume: async (slot: number): Promise<ResumeSlots> => {
@@ -130,9 +170,12 @@ export function userData(db: Database) {
         const allEmpty = next.slots.every((p) => !p);
         // Returning undefined deletes the record, file bytes and all.
         await raw.update((cur) => {
-          if (!cur) return undefined;
-          const owned = cur.slot === undefined ? wasActive : cur.slot === slot;
-          return owned || allEmpty ? undefined : cur;
+          if (!cur || allEmpty) return undefined;
+          const next: ResumeFiles = {
+            files: cur.files.map((f, i) => (i === slot ? null : f)),
+            unassigned: wasActive ? null : cur.unassigned,
+          };
+          return next.files.some(Boolean) || next.unassigned ? next : undefined;
         });
         return next;
       },
@@ -149,8 +192,20 @@ export function userData(db: Database) {
     appliedJobs: list('appliedJobs'),
     savedJobs: list('savedJobs'),
     rawResume: {
-      get: async (): Promise<RawResume> => (await raw.get()) ?? { base64: null, fileType: null },
-      set: (value: RawResume) => raw.set(value),
+      /** Every stored file, per slot. */
+      all: async (): Promise<ResumeFiles> => (await raw.get()) ?? noFiles(),
+      /** The active resume's file (fileFor), or no file. */
+      active: async (): Promise<RawResume> => fileFor((await slots.get()) ?? emptySlots(), (await raw.get()) ?? noFiles()),
+      /**
+       * Stores `file` as `slot`'s file (null removes it). Any unassigned file
+       * goes: a new upload used to overwrite it.
+       */
+      setForSlot: async (slot: number, file: RawResume | null): Promise<void> => {
+        await raw.update((cur) => {
+          const files = (cur ?? noFiles()).files.map((f, i) => (i === slot ? file : f));
+          return files.some(Boolean) ? { files, unassigned: null } : undefined;
+        });
+      },
     },
     h1bCache: {
       get: async () => (await kv('h1bCache', RECORDS.h1bCache).get()) ?? {},
