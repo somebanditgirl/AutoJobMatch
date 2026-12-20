@@ -3,11 +3,14 @@
   "compilerOptions": {
     "types": [
       "chrome"
-    ]
+    ],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
   },
   "include": [
     "src",
     "tests/**/*.ts",
+    "tests/**/*.tsx",
     "wxt.config.ts",
     ".wxt/wxt.d.ts"
   ]

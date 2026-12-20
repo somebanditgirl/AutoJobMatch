@@ -1,0 +1,257 @@
+/* Web app shell and shared components. Colours come from tokens.css only. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--jm-font);
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--jm-page-bg);
+  color: var(--jm-text);
+}
+
+a {
+  color: var(--jm-primary);
+}
+
+a:hover {
+  color: var(--jm-primary-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--jm-focus);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--jm-space-2);
+  top: -40px;
+  padding: var(--jm-space-2) var(--jm-space-3);
+  background: var(--jm-bg);
+  border-radius: var(--jm-radius-sm);
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: var(--jm-space-2);
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────── */
+.shell {
+  display: grid;
+  grid-template-columns: var(--jm-sidebar-width) 1fr;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+
+.topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jm-space-4);
+  padding: var(--jm-space-3) var(--jm-space-5);
+  background: var(--jm-header-bg);
+  color: #ffffff;
+}
+
+.brand {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sidebar {
+  background: var(--jm-bg);
+  border-right: 1px solid var(--jm-border);
+  padding: var(--jm-space-4) var(--jm-space-2);
+}
+
+.nav {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav a {
+  display: block;
+  padding: var(--jm-space-2) var(--jm-space-3);
+  border-radius: var(--jm-radius-sm);
+  color: var(--jm-text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.nav a:hover {
+  background: var(--jm-hover-bg);
+  color: var(--jm-text);
+}
+
+.nav a[aria-current='page'] {
+  background: var(--jm-tag-bg);
+  color: var(--jm-tag-text);
+  font-weight: 600;
+}
+
+.main {
+  padding: var(--jm-space-5) var(--jm-space-6);
+  max-width: 960px;
+  width: 100%;
+}
+
+.main h2 {
+  margin: 0 0 var(--jm-space-2);
+  font-size: 22px;
+}
+
+.main h2:focus {
+  outline: none;
+}
+
+.lead {
+  margin: 0 0 var(--jm-space-5);
+  color: var(--jm-text-secondary);
+  font-size: 15px;
+}
+
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--jm-border);
+  }
+
+  .nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .main {
+    padding: var(--jm-space-4);
+  }
+}
+
+/* ── Components ─────────────────────────────────────────────────────── */
+.card {
+  background: var(--jm-bg);
+  border: 1px solid var(--jm-border);
+  border-radius: var(--jm-radius);
+  padding: var(--jm-space-4) var(--jm-space-5);
+  margin-bottom: var(--jm-space-4);
+}
+
+.card h3 {
+  margin: 0 0 var(--jm-space-2);
+  font-size: 15px;
+}
+
+.card p {
+  margin: 0 0 var(--jm-space-3);
+}
+
+.card p:last-child {
+  margin-bottom: 0;
+}
+
+.muted {
+  color: var(--jm-text-muted);
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px var(--jm-space-2);
+  border-radius: 999px;
+  background: var(--jm-tag-bg);
+  color: var(--jm-tag-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.btn {
+  display: inline-block;
+  padding: var(--jm-space-2) var(--jm-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--jm-radius-sm);
+  background: var(--jm-primary);
+  color: var(--jm-on-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--jm-primary-hover);
+  color: var(--jm-on-primary);
+}
+
+.btn-secondary {
+  background: var(--jm-bg);
+  border-color: var(--jm-border);
+  color: var(--jm-text);
+}
+
+.btn-secondary:hover {
+  background: var(--jm-hover-bg);
+  color: var(--jm-text);
+}
+
+/* Theme switch: a segmented control on the header colour. */
+.theme-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--jm-radius-sm);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.theme-switch legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.theme-switch button {
+  padding: var(--jm-space-1) var(--jm-space-3);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.theme-switch button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.theme-switch button[aria-pressed='true'] {
+  background: #ffffff;
+  color: var(--jm-header-bg);
+  font-weight: 600;
+}
+
+.theme-switch button:focus-visible {
+  outline-color: #ffffff;
+}

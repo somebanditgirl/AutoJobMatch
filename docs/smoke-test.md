@@ -134,6 +134,17 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     own file. Upload a PDF to Resume 3 and try it: the panel says this
     resume has no .docx file. Load the LinkedIn import into Resume 2: it
     asks for a .docx too.
+29. **Web app shell** — right-click the toolbar icon → **Options**: the web
+    app opens in a full tab at Profile, with eleven sections in the sidebar
+    (Onboarding … Settings). Click a few: the heading, the highlighted nav
+    item and the tab title follow, and Back/Forward move between them.
+    Each page says which plan task builds it; Profile, Preferences,
+    Sources, Records, Analytics and Settings link to the matching tab of
+    the classic profile page, and those links work. Type `#/nope` in the
+    address bar: "Page not found". Switch the theme to Dark, then open
+    the classic profile page (its header also links to the web app): it is
+    Dark too. Change it there and the web app tab follows without a
+    reload. Keyboard: Tab from the top reaches "Skip to content" first.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

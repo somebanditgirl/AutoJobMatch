@@ -40,14 +40,14 @@ export default tseslint.config(
 
   // TypeScript (src/ and config)
   {
-    files: ['**/*.ts'],
+    files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
   },
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
   },
   {
@@ -62,7 +62,7 @@ export default tseslint.config(
   // Secrets are read only in the service worker (AGENTS Hard Rule 7, P1.2).
   // credentials.ts also checks at runtime; this catches it at review time.
   {
-    files: ['src/**/*.ts', 'profile.js', 'content.js', 'directFill.js', 'lib/*.js'],
+    files: ['src/**/*.{ts,tsx}', 'profile.js', 'content.js', 'directFill.js', 'lib/*.js'],
     ignores: ['src/background/**', 'src/entrypoints/background.ts'],
     rules: {
       'no-restricted-imports': [
@@ -107,7 +107,7 @@ export default tseslint.config(
 
   // Tests and tooling
   {
-    files: ['tests/**/*.{js,ts}', 'vitest.config.js', 'eslint.config.mjs'],
+    files: ['tests/**/*.{js,ts,tsx}', 'vitest.config.js', 'eslint.config.mjs'],
     languageOptions: {
       sourceType: 'module',
       globals: { ...globals.node, ...globals.browser },
@@ -115,7 +115,7 @@ export default tseslint.config(
   },
   {
     // Tests build DOM fixtures from literal HTML and stub library APIs.
-    files: ['tests/**/*.{js,ts}'],
+    files: ['tests/**/*.{js,ts,tsx}'],
     rules: {
       'no-unsanitized/property': 'off',
       'no-unsanitized/method': 'off',
