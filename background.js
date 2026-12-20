@@ -51,7 +51,6 @@ import JSZip from './libs/jszip.esm.js';
 import { jsPDF } from './libs/jspdf.es.min.js';
 import {
   PROVIDERS,        // Array of supported provider descriptors (id, name, models, …)
-  buildResumeParsePrompt,   // Builds the prompt that extracts structured data from raw resume text
   buildJobAnalysisPrompt,   // Builds the prompt that scores/analyses a JD against the user's profile
   buildAutofillPrompt,      // Builds the prompt that maps form fields to profile data
   buildDropdownMatchPrompt, // Builds the prompt that selects the best option from a dropdown list
@@ -89,6 +88,7 @@ import { populateCoverLetterPdf } from './lib/coverLetterPdf.mjs';
 import { normalizeAnthropicModel } from './src/core/llm/anthropicModels';
 import { normalizeGeminiModel } from './src/core/llm/geminiModels';
 import { suggestQaAnswers } from './src/core/qa/suggest';
+import { buildResumeParsePrompt } from './src/core/llm/prompts/parseResume';
 import { chromeImportDeps, importLinkedInProfile } from './src/background/linkedin/importProfile';
 import {
   deleteLinkedIn,
@@ -120,6 +120,7 @@ import {
   putAiSettings,
   rejectionError,
   store,
+  createProfileService,
   ensureUserDataMigrated,
   log,
   exportDebugLog,
@@ -313,6 +314,16 @@ async function handleParseResume(rawText) {
   // Missing fields may come back as null; the profile editor expects strings.
   return nullsToEmpty(profile);
 }
+
+/**
+ * The Master Profile (P2.2). Parses go through the same schema-validated,
+ * budget-metered AI call as PARSE_RESUME.
+ */
+const profileService = createProfileService(async (text) => {
+  const settings = await getSettings();
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  return askAI(TASKS.parseResume, buildResumeParsePrompt(text), settings);
+});
 
 /**
  * Suggests answers for the given Q&A questions from the user's saved resume
@@ -1197,6 +1208,14 @@ const handlers = {
 
   'PARSE_RESUME': (msg) => handleParseResume(msg.rawText),
 
+  // ── Master Profile (P2.2): extension pages only ────────────────────────
+  'PROFILE_GET': () => profileService.get(),
+  'PROFILE_ADD_RESUME': (msg) => profileService.addResume(msg),
+  'PROFILE_UPDATE_RESUME': (msg) => profileService.updateResume(msg.id, { label: msg.label, roleTracks: msg.roleTracks, isDefault: msg.isDefault }),
+  'PROFILE_REMOVE_RESUME': (msg) => profileService.removeResume(msg.id),
+  'PROFILE_SET_CLAIM_STATUS': (msg) => profileService.setClaimStatus(msg.id, msg.status),
+  'PROFILE_SETTLE_CONFLICT': (msg) => profileService.settleConflict(msg.id, msg.keep),
+
   'ANALYZE_JOB': (msg, sender) => handleAnalyzeJob(msg.jobDescription, msg.jobTitle, msg.company, jobKeyOf(sender)),
 
   'GENERATE_AUTOFILL': (msg, sender) => handleGenerateAutofill(msg.formFields, jobKeyOf(sender)),
@@ -1490,6 +1509,7 @@ async function forwardToActiveTab(message, options) {
 function migrateUserDataSoon() {
   ensureUserDataMigrated()
     .then((report) => { if (report.migrated.length || report.kept.length) log.info('legacy data migrated', report); })
+    .then(() => profileService.ensureImported())
     .catch((e) => log.error('legacy data migration failed; will retry', { error: e }));
 }
 chrome.runtime.onInstalled.addListener(migrateUserDataSoon);

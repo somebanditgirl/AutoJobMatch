@@ -727,67 +727,7 @@ function wrapTag(tag, body) {
   return `<${tag}>\n${sanitizeForTag(body, tag)}\n</${tag}>`;
 }
 
-// ─── Prompt: Resume Parser ────────────────────────────────────────
-
-/**
- * Builds a prompt that instructs the model to extract structured data from
- * raw resume text and return it as a typed JSON object.
- *
- * The JSON schema covers all common resume sections: contact info, summary,
- * skills, experience, education, certifications, and projects. Fields that
- * are absent in the source text should be returned as empty strings or arrays,
- * ensuring the downstream code can always access every key without null checks.
- *
- * @param {string} rawText - Plain text extracted from the user's resume file.
- * @returns {Array<{role: string, content: string}>} A single-message messages array.
- */
-function buildResumeParsePrompt(rawText) {
-  return [
-    {
-      role: 'user',
-      content: `Parse this resume text into structured JSON. Extract all information you can find.
-
-Return ONLY a JSON object with this structure (use empty strings/arrays for missing fields):
-{
-  "name": "Full Name",
-  "email": "email@example.com",
-  "phone": "phone number",
-  "location": "City, State",
-  "linkedin": "LinkedIn URL",
-  "website": "portfolio/website URL",
-  "summary": "professional summary",
-  "skills": ["skill1", "skill2"],
-  "experience": [
-    {
-      "title": "Job Title",
-      "company": "Company Name",
-      "dates": "Start - End",
-      "description": "responsibilities and achievements"
-    }
-  ],
-  "education": [
-    {
-      "degree": "Degree Name",
-      "school": "School Name",
-      "dates": "Start - End",
-      "details": "GPA, honors, relevant coursework"
-    }
-  ],
-  "certifications": ["cert1", "cert2"],
-  "projects": [
-    {
-      "name": "Project Name",
-      "description": "what it does",
-      "technologies": ["tech1", "tech2"]
-    }
-  ]
-}
-
-Resume text:
-${rawText}`
-    }
-  ];
-}
+// The resume parse prompt moved to src/core/llm/prompts/parseResume.ts (P2.2).
 
 // ─── Prompt: Job Analysis ────────────────────────────────────────
 
@@ -1275,7 +1215,6 @@ export {
   PROVIDERS,
   sanitizeForTag,
   wrapTag,
-  buildResumeParsePrompt,
   buildJobAnalysisPrompt,
   buildAutofillPrompt,
   buildDropdownMatchPrompt,

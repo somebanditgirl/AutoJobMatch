@@ -108,3 +108,27 @@ export async function getLlmUsage(): Promise<UsageReport & { pricesAsOf: string 
 export function saveLlmBudget(budget: Budget): Promise<void> {
   return usage.setBudget(budget);
 }
+
+// ── Master Profile (P2.2) ─────────────────────────────────────────────────
+// Resumes, claims and conflicts, behind extension-page-only PROFILE_*
+// messages. background.js supplies the parse (its askAI); the legacy slots
+// are read after the P1.3 migration, so the import sees them in IndexedDB.
+import { profileService, type ProfileService } from './profile/profileService';
+import { profileStore } from '../storage/profileStore';
+import type { ParsedResume } from '../core/profile/extract';
+import { log } from './logging/log';
+
+export function createProfileService(parse: (text: string) => Promise<ParsedResume>): ProfileService {
+  return profileService({
+    db: dataDb(),
+    store: profileStore(dataDb()),
+    legacy: {
+      slots: async () => (await store()).slots.get(),
+      files: async () => (await (await store()).rawResume.all()).files,
+    },
+    parse,
+    now: () => Date.now(),
+    newId: () => crypto.randomUUID(),
+    log,
+  });
+}

@@ -153,6 +153,27 @@ export function profileStore(db: Database, newId: () => string = () => crypto.ra
     conflicts: {
       open: () => conflicts.getAllByIndex(BY_CONFLICT_STATUS, 'open'),
       list: () => conflicts.getAll(),
+      /**
+       * Settles a conflict in one transaction. `first` keeps the claim already
+       * in the profile and rejects the newer one, `second` the reverse, and
+       * `both` keeps both (two separate stints). A rejected claim's
+       * achievements are not touched: the user reviews them on their own.
+       */
+      settle: (id: string, keep: 'first' | 'second' | 'both', now = Date.now()): Promise<ClaimConflict> =>
+        db.transaction([CLAIMS_STORE, CONFLICTS_STORE], 'readwrite', async (tx) => {
+          const cs = tx.objectStore(CLAIMS_STORE);
+          const fs = tx.objectStore(CONFLICTS_STORE);
+          const current = unwrapRecord(PROFILE_RECORDS.conflict, await promisify(fs.get(id)), ctx(CONFLICTS_STORE));
+          if (!current) throw new StorageError('No such conflict', { ...ctx(CONFLICTS_STORE), op: 'settle' });
+          const loser = keep === 'first' ? current.claimIds[1] : keep === 'second' ? current.claimIds[0] : null;
+          if (loser !== null) {
+            const claim = unwrapRecord(PROFILE_RECORDS.claim, await promisify(cs.get(loser)), ctx(CLAIMS_STORE));
+            if (claim) await put(cs, PROFILE_RECORDS.claim, { ...claim, status: 'rejected', updatedAt: now }, loser);
+          }
+          const next: ClaimConflict = { ...current, status: 'resolved', resolvedAt: now };
+          await put(fs, PROFILE_RECORDS.conflict, next, id);
+          return next;
+        }),
       resolve: (id: string, now = Date.now()): Promise<ClaimConflict> =>
         db.transaction(CONFLICTS_STORE, 'readwrite', async (tx) => {
           const fs = tx.objectStore(CONFLICTS_STORE);

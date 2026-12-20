@@ -23,6 +23,8 @@ const short = z.string().max(SHORT_MAX);
 const skillList = z.array(short).max(LIST_MAX);
 const blob = z.looseObject({});
 const optionalShort = short.nullish();
+const recordId = z.string().min(1).max(100);
+const roleTracks = z.array(z.string().trim().min(1).max(100)).max(20);
 
 const jobRecord = z.looseObject({
   title: optionalShort,
@@ -97,6 +99,31 @@ export const messageSchema = z.discriminatedUnion('type', [
       )
       .max(200),
   }),
+
+  // ── Master Profile (P2.2): extension pages only ────────────────────────
+  // The whole profile: resumes (without file bytes), claims, open conflicts.
+  z.object({ type: z.literal('PROFILE_GET') }),
+  // Parses the resume text and merges its facts as proposed claims.
+  z.object({
+    type: z.literal('PROFILE_ADD_RESUME'),
+    label: z.string().trim().min(1).max(200),
+    roleTracks: roleTracks.default([]),
+    fileName: z.string().max(500),
+    fileType: z.enum(['pdf', 'docx', 'txt']),
+    text: z.string().trim().min(20).max(JD_MAX),
+    docxBase64: z.string().max(20_000_000).nullish(),
+    makeDefault: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal('PROFILE_UPDATE_RESUME'),
+    id: recordId,
+    label: z.string().trim().min(1).max(200).optional(),
+    roleTracks: roleTracks.optional(),
+    isDefault: z.literal(true).optional(),
+  }),
+  z.object({ type: z.literal('PROFILE_REMOVE_RESUME'), id: recordId }),
+  z.object({ type: z.literal('PROFILE_SET_CLAIM_STATUS'), id: recordId, status: z.enum(['proposed', 'confirmed', 'rejected']) }),
+  z.object({ type: z.literal('PROFILE_SETTLE_CONFLICT'), id: recordId, keep: z.enum(['first', 'second', 'both']) }),
 
   // ── Job analysis and tracking ──────────────────────────────────────────
   z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),
