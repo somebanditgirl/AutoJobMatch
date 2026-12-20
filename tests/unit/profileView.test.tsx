@@ -259,3 +259,100 @@ describe('profile helpers', () => {
     expect(Uint8Array.from(atob(toBase64(bytes.buffer)), (c) => c.charCodeAt(0))).toEqual(bytes);
   });
 });
+
+describe('ProfileView: edits and new versions', () => {
+  async function typeInto(el: HTMLInputElement | HTMLTextAreaElement | undefined | null, value: string) {
+    await act(() => {
+      if (!el) return;
+      el.value = value;
+      el.dispatchEvent(new Event('input'));
+    });
+  }
+
+  it('edits a role: sends the typed fields, and says it will be confirmed', async () => {
+    await mount();
+    await act(() => {
+      button('Edit: Engineer at Acme (2020 - 2022)')?.click();
+    });
+    const form = root.querySelector<HTMLFormElement>('form[aria-label="Edit fact"]');
+    expect(form?.textContent).toContain('confirmed, in your words');
+    const inputs = [...(form?.querySelectorAll('input') ?? [])];
+    await typeInto(inputs[2], 'Jan 2020 - Dec 2022');
+    await act(() => {
+      form?.dispatchEvent(new Event('submit', { cancelable: true }));
+    });
+    await flush();
+    expect(sent('PROFILE_EDIT_CLAIM')).toEqual([
+      { type: 'PROFILE_EDIT_CLAIM', id: 'r1', edit: { kind: 'role', title: 'Engineer', company: 'Acme', dates: 'Jan 2020 - Dec 2022', location: '' } },
+    ]);
+  });
+
+  it('adds a skill by hand', async () => {
+    await mount();
+    const form = root.querySelector<HTMLFormElement>('form[aria-label="Add a skill"]');
+    await typeInto(form?.querySelector('input'), '  Rust ');
+    await act(() => {
+      form?.dispatchEvent(new Event('submit', { cancelable: true }));
+    });
+    await flush();
+    expect(sent('PROFILE_ADD_CLAIM')).toEqual([{ type: 'PROFILE_ADD_CLAIM', add: { kind: 'skill', name: 'Rust' } }]);
+  });
+
+  async function startReplace() {
+    replies.PROFILE_PREVIEW_REPLACE = {
+      token: 'tok1',
+      diff: {
+        added: [{ kind: 'skill', label: 'Go' }],
+        changed: [{ kind: 'role', before: 'Engineer at Acme (2020 - 2022)', after: 'Engineer at Acme (2019 - 2022)' }],
+        removed: [{ kind: 'skill', label: 'Perl', status: 'confirmed', kept: true }, { kind: 'skill', label: 'Cobol', status: 'proposed', kept: false }],
+        unchanged: 3,
+        conflicts: 1,
+      },
+    };
+    await mount();
+    await act(() => {
+      button('Upload new version')?.click();
+    });
+    const group = root.querySelector('[aria-label="New version of Backend"]');
+    const input = group?.querySelector<HTMLInputElement>('input[type="file"]');
+    await act(() => {
+      if (!input) return;
+      Object.defineProperty(input, 'files', { value: [new File(['Sam Example, Engineer at Acme 2019-2022. Go, Python.'], 'v2.txt')] });
+      input.dispatchEvent(new Event('change'));
+    });
+    await flush();
+    return group;
+  }
+
+  it('previews a new version as a diff, writing nothing yet', async () => {
+    const group = await startReplace();
+    expect(sent('PROFILE_PREVIEW_REPLACE')).toMatchObject([{ id: 'A', fileName: 'v2.txt', fileType: 'txt' }]);
+    const text = group?.textContent ?? '';
+    expect(text).toContain('1 new · 1 changed · 2 removed · 3 unchanged · 1 to settle');
+    expect(text).toContain('Engineer at Acme (2020 - 2022) → Engineer at Acme (2019 - 2022)');
+    expect(text).toContain('Perl (stays in your profile)');
+    expect(text).toContain('Cobol');
+    expect(text).not.toContain('Cobol (stays');
+    expect(sent('PROFILE_APPLY_REPLACE')).toEqual([]);
+  });
+
+  it('applies by token', async () => {
+    await startReplace();
+    await act(() => {
+      button('Apply new version')?.click();
+    });
+    await flush();
+    expect(sent('PROFILE_APPLY_REPLACE')).toEqual([{ type: 'PROFILE_APPLY_REPLACE', token: 'tok1' }]);
+    expect(root.querySelector('[aria-label="New version of Backend"]')).toBeNull();
+  });
+
+  it('cancel discards the preview', async () => {
+    await startReplace();
+    await act(() => {
+      button('Cancel')?.click();
+    });
+    await flush();
+    expect(sent('PROFILE_CANCEL_REPLACE')).toEqual([{ type: 'PROFILE_CANCEL_REPLACE', token: 'tok1' }]);
+    expect(sent('PROFILE_APPLY_REPLACE')).toEqual([]);
+  });
+});
