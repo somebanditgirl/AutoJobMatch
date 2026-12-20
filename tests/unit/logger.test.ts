@@ -174,7 +174,7 @@ describe('log store (ring buffer)', () => {
   it('data database v2 → v3 adds the log store and keeps the others', async () => {
     const idb = new IDBFactory();
     (await openDatabase(idb, { ...DATA_DB_SPEC, version: 2 })).close();
-    const db = await openDatabase(idb, DATA_DB_SPEC);
+    const db = await openDatabase(idb, { ...DATA_DB_SPEC, version: 3 });
     expect([...db.objectStoreNames].sort()).toEqual(['analysisCache', 'kv', 'log', 'notes']);
     db.close();
   });

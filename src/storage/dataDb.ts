@@ -17,6 +17,17 @@ export const LOG_STORE = 'log';
 /** Index on value.updatedAt, for LRU eviction. */
 export const BY_UPDATED = 'byUpdatedAt';
 
+/** The Master Profile (P2.2): uploaded resumes, claims, and conflicts between resumes. */
+export const RESUMES_STORE = 'resumes';
+export const CLAIMS_STORE = 'claims';
+export const CONFLICTS_STORE = 'claimConflicts';
+/** claims: one entry per source resume (multiEntry), to list a resume's claims. */
+export const BY_SOURCE_RESUME = 'bySourceResume';
+/** claims: by status, to list what still needs confirming. */
+export const BY_STATUS = 'byStatus';
+/** claimConflicts: by status, to list open conflicts. */
+export const BY_CONFLICT_STATUS = 'byStatus';
+
 const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
   // v1 (shipped with the LinkedIn import): the key-value store.
   1: (db) => {
@@ -33,9 +44,21 @@ const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
   3: (db) => {
     if (!db.objectStoreNames.contains(LOG_STORE)) db.createObjectStore(LOG_STORE, { autoIncrement: true });
   },
+  // v4 (P2.2): the claims model. Keys are the records' ids.
+  4: (db) => {
+    if (!db.objectStoreNames.contains(RESUMES_STORE)) db.createObjectStore(RESUMES_STORE);
+    if (!db.objectStoreNames.contains(CLAIMS_STORE)) {
+      const claims = db.createObjectStore(CLAIMS_STORE);
+      claims.createIndex(BY_SOURCE_RESUME, 'value.sourceResumeIds', { multiEntry: true });
+      claims.createIndex(BY_STATUS, 'value.status');
+    }
+    if (!db.objectStoreNames.contains(CONFLICTS_STORE)) {
+      db.createObjectStore(CONFLICTS_STORE).createIndex(BY_CONFLICT_STATUS, 'value.status');
+    }
+  },
 };
 
-export const DATA_DB_VERSION = 3;
+export const DATA_DB_VERSION = 4;
 
 export const DATA_DB_SPEC: DatabaseSpec = {
   name: DATA_DB_NAME,
