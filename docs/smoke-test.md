@@ -145,6 +145,15 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     the classic profile page (its header also links to the web app): it is
     Dark too. Change it there and the web app tab follows without a
     reload. Keyboard: Tab from the top reaches "Skip to content" first.
+30. **Profile import (P2.2)** — with resumes in two or more classic slots,
+    reload the extension. In DevTools for the service worker → Application
+    → IndexedDB → `autojobmatch-data`: `resumes` has one `legacy-slot-N`
+    entry per filled slot (the active slot has `isDefault: true`), and
+    `claims` has their roles, achievements, skills and so on, all
+    `proposed`. The `kv` store has `profileLegacyImport`. Reload again:
+    nothing is duplicated. The classic profile page and the in-page panel
+    still work as before. Uploading a new resume on the classic page still
+    parses it into the form (the parse prompt is now version 2).
 
 ## Per-site sanity checks (do at least one of each per batch)
 

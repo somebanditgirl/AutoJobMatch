@@ -65,7 +65,7 @@ function task<S extends z.ZodType>(t: LlmTask<S>): LlmTask<S> {
 
 export const TASKS = {
   testConnection: task({ id: 'test_connection', promptVersion: 1, tier: 'fast', schema: testSchema, maxTokens: 100, temperature: 0 }),
-  parseResume: task({ id: 'parse_resume', promptVersion: 1, tier: 'fast', schema: resumeSchema, maxTokens: 8_192, temperature: 0.1 }),
+  parseResume: task({ id: 'parse_resume', promptVersion: 2, tier: 'fast', schema: resumeSchema, maxTokens: 8_192, temperature: 0.1 }),
   analyzeJob: task({ id: 'analyze_job', promptVersion: 1, tier: 'fast', schema: analysisSchema, maxTokens: 4_096, temperature: 0 }),
   autofill: task({ id: 'autofill', promptVersion: 1, tier: 'fast', schema: autofillSchema, maxTokens: 4_096, temperature: 0 }),
   coverLetter: task({ id: 'cover_letter', promptVersion: 1, tier: 'reasoning', schema: coverLetterSchema, maxTokens: 1_500, temperature: 0.4 }),

@@ -71,6 +71,28 @@ describe('admitMessage', () => {
     }
   });
 
+  it('keeps every PROFILE_* message page-only, even when well-formed', () => {
+    const profileTypes = ALL_TYPES.filter((t) => t.startsWith('PROFILE_'));
+    expect(profileTypes.length).toBeGreaterThanOrEqual(6);
+    for (const t of profileTypes) expect(CONTENT_SCRIPT_ALLOWED.has(t)).toBe(false);
+    expect(admit({ type: 'PROFILE_GET' }, content)).toEqual({ ok: false, reason: 'forbidden', type: 'PROFILE_GET' });
+    expect(admit({ type: 'PROFILE_GET' }, page).ok).toBe(true);
+  });
+
+  it('validates PROFILE_* payloads', () => {
+    const add = { type: 'PROFILE_ADD_RESUME', label: 'Backend', fileName: 'cv.pdf', fileType: 'pdf', text: 'x'.repeat(40) };
+    const ok = admit(add, page);
+    expect(ok.ok && ok.message).toMatchObject({ roleTracks: [] });
+    expect(admit({ ...add, text: 'too short' }, page).ok).toBe(false);
+    expect(admit({ ...add, label: '   ' }, page).ok).toBe(false);
+    expect(admit({ ...add, fileType: 'exe' }, page).ok).toBe(false);
+    expect(admit({ ...add, roleTracks: Array(21).fill('x') }, page).ok).toBe(false);
+    expect(admit({ type: 'PROFILE_SET_CLAIM_STATUS', id: 'c1', status: 'inferred' }, page).ok).toBe(false);
+    expect(admit({ type: 'PROFILE_SET_CLAIM_STATUS', id: 'c1', status: 'confirmed' }, page).ok).toBe(true);
+    expect(admit({ type: 'PROFILE_UPDATE_RESUME', id: 'r1', isDefault: false }, page).ok).toBe(false);
+    expect(admit({ type: 'PROFILE_SETTLE_CONFLICT', id: 'f1', keep: 'neither' }, page).ok).toBe(false);
+  });
+
   it('rejects unknown types without echoing them', () => {
     const r = admit({ type: 'DROP_TABLES' }, page);
     expect(r).toEqual({ ok: false, reason: 'invalid_message', type: null });
