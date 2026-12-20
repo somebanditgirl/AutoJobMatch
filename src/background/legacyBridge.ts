@@ -132,3 +132,10 @@ export function createProfileService(parse: (text: string) => Promise<ParsedResu
     log,
   });
 }
+
+// ── Preferences and onboarding (P2.3, P2.4) ───────────────────────────────
+import { preferencesService, type PreferencesService } from './preferences/preferencesService';
+
+export function createPreferencesService(): PreferencesService {
+  return preferencesService({ db: dataDb(), profile: profileStore(dataDb()), now: () => Date.now() });
+}

@@ -120,6 +120,7 @@ import {
   putAiSettings,
   rejectionError,
   store,
+  createPreferencesService,
   createProfileService,
   ensureUserDataMigrated,
   log,
@@ -324,6 +325,9 @@ const profileService = createProfileService(async (text) => {
   if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Profile → AI Settings.');
   return askAI(TASKS.parseResume, buildResumeParsePrompt(text), settings);
 });
+
+/** Preferences, sensitive answers and onboarding progress (P2.3, P2.4). */
+const preferences = createPreferencesService();
 
 /**
  * Suggests answers for the given Q&A questions from the user's saved resume
@@ -1220,6 +1224,13 @@ const handlers = {
   'PROFILE_CANCEL_REPLACE': (msg) => profileService.cancelReplace(msg.token),
   'PROFILE_EDIT_CLAIM': (msg) => profileService.editClaim(msg.id, msg.edit),
   'PROFILE_ADD_CLAIM': (msg) => profileService.addClaim(msg.add),
+
+  // ── Preferences, sensitive answers, onboarding (P2.3, P2.4): pages only ─
+  'PREFERENCES_GET': () => preferences.get(),
+  'PREFERENCES_SAVE': (msg) => preferences.save(msg.preferences),
+  'ONBOARDING_GET': () => preferences.onboarding.get(),
+  'ONBOARDING_COMPLETE_STEP': (msg) => preferences.onboarding.complete(msg.step),
+  'ONBOARDING_GO_TO': (msg) => preferences.onboarding.goTo(msg.step),
 
   'ANALYZE_JOB': (msg, sender) => handleAnalyzeJob(msg.jobDescription, msg.jobTitle, msg.company, jobKeyOf(sender)),
 

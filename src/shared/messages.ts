@@ -8,6 +8,7 @@
 // through unchanged, because the legacy handlers store them as-is. Tighten
 // these as the data moves into typed stores (P1).
 import { z } from 'zod';
+import { ONBOARDING_STEPS, preferencesSchema } from '../core/preferences/schema';
 import { claimAddSchema, claimEditSchema } from '../core/profile/edits';
 
 // Caps for text that can originate in a web page. Generous enough for real
@@ -139,6 +140,13 @@ export const messageSchema = z.discriminatedUnion('type', [
   // The user's own wording: the fact becomes confirmed (user_entry).
   z.object({ type: z.literal('PROFILE_EDIT_CLAIM'), id: recordId, edit: claimEditSchema }),
   z.object({ type: z.literal('PROFILE_ADD_CLAIM'), add: claimAddSchema }),
+
+  // ── Preferences, sensitive answers, onboarding (P2.3, P2.4): pages only ─
+  z.object({ type: z.literal('PREFERENCES_GET') }),
+  z.object({ type: z.literal('PREFERENCES_SAVE'), preferences: preferencesSchema }),
+  z.object({ type: z.literal('ONBOARDING_GET') }),
+  z.object({ type: z.literal('ONBOARDING_COMPLETE_STEP'), step: z.enum(ONBOARDING_STEPS) }),
+  z.object({ type: z.literal('ONBOARDING_GO_TO'), step: z.enum(ONBOARDING_STEPS) }),
 
   // ── Job analysis and tracking ──────────────────────────────────────────
   z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),
