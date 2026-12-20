@@ -495,3 +495,116 @@ ul.plain {
   margin: 0;
   padding-left: var(--jm-space-5);
 }
+
+/* ── Preferences ────────────────────────────────────────────────────── */
+.prefs {
+  max-width: none;
+}
+
+.form-section {
+  display: grid;
+  gap: var(--jm-space-3);
+  margin: 0 0 var(--jm-space-4);
+}
+
+.form-section legend {
+  font-weight: 700;
+  font-size: 15px;
+  padding: 0 var(--jm-space-1);
+}
+
+.form-section h4 {
+  margin: var(--jm-space-2) 0 0;
+}
+
+.form select,
+.form input[type='number'] {
+  font: inherit;
+  font-weight: 400;
+  padding: var(--jm-space-2);
+  border: 1px solid var(--jm-border);
+  border-radius: var(--jm-radius-sm);
+  background: var(--jm-input-bg);
+  color: var(--jm-text);
+}
+
+.field-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: var(--jm-space-1);
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jm-space-2) var(--jm-space-4);
+}
+
+.checks .field-label {
+  width: 100%;
+}
+
+.form label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jm-space-1);
+  font-weight: 400;
+}
+
+.salary label {
+  max-width: 180px;
+}
+
+.benefits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--jm-space-3);
+}
+
+/* ── Onboarding ─────────────────────────────────────────────────────── */
+.stepper {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jm-space-2);
+  margin: 0 0 var(--jm-space-4);
+  padding: 0;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jm-space-2);
+  padding: var(--jm-space-1) var(--jm-space-3);
+  border: 1px solid var(--jm-border);
+  border-radius: 999px;
+  background: var(--jm-bg);
+  color: var(--jm-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.step[aria-current='step'] {
+  background: var(--jm-tag-bg);
+  color: var(--jm-tag-text);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--jm-hover-bg);
+  font-size: 12px;
+}
+
+.step-title {
+  margin: 0 0 var(--jm-space-3);
+}
+
+.step-nav {
+  margin-top: var(--jm-space-3);
+}

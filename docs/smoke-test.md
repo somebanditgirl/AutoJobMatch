@@ -177,6 +177,18 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     and a confirmed role whose dates changed shows up under "Settle
     conflicts". Reload the extension between preview and Apply: Apply
     still works (the preview survives a worker restart).
+33. **Preferences and onboarding (P2.3, P2.4)** — install the unpacked
+    build fresh (remove it first, or use a new Chrome profile): the web app
+    opens at Onboarding, step 1. Reloading the extension later does not
+    open it again. Add a resume (Continue stays disabled until you do),
+    confirm a fact, fill Preferences (a title suggested from a confirmed
+    role can be added with one click), answer Sensitive answers, set the
+    AI budget: "You're set up". Close the tab mid-way and reopen
+    Onboarding: it resumes at the same step, with finished steps ticked.
+    On Preferences, the EEO answers start at "Decline to self-identify"
+    and sponsorship, relocation and criminal history start unanswered;
+    save, reload: the values stick. A target below the floor won't save.
+    The budget set in onboarding shows on the classic AI settings tab.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

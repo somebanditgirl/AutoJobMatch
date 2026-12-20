@@ -336,13 +336,16 @@ function FactsSection({ data, sources, act }: { data: ProfileData; sources: (c: 
 // ── View ──────────────────────────────────────────────────────────────────
 
 
-export function ProfileView() {
+/** `only` shows one part, for the onboarding wizard; omitted, the whole view. */
+export function ProfileView({ only, onChange }: { only?: 'resumes' | 'facts'; onChange?: (data: ProfileData) => void } = {}) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [actionError, setActionError] = useState<string | null>(null);
 
   const reload = async () => {
     try {
-      setLoad({ state: 'ready', data: await send<ProfileData>({ type: 'PROFILE_GET' }) });
+      const data = await send<ProfileData>({ type: 'PROFILE_GET' });
+      setLoad({ state: 'ready', data });
+      onChange?.(data);
     } catch (err) {
       setLoad({ state: 'error', error: errorText(err) });
     }
@@ -383,14 +386,14 @@ export function ProfileView() {
 
   return (
     <>
-      <p class="lead">Your resumes and the facts drawn from them. Confirmed facts are what tailored resumes and answers are built from.</p>
+      {!only && <p class="lead">Your resumes and the facts drawn from them. Confirmed facts are what tailored resumes and answers are built from.</p>}
       {actionError && (
         <p class="notice notice-error" role="alert">
           {actionError}
         </p>
       )}
 
-      {data.conflicts.length > 0 && (
+      {only !== 'resumes' && data.conflicts.length > 0 && (
         <section class="card card-warn" aria-labelledby="conflicts-heading">
           <h3 id="conflicts-heading">Settle {String(data.conflicts.length)} {data.conflicts.length === 1 ? 'conflict' : 'conflicts'}</h3>
           <ul class="plain">
@@ -401,6 +404,7 @@ export function ProfileView() {
         </section>
       )}
 
+      {only !== 'facts' && (
       <section class="card" aria-labelledby="resumes-heading">
         <h3 id="resumes-heading">Resumes</h3>
         {data.resumes.length === 0 ? (
@@ -414,13 +418,17 @@ export function ProfileView() {
         )}
       </section>
 
-      <UploadCard onDone={() => void reload()} />
+      )}
 
-      <FactsSection data={data} sources={sources} act={act} />
+      {only !== 'facts' && <UploadCard onDone={() => void reload()} />}
 
+      {only !== 'resumes' && <FactsSection data={data} sources={sources} act={act} />}
+
+      {!only && (
       <p class="muted">
         Contact details, the Q&A bank and AI settings are still on the <a href={legacyHref('profile')}>classic profile page</a>.
       </p>
+      )}
     </>
   );
 }

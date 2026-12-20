@@ -3,12 +3,18 @@
 // JSX text bindings (AGENTS §8); nothing here sets HTML.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
+import { OnboardingView } from './onboarding/OnboardingView';
+import { PreferencesView } from './preferences/PreferencesView';
 import { ProfileView } from './profile/ProfileView';
 import { ROUTES, hrefFor, legacyHref, parseHash, type ParsedHash, type Route, type RouteId } from './routes';
 import { THEMES, THEME_LABELS, applyTheme, loadTheme, onThemeChanged, saveTheme, type Theme } from '../theme';
 
 /** Routes whose view has shipped. The rest show PlannedView. */
-const VIEWS: Partial<Record<RouteId, ComponentType>> = { profile: ProfileView };
+const VIEWS: Partial<Record<RouteId, ComponentType>> = {
+  onboarding: OnboardingView,
+  profile: () => <ProfileView />,
+  preferences: PreferencesView,
+};
 
 function useHashRoute(): ParsedHash {
   const [parsed, setParsed] = useState<ParsedHash>(() => parseHash(location.hash));
