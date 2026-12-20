@@ -3,8 +3,10 @@
 // All PROFILE_* messages are extension-page-only (they are not in
 // CONTENT_SCRIPT_ALLOWED), because they return the whole profile.
 import { z } from 'zod';
-import type { Claim, ClaimConflict, Resume } from '../../core/profile/claims';
-import { extractClaims, type ParsedResume } from '../../core/profile/extract';
+import { resumeSchema, type Claim, type ClaimConflict, type Resume } from '../../core/profile/claims';
+import { editToData, type ClaimAdd, type ClaimEdit } from '../../core/profile/edits';
+import type { ReplaceDiff } from '../../core/profile/replace';
+import { extractClaims, extractedSchema, type ParsedResume } from '../../core/profile/extract';
 import { legacySlotImports, type LegacyFile, type LegacySlots } from '../../core/profile/legacySlots';
 import type { Database } from '../../storage/db';
 import { KV_STORE } from '../../storage/dataDb';
@@ -21,6 +23,23 @@ const importMarkerSchema = z.object({
 });
 export type ImportMarker = z.infer<typeof importMarkerSchema>;
 const IMPORT_MARKER = defineRecord({ name: 'profileLegacyImport', version: 1, schema: importMarkerSchema });
+
+/**
+ * A parsed new version waiting for the user to apply it (PROFILE_PREVIEW_
+ * REPLACE → PROFILE_APPLY_REPLACE). Kept in IndexedDB, not memory, so a
+ * worker restart between preview and apply loses nothing (AGENTS §5.2); the
+ * page holds only the token. One at a time; a new preview replaces it.
+ */
+export const PENDING_REPLACE_KEY = 'profilePendingReplace';
+export const PENDING_REPLACE_TTL_MS = 60 * 60 * 1000;
+const pendingSchema = z.object({
+  token: z.string().min(1).max(100),
+  resumeId: z.string().min(1).max(100),
+  version: resumeSchema.pick({ fileName: true, fileType: true, docxBase64: true, text: true }),
+  extracted: extractedSchema,
+  createdAt: z.number(),
+});
+const PENDING_REPLACE = defineRecord({ name: 'profilePendingReplace', version: 1, schema: pendingSchema });
 
 export interface ProfileServiceDeps {
   db: Database;
@@ -53,6 +72,19 @@ export interface AddResumeInput {
   makeDefault?: boolean | undefined;
 }
 
+export interface ReplaceInput {
+  id: string;
+  fileName: string;
+  fileType: 'pdf' | 'docx' | 'txt';
+  text: string;
+  docxBase64?: string | null | undefined;
+}
+
+export interface ReplacePreview {
+  token: string;
+  diff: ReplaceDiff;
+}
+
 export interface AddResumeResult {
   resumeId: string;
   added: number;
@@ -68,6 +100,8 @@ function view(r: Resume): ResumeView {
 export function profileService(deps: ProfileServiceDeps) {
   const { store } = deps;
   const marker = kvRecord(deps.db, KV_STORE, PROFILE_IMPORT_KEY, IMPORT_MARKER);
+  const pending = kvRecord(deps.db, KV_STORE, PENDING_REPLACE_KEY, PENDING_REPLACE);
+  const EXPIRED = 'This preview has expired or was replaced by a newer one. Choose the file again.';
   let importing: Promise<ImportMarker> | null = null;
 
   /**
@@ -140,10 +174,58 @@ export function profileService(deps: ProfileServiceDeps) {
     return { resumeId, added: result.added.length, matched: result.matched.length, conflicts: result.conflicts.length };
   }
 
+  async function previewReplace(input: ReplaceInput): Promise<ReplacePreview> {
+    await ensureImported();
+    if (!(await store.resumes.get(input.id))) throw new Error('That resume no longer exists.');
+    const extracted = extractClaims(await deps.parse(input.text));
+    const now = deps.now();
+    const token = deps.newId();
+    await pending.set({
+      token,
+      resumeId: input.id,
+      version: { fileName: input.fileName, fileType: input.fileType, docxBase64: input.fileType === 'docx' ? (input.docxBase64 ?? null) : null, text: input.text },
+      extracted,
+      createdAt: now,
+    });
+    return { token, diff: await store.resumes.previewReplace(input.id, extracted, now) };
+  }
+
+  /** Applies a previewed new version. The diff is recomputed from the profile as it is now. */
+  async function applyReplace(token: string): Promise<ReplaceDiff> {
+    await ensureImported();
+    const p = await pending.get();
+    const now = deps.now();
+    if (!p || p.token !== token || now - p.createdAt > PENDING_REPLACE_TTL_MS) throw new Error(EXPIRED);
+    const diff = await store.resumes.replace(p.resumeId, { ...p.version, contact: p.extracted.contact, summary: p.extracted.summary, parsedAt: now }, p.extracted);
+    await pending.delete();
+    return diff;
+  }
+
+  async function cancelReplace(token: string): Promise<void> {
+    await pending.update((p) => (p && p.token === token ? undefined : p));
+  }
+
+  async function editClaim(id: string, edit: ClaimEdit): Promise<Claim> {
+    await ensureImported();
+    const current = await store.claims.get(id);
+    if (!current) throw new Error('That fact no longer exists.');
+    return store.claims.edit(id, editToData(edit, current), deps.now());
+  }
+
+  async function addClaim(add: ClaimAdd): Promise<Claim> {
+    await ensureImported();
+    return store.claims.addByUser({ kind: add.kind, name: add.name }, deps.now());
+  }
+
   return {
     ensureImported,
     get,
     addResume,
+    previewReplace,
+    applyReplace,
+    cancelReplace,
+    editClaim,
+    addClaim,
     updateResume: async (id: string, patch: { label?: string | undefined; roleTracks?: string[] | undefined; isDefault?: true | undefined }) => {
       await ensureImported();
       const clean: { label?: string; roleTracks?: string[]; isDefault?: true } = {};
