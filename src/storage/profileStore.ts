@@ -5,7 +5,8 @@
 // Every change that spans stores (adding or removing a resume) runs in one
 // transaction, reading the claims it merges against inside that transaction,
 // so two pages adding resumes at once can't lose or duplicate claims.
-import { claimSchema, conflictSchema, resumeSchema, type Claim, type ClaimConflict, type ClaimStatus, type Resume } from '../core/profile/claims';
+import { claimSchema, conflictSchema, resumeSchema, type Claim, type ClaimConflict, type ClaimData, type ClaimStatus, type Resume } from '../core/profile/claims';
+import { planRemove, planReplace, type ReplaceDiff } from '../core/profile/replace';
 import type { Extracted } from '../core/profile/extract';
 import { mergeResume, type MergeResult } from '../core/profile/merge';
 import { promisify, StorageError, type Database } from './db';
@@ -21,6 +22,9 @@ export const PROFILE_RECORDS = {
 
 /** What a caller supplies for a new resume. The store decides isDefault: the first resume, or when asked. */
 export type NewResume = Omit<Resume, 'isDefault'>;
+
+/** The fields a new version of a resume replaces. */
+export type ResumeVersion = Pick<Resume, 'fileName' | 'fileType' | 'docxBase64' | 'text' | 'contact' | 'summary' | 'parsedAt'>;
 
 /** Statuses a user can set directly. `inferred` comes only from the inference job (P2.6). */
 export type UserClaimStatus = Exclude<ClaimStatus, 'inferred'>;
@@ -44,6 +48,13 @@ export function profileStore(db: Database, newId: () => string = () => crypto.ra
     (await promisify(os.getAll())).map((raw) => unwrapRecord(def, raw, ctx(os.name))).filter((v): v is T => v !== undefined);
   const put = <T>(os: IDBObjectStore, def: RecordDef<T>, value: T, key: string) =>
     promisify(os.put(wrapRecord(def, value, ctx(os.name)), key));
+
+  const dropConflicts = async (fs: IDBObjectStore, deleted: ReadonlySet<string>) => {
+    if (deleted.size === 0) return;
+    for (const f of await readAll(fs, PROFILE_RECORDS.conflict)) {
+      if (f.claimIds.some((cid) => deleted.has(cid))) await promisify(fs.delete(f.id));
+    }
+  };
 
   return {
     resumes: {
@@ -109,27 +120,37 @@ export function profileStore(db: Database, newId: () => string = () => crypto.ra
             if (next) await put(rs, PROFILE_RECORDS.resume, { ...next, isDefault: true, updatedAt: now }, next.id);
           }
 
-          const linked = (await promisify(cs.index(BY_SOURCE_RESUME).getAll(id))).map((raw) => unwrapRecord(PROFILE_RECORDS.claim, raw, ctx(CLAIMS_STORE))).filter((c): c is Claim => c !== undefined);
-          const orphan = (c: Claim) => c.sourceResumeIds.length === 1 && c.source === 'resume_parse' && c.status === 'proposed';
-          const doomed = new Set(linked.filter(orphan).map((c) => c.id));
-          // Keep a role while any of its achievements survives.
-          const all = await readAll(cs, PROFILE_RECORDS.claim);
-          for (const c of all) {
-            if (c.data.kind === 'achievement' && !doomed.has(c.id)) doomed.delete(c.data.roleId);
-          }
-          const detached: string[] = [];
-          for (const c of linked) {
-            if (doomed.has(c.id)) {
-              await promisify(cs.delete(c.id));
-            } else {
-              await put(cs, PROFILE_RECORDS.claim, { ...c, sourceResumeIds: c.sourceResumeIds.filter((r) => r !== id), updatedAt: now }, c.id);
-              detached.push(c.id);
-            }
-          }
-          for (const f of await readAll(fs, PROFILE_RECORDS.conflict)) {
-            if (f.claimIds.some((cid) => doomed.has(cid))) await promisify(fs.delete(f.id));
-          }
-          return { deletedClaimIds: [...doomed], detachedClaimIds: detached };
+          const plan = planRemove(await readAll(cs, PROFILE_RECORDS.claim), id, now);
+          for (const cid of plan.deleteIds) await promisify(cs.delete(cid));
+          for (const c of plan.detached) await put(cs, PROFILE_RECORDS.claim, c, c.id);
+          await dropConflicts(fs, plan.deleteIds);
+          return { deletedClaimIds: [...plan.deleteIds], detachedClaimIds: plan.detached.map((c) => c.id) };
+        }),
+      /**
+       * Replaces a resume with a new version of itself (same id): the remove
+       * rules, then a merge, in one transaction (replace.ts). Resolves with
+       * the diff that was applied.
+       */
+      replace: (id: string, version: ResumeVersion, extracted: Extracted): Promise<ReplaceDiff> =>
+        db.transaction(ALL, 'readwrite', async (tx) => {
+          const rs = tx.objectStore(RESUMES_STORE);
+          const cs = tx.objectStore(CLAIMS_STORE);
+          const fs = tx.objectStore(CONFLICTS_STORE);
+          const current = unwrapRecord(PROFILE_RECORDS.resume, await promisify(rs.get(id)), ctx(RESUMES_STORE));
+          if (!current) throw new StorageError('No such resume', { ...ctx(RESUMES_STORE), op: 'replace' });
+          await put(rs, PROFILE_RECORDS.resume, { ...current, ...version, updatedAt: version.parsedAt }, id);
+          const plan = planReplace(await readAll(cs, PROFILE_RECORDS.claim), id, extracted, { now: version.parsedAt, newId });
+          for (const cid of plan.deleteIds) await promisify(cs.delete(cid));
+          for (const c of plan.upserts) await put(cs, PROFILE_RECORDS.claim, c, c.id);
+          await dropConflicts(fs, new Set(plan.deleteIds));
+          for (const f of plan.conflicts) await put(fs, PROFILE_RECORDS.conflict, f, f.id);
+          return plan.diff;
+        }),
+      /** The diff a replace would apply now, without writing anything. */
+      previewReplace: (id: string, extracted: Extracted, now: number): Promise<ReplaceDiff> =>
+        db.transaction(CLAIMS_STORE, 'readonly', async (tx) => {
+          let n = 0;
+          return planReplace(await readAll(tx.objectStore(CLAIMS_STORE), PROFILE_RECORDS.claim), id, extracted, { now, newId: () => `preview-${String(++n)}` }).diff;
         }),
     },
 
@@ -138,6 +159,30 @@ export function profileStore(db: Database, newId: () => string = () => crypto.ra
       get: (id: string) => claims.get(id),
       byResume: (resumeId: string) => claims.getAllByIndex(BY_SOURCE_RESUME, resumeId),
       byStatus: (status: ClaimStatus) => claims.getAllByIndex(BY_STATUS, status),
+      /**
+       * The user rewrites a claim. What the user typed is their own statement,
+       * so the claim becomes confirmed with source user_entry. The kind can't
+       * change, and an achievement stays under its role.
+       */
+      edit: (id: string, data: ClaimData, now = Date.now()): Promise<Claim> =>
+        db.transaction(CLAIMS_STORE, 'readwrite', async (tx) => {
+          const cs = tx.objectStore(CLAIMS_STORE);
+          const current = unwrapRecord(PROFILE_RECORDS.claim, await promisify(cs.get(id)), ctx(CLAIMS_STORE));
+          if (!current) throw new StorageError('No such claim', { ...ctx(CLAIMS_STORE), op: 'edit' });
+          if (current.data.kind !== data.kind) throw new StorageError('A claim edit cannot change its kind', { ...ctx(CLAIMS_STORE), op: 'edit' });
+          if (current.data.kind === 'achievement' && data.kind === 'achievement' && current.data.roleId !== data.roleId) {
+            throw new StorageError('An achievement edit cannot move it to another role', { ...ctx(CLAIMS_STORE), op: 'edit' });
+          }
+          const next: Claim = { ...current, data, status: 'confirmed', source: 'user_entry', updatedAt: now };
+          await put(cs, PROFILE_RECORDS.claim, next, id);
+          return next;
+        }),
+      /** A fact the user adds by hand: confirmed, user_entry, from no resume. */
+      addByUser: async (data: ClaimData, now = Date.now()): Promise<Claim> => {
+        const claim: Claim = { id: newId(), status: 'confirmed', source: 'user_entry', sourceResumeIds: [], data, createdAt: now, updatedAt: now };
+        await claims.put(claim);
+        return claim;
+      },
       /** The user confirms, rejects, or sends a claim back to proposed. */
       setStatus: (id: string, status: UserClaimStatus, now = Date.now()): Promise<Claim> =>
         db.transaction(CLAIMS_STORE, 'readwrite', async (tx) => {

@@ -166,6 +166,17 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     resume's label and role tracks; make another one Default; Remove one
     and check that facts you confirmed from it stay. With no AI key set,
     adding a resume shows the "No API key" message.
+32. **Edit facts and re-upload (P2.2)** — on Profile, Edit a role's dates
+    and Save: it shows Confirmed and "edited by you". Add a skill by hand:
+    it appears under Skills, Confirmed, "added by you". On a resume, click
+    **Upload new version** and pick an edited copy of the same file (change
+    one role's dates, drop a skill, add a skill): the diff shows the new,
+    changed, removed and unchanged counts before anything is saved. Cancel:
+    nothing changed. Do it again and **Apply**: the facts match the diff,
+    a skill you had confirmed and the new version dropped is still there,
+    and a confirmed role whose dates changed shows up under "Settle
+    conflicts". Reload the extension between preview and Apply: Apply
+    still works (the preview survives a worker restart).
 
 ## Per-site sanity checks (do at least one of each per batch)
 

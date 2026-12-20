@@ -91,6 +91,15 @@ describe('admitMessage', () => {
     expect(admit({ type: 'PROFILE_SET_CLAIM_STATUS', id: 'c1', status: 'confirmed' }, page).ok).toBe(true);
     expect(admit({ type: 'PROFILE_UPDATE_RESUME', id: 'r1', isDefault: false }, page).ok).toBe(false);
     expect(admit({ type: 'PROFILE_SETTLE_CONFLICT', id: 'f1', keep: 'neither' }, page).ok).toBe(false);
+    // Edits: known kinds only, no empty facts; an achievement's role is never taken from the page.
+    expect(admit({ type: 'PROFILE_EDIT_CLAIM', id: 'c1', edit: { kind: 'skill', name: 'Go' } }, page).ok).toBe(true);
+    expect(admit({ type: 'PROFILE_EDIT_CLAIM', id: 'c1', edit: { kind: 'skill', name: ' ' } }, page).ok).toBe(false);
+    expect(admit({ type: 'PROFILE_EDIT_CLAIM', id: 'c1', edit: { kind: 'clearance', name: 'TS' } }, page).ok).toBe(false);
+    const ach = admit({ type: 'PROFILE_EDIT_CLAIM', id: 'c1', edit: { kind: 'achievement', text: 'Did it', roleId: 'other' } }, page);
+    expect(ach.ok && ach.message).toEqual({ type: 'PROFILE_EDIT_CLAIM', id: 'c1', edit: { kind: 'achievement', text: 'Did it' } });
+    expect(admit({ type: 'PROFILE_ADD_CLAIM', add: { kind: 'role', name: 'x' } }, page).ok).toBe(false);
+    expect(admit({ type: 'PROFILE_APPLY_REPLACE', token: '' }, page).ok).toBe(false);
+    expect(admit({ type: 'PROFILE_APPLY_REPLACE', token: 'tok' }, content)).toMatchObject({ ok: false, reason: 'forbidden' });
   });
 
   it('rejects unknown types without echoing them', () => {

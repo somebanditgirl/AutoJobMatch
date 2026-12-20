@@ -2,9 +2,9 @@
 // into claim data. Deterministic: it only splits and copies what the parse
 // returned; it adds nothing. Every claim it yields is `proposed` until the
 // user confirms it.
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { resumeSchema as parsedResumeSchema } from '../llm/tasks';
-import type { ClaimData, Contact } from './claims';
+import { claimDataSchema, contactSchema, type ClaimData, type Contact } from './claims';
 import { parseDateRange } from './dates';
 
 export type ParsedResume = z.infer<typeof parsedResumeSchema>;
@@ -65,6 +65,17 @@ export function splitSkills(skills: readonly (string | null)[]): string[] {
   }
   return out;
 }
+
+const roleDataSchema = claimDataSchema.options[0];
+const otherDataSchema = z.discriminatedUnion('kind', [claimDataSchema.options[2], claimDataSchema.options[3], claimDataSchema.options[4], claimDataSchema.options[5]]);
+
+/** Validates an Extracted value read back from storage (a pending re-upload). */
+export const extractedSchema = z.object({
+  contact: contactSchema,
+  summary: z.string().max(MAX_TEXT),
+  roles: z.array(z.object({ role: roleDataSchema, achievements: z.array(z.string().min(1).max(MAX_TEXT)).max(200) })).max(60),
+  others: z.array(otherDataSchema).max(1_000),
+});
 
 export function extractClaims(parsed: ParsedResume): Extracted {
   const roles: ExtractedRole[] = [];

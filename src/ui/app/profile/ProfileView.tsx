@@ -7,11 +7,12 @@ import type { AddResumeResult, ProfileView as ProfileData, ResumeView } from '..
 import { claimLabel, type Claim, type ClaimConflict, type ClaimKind, type ClaimStatus } from '../../../core/profile/claims';
 import { send } from '../api';
 import { legacyHref } from '../routes';
+import { errorText, type Act } from './act';
 import { readResumeFile } from './fileText';
+import { AddFactForm, EditFactForm, ReplaceFlow } from './ProfileEdits';
 
 type Load = { state: 'loading' } | { state: 'error'; error: string } | { state: 'ready'; data: ProfileData };
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 export function parseTracks(input: string): string[] {
   const seen = new Set<string>();
@@ -113,6 +114,7 @@ function UploadCard({ onDone }: { onDone: () => void }) {
 
 function ResumeCard({ resume, factCount, act }: { resume: ResumeView; factCount: number; act: Act }) {
   const [editing, setEditing] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [label, setLabel] = useState(resume.label);
   const [tracks, setTracks] = useState(resume.roleTracks.join(', '));
 
@@ -162,6 +164,9 @@ function ResumeCard({ resume, factCount, act }: { resume: ResumeView; factCount:
           </p>
           <div class="row">
             <button class="btn btn-secondary btn-sm" type="button" onClick={() => { setEditing(true); }}>Edit</button>
+            {!replacing && (
+              <button class="btn btn-secondary btn-sm" type="button" onClick={() => { setReplacing(true); }}>Upload new version</button>
+            )}
             {!resume.isDefault && (
               <button class="btn btn-secondary btn-sm" type="button" onClick={() => void act(() => send({ type: 'PROFILE_UPDATE_RESUME', id: resume.id, isDefault: true }))}>
                 Make default
@@ -169,6 +174,7 @@ function ResumeCard({ resume, factCount, act }: { resume: ResumeView; factCount:
             )}
             <button class="btn btn-danger btn-sm" type="button" onClick={remove}>Remove</button>
           </div>
+          {replacing && <ReplaceFlow resume={resume} act={act} onClose={() => { setReplacing(false); }} />}
         </>
       )}
     </li>
@@ -217,24 +223,31 @@ const SECTIONS: { kind: Exclude<ClaimKind, 'achievement'>; title: string }[] = [
 type Filter = 'proposed' | 'confirmed' | 'rejected' | 'all';
 
 function FactRow({ claim, sources, act }: { claim: Claim; sources: string; act: Act }) {
+  const [editing, setEditing] = useState(false);
   const setStatus = (status: 'proposed' | 'confirmed' | 'rejected') => void act(() => send({ type: 'PROFILE_SET_CLAIM_STATUS', id: claim.id, status }));
+  const label = claimLabel(claim.data);
+  if (editing) return <EditFactForm claim={claim} act={act} onClose={() => { setEditing(false); }} />;
   return (
     <div class={`fact fact-${claim.status}`}>
       <div class="fact-text">
-        <span>{claimLabel(claim.data)}</span>
-        <span class="muted fact-source">{sources}</span>
+        <span>{label}</span>
+        <span class="muted fact-source">
+          {sources}
+          {claim.source === 'user_entry' && claim.sourceResumeIds.length > 0 ? ' · edited by you' : ''}
+        </span>
       </div>
       <span class={`status status-${claim.status}`}>{STATUS_LABEL[claim.status]}</span>
       <div class="row">
         {claim.status !== 'confirmed' && (
-          <button class="btn btn-sm" type="button" aria-label={`Confirm: ${claimLabel(claim.data)}`} onClick={() => { setStatus('confirmed'); }}>Confirm</button>
+          <button class="btn btn-sm" type="button" aria-label={`Confirm: ${label}`} onClick={() => { setStatus('confirmed'); }}>Confirm</button>
         )}
         {claim.status !== 'rejected' && (
-          <button class="btn btn-secondary btn-sm" type="button" aria-label={`Reject: ${claimLabel(claim.data)}`} onClick={() => { setStatus('rejected'); }}>Reject</button>
+          <button class="btn btn-secondary btn-sm" type="button" aria-label={`Reject: ${label}`} onClick={() => { setStatus('rejected'); }}>Reject</button>
         )}
         {claim.status !== 'proposed' && (
-          <button class="btn btn-secondary btn-sm" type="button" aria-label={`Undo: ${claimLabel(claim.data)}`} onClick={() => { setStatus('proposed'); }}>Undo</button>
+          <button class="btn btn-secondary btn-sm" type="button" aria-label={`Undo: ${label}`} onClick={() => { setStatus('proposed'); }}>Undo</button>
         )}
+        <button class="btn btn-secondary btn-sm" type="button" aria-label={`Edit: ${label}`} onClick={() => { setEditing(true); }}>Edit</button>
       </div>
     </div>
   );
@@ -311,14 +324,17 @@ function FactsSection({ data, sources, act }: { data: ProfileData; sources: (c: 
         );
       })}
       {counts[filter] === 0 && <p class="muted">Nothing here.</p>}
+      <div class="fact-group">
+        <h4>Add a fact</h4>
+        <AddFactForm kind="skill" act={act} />
+        <AddFactForm kind="credential" act={act} />
+      </div>
     </section>
   );
 }
 
 // ── View ──────────────────────────────────────────────────────────────────
 
-/** Runs a change, then reloads the profile; errors show in the page's alert. */
-type Act = (fn: () => Promise<unknown>, after?: () => void) => Promise<void>;
 
 export function ProfileView() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -400,7 +416,7 @@ export function ProfileView() {
 
       <UploadCard onDone={() => void reload()} />
 
-      {data.claims.length > 0 && <FactsSection data={data} sources={sources} act={act} />}
+      <FactsSection data={data} sources={sources} act={act} />
 
       <p class="muted">
         Contact details, the Q&A bank and AI settings are still on the <a href={legacyHref('profile')}>classic profile page</a>.

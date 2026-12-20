@@ -449,3 +449,49 @@ ul.plain {
     grid-template-columns: 1fr;
   }
 }
+
+.form textarea {
+  font: inherit;
+  font-weight: 400;
+  padding: var(--jm-space-2);
+  border: 1px solid var(--jm-border);
+  border-radius: var(--jm-radius-sm);
+  background: var(--jm-input-bg);
+  color: var(--jm-text);
+  resize: vertical;
+}
+
+.fact-edit {
+  padding: var(--jm-space-3) 0;
+  border-top: 1px solid var(--jm-border);
+}
+
+.add-fact {
+  margin-bottom: var(--jm-space-2);
+}
+
+.add-fact input {
+  font: inherit;
+  padding: var(--jm-space-1) var(--jm-space-2);
+  border: 1px solid var(--jm-border);
+  border-radius: var(--jm-radius-sm);
+  background: var(--jm-input-bg);
+  color: var(--jm-text);
+  min-width: 240px;
+}
+
+.replace {
+  margin-top: var(--jm-space-3);
+  padding-top: var(--jm-space-3);
+  border-top: 1px dashed var(--jm-border);
+}
+
+.diff h5 {
+  margin: var(--jm-space-2) 0 var(--jm-space-1);
+  font-size: 13px;
+}
+
+.diff ul {
+  margin: 0;
+  padding-left: var(--jm-space-5);
+}

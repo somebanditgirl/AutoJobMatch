@@ -8,6 +8,7 @@
 // through unchanged, because the legacy handlers store them as-is. Tighten
 // these as the data moves into typed stores (P1).
 import { z } from 'zod';
+import { claimAddSchema, claimEditSchema } from '../core/profile/edits';
 
 // Caps for text that can originate in a web page. Generous enough for real
 // job descriptions and forms; small enough to stop a page from pushing
@@ -124,6 +125,20 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('PROFILE_REMOVE_RESUME'), id: recordId }),
   z.object({ type: z.literal('PROFILE_SET_CLAIM_STATUS'), id: recordId, status: z.enum(['proposed', 'confirmed', 'rejected']) }),
   z.object({ type: z.literal('PROFILE_SETTLE_CONFLICT'), id: recordId, keep: z.enum(['first', 'second', 'both']) }),
+  // Re-upload: parse a new version and return the diff, then apply or cancel by token.
+  z.object({
+    type: z.literal('PROFILE_PREVIEW_REPLACE'),
+    id: recordId,
+    fileName: z.string().max(500),
+    fileType: z.enum(['pdf', 'docx', 'txt']),
+    text: z.string().trim().min(20).max(JD_MAX),
+    docxBase64: z.string().max(20_000_000).nullish(),
+  }),
+  z.object({ type: z.literal('PROFILE_APPLY_REPLACE'), token: recordId }),
+  z.object({ type: z.literal('PROFILE_CANCEL_REPLACE'), token: recordId }),
+  // The user's own wording: the fact becomes confirmed (user_entry).
+  z.object({ type: z.literal('PROFILE_EDIT_CLAIM'), id: recordId, edit: claimEditSchema }),
+  z.object({ type: z.literal('PROFILE_ADD_CLAIM'), add: claimAddSchema }),
 
   // ── Job analysis and tracking ──────────────────────────────────────────
   z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),

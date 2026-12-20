@@ -1215,6 +1215,11 @@ const handlers = {
   'PROFILE_REMOVE_RESUME': (msg) => profileService.removeResume(msg.id),
   'PROFILE_SET_CLAIM_STATUS': (msg) => profileService.setClaimStatus(msg.id, msg.status),
   'PROFILE_SETTLE_CONFLICT': (msg) => profileService.settleConflict(msg.id, msg.keep),
+  'PROFILE_PREVIEW_REPLACE': (msg) => profileService.previewReplace(msg),
+  'PROFILE_APPLY_REPLACE': (msg) => profileService.applyReplace(msg.token),
+  'PROFILE_CANCEL_REPLACE': (msg) => profileService.cancelReplace(msg.token),
+  'PROFILE_EDIT_CLAIM': (msg) => profileService.editClaim(msg.id, msg.edit),
+  'PROFILE_ADD_CLAIM': (msg) => profileService.addClaim(msg.add),
 
   'ANALYZE_JOB': (msg, sender) => handleAnalyzeJob(msg.jobDescription, msg.jobTitle, msg.company, jobKeyOf(sender)),
 
