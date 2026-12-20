@@ -1,0 +1,83 @@
+/*
+ * AutoJobMatch design tokens. The three themes are the Ocean (blue), Dark and
+ * Warm palettes of the classic profile page (profile.html), with the same
+ * --jm-* names so styles can move between pages unchanged. The theme is set
+ * as data-theme on <html> (src/ui/theme.ts).
+ */
+:root,
+:root[data-theme='blue'] {
+  --jm-primary: #3b82f6;
+  --jm-primary-hover: #2563eb;
+  --jm-on-primary: #ffffff;
+  --jm-bg: #ffffff;
+  --jm-card-bg: #f8fafc;
+  --jm-border: #e2e8f0;
+  --jm-text: #1e293b;
+  --jm-text-secondary: #64748b;
+  --jm-text-muted: #94a3b8;
+  --jm-tag-bg: #dbeafe;
+  --jm-tag-text: #1e40af;
+  --jm-hover-bg: #eff6ff;
+  --jm-input-bg: #f8fafc;
+  --jm-shadow: rgba(59, 130, 246, 0.15);
+  --jm-page-bg: #f0f2f5;
+  --jm-header-bg: #3b82f6;
+  --jm-focus: #1d4ed8;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --jm-primary: #3b82f6;
+  --jm-primary-hover: #2563eb;
+  --jm-on-primary: #ffffff;
+  --jm-bg: #1e293b;
+  --jm-card-bg: #0f172a;
+  --jm-border: #334155;
+  --jm-text: #f1f5f9;
+  --jm-text-secondary: #cbd5e1;
+  --jm-text-muted: #94a3b8;
+  --jm-tag-bg: #1e3a5f;
+  --jm-tag-text: #93c5fd;
+  --jm-hover-bg: #334155;
+  --jm-input-bg: #0f172a;
+  --jm-shadow: rgba(0, 0, 0, 0.3);
+  --jm-page-bg: #0f172a;
+  --jm-header-bg: #1e3a5f;
+  --jm-focus: #93c5fd;
+  color-scheme: dark;
+}
+
+:root[data-theme='warm'] {
+  --jm-primary: #d97706;
+  --jm-primary-hover: #b45309;
+  --jm-on-primary: #ffffff;
+  --jm-bg: #fffbf5;
+  --jm-card-bg: #fefce8;
+  --jm-border: #fde68a;
+  --jm-text: #451a03;
+  --jm-text-secondary: #92400e;
+  --jm-text-muted: #a16207;
+  --jm-tag-bg: #fef3c7;
+  --jm-tag-text: #92400e;
+  --jm-hover-bg: #fef9c3;
+  --jm-input-bg: #fefce8;
+  --jm-shadow: rgba(217, 119, 6, 0.15);
+  --jm-page-bg: #fffbf5;
+  --jm-header-bg: #d97706;
+  --jm-focus: #92400e;
+  color-scheme: light;
+}
+
+:root {
+  --jm-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --jm-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --jm-radius: 10px;
+  --jm-radius-sm: 6px;
+  --jm-space-1: 4px;
+  --jm-space-2: 8px;
+  --jm-space-3: 12px;
+  --jm-space-4: 16px;
+  --jm-space-5: 24px;
+  --jm-space-6: 32px;
+  --jm-sidebar-width: 220px;
+}
