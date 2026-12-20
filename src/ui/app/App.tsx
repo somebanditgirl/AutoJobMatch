@@ -2,8 +2,13 @@
 // the current view. Strings from storage or the web are rendered only through
 // JSX text bindings (AGENTS §8); nothing here sets HTML.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ROUTES, hrefFor, legacyHref, parseHash, type ParsedHash, type Route } from './routes';
+import type { ComponentType } from 'preact';
+import { ProfileView } from './profile/ProfileView';
+import { ROUTES, hrefFor, legacyHref, parseHash, type ParsedHash, type Route, type RouteId } from './routes';
 import { THEMES, THEME_LABELS, applyTheme, loadTheme, onThemeChanged, saveTheme, type Theme } from '../theme';
+
+/** Routes whose view has shipped. The rest show PlannedView. */
+const VIEWS: Partial<Record<RouteId, ComponentType>> = { profile: ProfileView };
 
 function useHashRoute(): ParsedHash {
   const [parsed, setParsed] = useState<ParsedHash>(() => parseHash(location.hash));
@@ -118,6 +123,12 @@ function NotFoundView({ path }: { path: string }) {
   );
 }
 
+function RouteBody({ parsed }: { parsed: ParsedHash }) {
+  if (!parsed.route) return <NotFoundView path={parsed.path} />;
+  const View = VIEWS[parsed.route.id];
+  return View ? <View /> : <PlannedView route={parsed.route} />;
+}
+
 export function App() {
   const parsed = useHashRoute();
   const [theme, chooseTheme] = useTheme();
@@ -151,7 +162,7 @@ export function App() {
           <h2 tabIndex={-1} ref={heading}>
             {title}
           </h2>
-          {parsed.route ? <PlannedView route={parsed.route} /> : <NotFoundView path={parsed.path} />}
+          <RouteBody parsed={parsed} />
         </main>
       </div>
     </>

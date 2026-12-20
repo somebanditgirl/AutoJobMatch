@@ -138,7 +138,7 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     app opens in a full tab at Profile, with eleven sections in the sidebar
     (Onboarding … Settings). Click a few: the heading, the highlighted nav
     item and the tab title follow, and Back/Forward move between them.
-    Each page says which plan task builds it; Profile, Preferences,
+    Each page except Profile says which plan task builds it; Preferences,
     Sources, Records, Analytics and Settings link to the matching tab of
     the classic profile page, and those links work. Type `#/nope` in the
     address bar: "Page not found". Switch the theme to Dark, then open
@@ -154,6 +154,18 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     nothing is duplicated. The classic profile page and the in-page panel
     still work as before. Uploading a new resume on the classic page still
     parses it into the form (the parse prompt is now version 2).
+31. **Web app Profile (P2.2)** — open the web app at Profile. Your
+    imported resumes are listed (the active classic slot marked Default).
+    Facts shows "To review" first. Confirm a skill: it moves to Confirmed
+    and the counts update. Reject one, then Undo. Add a PDF, then a DOCX,
+    then a TXT resume: each reports how many facts were new, already known
+    and conflicting, and appears in the list (a DOCX has no "no DOCX
+    template" note). Upload a .doc or a scanned PDF: a clear error, nothing
+    added. Add a resume that gives different dates for a role you already
+    have: "Settle 1 conflict" appears; pick an answer and it closes. Edit a
+    resume's label and role tracks; make another one Default; Remove one
+    and check that facts you confirmed from it stay. With no AI key set,
+    adding a resume shows the "No API key" message.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

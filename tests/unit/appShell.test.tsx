@@ -12,6 +12,10 @@ function fakeChrome(initial: Record<string, unknown> = {}) {
   return {
     data,
     listeners,
+    runtime: {
+      sendMessage: vi.fn(() => Promise.resolve({ success: true, data: { resumes: [], claims: [], conflicts: [] } })),
+      getURL: (p: string) => `chrome-extension://test/${p}`,
+    },
     storage: {
       local: {
         get: vi.fn((key: string) => Promise.resolve(key in data ? { [key]: data[key] } : {})),
@@ -84,6 +88,16 @@ describe('web app shell', () => {
     expect(document.activeElement).toBe(h2);
     expect(root.querySelector('nav a[aria-current="page"]')?.textContent).toBe('Inbox');
     expect(root.textContent).toContain('P6.1');
+  });
+
+  it('renders the shipped Profile view instead of a placeholder', async () => {
+    await mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(chromeStub.runtime.sendMessage).toHaveBeenCalledWith({ type: 'PROFILE_GET' });
+    expect(root.textContent).not.toContain('Not built yet');
+    expect(root.textContent).toContain('No resumes yet');
   });
 
   it('links to the classic page where it already covers a route', async () => {
