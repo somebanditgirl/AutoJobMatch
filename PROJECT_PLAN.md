@@ -383,6 +383,8 @@ Rough size: Phases 3–5 at 2–3 PRs each, about 7–9 PRs.
 
 **Exit:** on fixture forms for the 3 ATSs, ≥ 95% of required fields are resolved deterministically or with high confidence, and every sensitive field comes only from the user's answers.
 
+Measured by `tests/unit/fillExit.test.ts`. A required file upload or consent box counts as resolved when it is routed to the user by rule (uploads get attached in Phase 5).
+
 ### Phase 5: Factual tailoring and review (MVP)
 | ID | Task | Size |
 |---|---|---|
@@ -449,6 +451,7 @@ Scope moved out of the main phases (owner decisions, 2026-12-20: each phase ship
 | P3.5 | Live `/pipeline` board (states, queue, worker tabs, pause) | Needs the background worker pool (P4.6); `/jobs` covers the MVP |
 | P4.2 | Approve-to-learn: the user's corrections become field-dictionary entries | Polish on top of the dictionary |
 | P4.3 | Adapters for Workday, iCIMS, SmartRecruiters | Multi-step wizards and custom widgets; after P4.4 |
+| P4.3 | Ashby's button-style Yes/No questions and async location picker, checked against live forms | The fixture models Yes/No as radios; until then those fields are listed for the user or filled as text |
 | P5.1 | Role-track base templates: the matching resume's layout is the template for each job | The default resume is the template for the MVP |
 | P5.5 | Side-by-side diff of generated text against claims in `/review` | A per-line list of source claims is enough to check |
 | P6.4 | Daily email digest, delivery (D2) and catch-up | Needs the inbox; OAuth verification or a third-party email key is a large cost for a summary |

@@ -1,6 +1,6 @@
 # AutoJobMatch
 
-> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget), Phase 2's [web app](#the-web-app-profile-preferences-and-onboarding): a setup wizard, your resumes as facts you confirm, job preferences and sensitive answers, and a profile coach; and Phase 3's [job boards and scored jobs](#job-boards-and-scored-jobs): it checks the Greenhouse, Lever and Ashby boards you pick every 6 hours, filters the jobs by your preferences and scores them with reasons. Tailoring from your confirmed facts and filling applications from the web app are not built yet.
+> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget), Phase 2's [web app](#the-web-app-profile-preferences-and-onboarding): a setup wizard, your resumes as facts you confirm, job preferences and sensitive answers, and a profile coach; Phase 3's [job boards and scored jobs](#job-boards-and-scored-jobs): it checks the Greenhouse, Lever and Ashby boards you pick every 6 hours, filters the jobs by your preferences and scores them with reasons; and Phase 4's [rules-first AutoFill](#smart-auto-fill), which answers from your confirmed facts and sensitive answers before asking the AI, and tells you about sign-in walls, CAPTCHAs and questions only you can answer. Tailoring from your confirmed facts, and filling or submitting applications from the web app on its own, are not built yet.
 
 **Smart Chrome Extension for Job Seekers** — Analyze any job posting against your resume, check H1B / PERM sponsorship history for the employer, get a match score and skill gap analysis, auto-fill applications, generate cover letters (with `.docx` / `.pdf` export), rewrite and tailor resume bullets, and track every job you apply to.
 
@@ -72,20 +72,30 @@ Click **AutoFill Application** and the extension scans every field on the page, 
 
 Only the remaining ordinary questions go to your AI provider. Uploads, consent checkboxes and signatures are always left for you.
 
+On **Greenhouse, Lever and Ashby** forms (including Greenhouse and Ashby forms embedded on a company's site), AutoFill reads only the application form, not search boxes elsewhere on the page, and skips widgets it shouldn't guess, such as Greenhouse's phone-country picker. On every form, after **Apply Selected** it shows any errors the form reports (a field marked invalid, an error message) so you can fix them.
+
+**Things only you can do.** AutoFill checks the page first and tells you when it finds:
+- a **sign-in, account-creation, verification-code or verify-your-email** step: it stops and asks you to do that step, then run AutoFill again;
+- a **CAPTCHA**: shown as "needs you" if it's on screen, or as a note if the form has an invisible one that may appear when you submit. AutoJobMatch never solves, skips or hides a CAPTCHA;
+- **required questions only you can answer**, such as a sensitive question you haven't answered in Preferences.
+
+You always submit the application yourself.
+
 A **Review before fill** panel then lists every proposed answer with where it came from (Profile, Preferences, Q&A or AI) and a checkbox, plus the fields that need you and why. Uncheck anything you don't want filled, then click **Apply Selected** to commit — or **Cancel** to discard. Nothing is written to the form until you click Apply. Forms in cross-origin frames are filled from your own data only, and frames the extension can't reach are reported.
 
 <p align="center">
-  <img src="screenshots/autofill-form.png" alt="AutoFill in action on a Greenhouse form — panel showing score and action buttons, form fields completed with teal badges" width="900">
+  <img src="screenshots/autofill-form.png" alt="AutoFill on a Greenhouse form — panel showing score and action buttons, form fields completed" width="900">
 </p>
-<p align="center"><em>AutoFill in action — form fields completed using your resume and saved Q&A answers.</em></p>
+<p align="center"><em>AutoFill on a Greenhouse form (screenshot from an earlier version; the review list now also shows where each answer came from).</em></p>
 
 Works with:
 - Standard text inputs and textareas
 - Native `<select>` dropdowns
-- Custom dropdowns built with React, Angular, or plain JS
-- Radio buttons and checkboxes
+- Searchable dropdowns (comboboxes such as React-Select) that list options as you type
+- Radio buttons, checkboxes, and groups of checkboxes that ask one question
+- Fields inside open shadow roots
 
-Sensitive fields (CSRF tokens, tracking IDs, reCAPTCHA, framework internals) are filtered out automatically — they're never sent to the AI and never written to.
+Hidden and internal fields (CSRF tokens, tracking IDs, CAPTCHA tokens, honeypots, framework internals) are skipped: they're never sent to the AI and never written to. File uploads are left for you.
 
 Always review filled fields one more time before submitting.
 
@@ -256,7 +266,7 @@ Switch between **Ocean Blue** (light), **Dark Mode**, and **Warm Amber** using t
 
 ## Where It Works
 
-AutoJobMatch works on any website with a job posting. It has dedicated extraction and auto-fill support for the most widely used platforms:
+AutoJobMatch works on any website with a job posting. It has dedicated extraction support for the most widely used platforms, and dedicated form handling (form scoping, error messages) for Greenhouse, Lever and Ashby:
 
 | Site | JD Extraction | Salary | Location | Auto-Fill |
 |------|:---:|:---:|:---:|:---:|
@@ -265,6 +275,7 @@ AutoJobMatch works on any website with a job posting. It has dedicated extractio
 | Glassdoor | ✓ | ✓ | ✓ | ✓ |
 | Greenhouse | ✓ | ✓ | ✓ | ✓ |
 | Lever | ✓ | ✓ | ✓ | ✓ |
+| Ashby | ✓* | ✓* | ✓* | ✓ |
 | Workday | ✓ | ✓ | ✓ | ✓ |
 | Any other site | ✓* | ✓* | ✓* | ✓ |
 
