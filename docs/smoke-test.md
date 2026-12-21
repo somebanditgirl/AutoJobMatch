@@ -26,8 +26,16 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
    matches what you saw on screen.
 9. **AutoFill** — open a Greenhouse job application form (any company on
    `*.greenhouse.io`). Open the panel (toolbar icon, unless Greenhouse is on
-   under Job sites) and click **AutoFill Application**. Fields fill. No
-   answer text (gender / salary / etc.) leaks into DevTools console.
+   under Job sites) and click **AutoFill Application**. The review lists
+   name, email, phone and links tagged "Profile"; EEO questions tagged
+   "Preferences" with "Decline to self-identify" (unless you set them);
+   the resume upload under "needs you". Work authorization and sponsorship
+   show "needs you" until you answer them in Preferences → Sensitive
+   answers; answer them, run AutoFill again, and they fill from Preferences.
+   With the service worker console open, no sensitive question appears in
+   the AutoFill AI request. Apply: fields fill, including React-Select
+   dropdowns. No answer text (gender / salary / etc.) leaks into DevTools
+   console.
 10. **Mark Applied** — click. Open Profile → Applied tab. Job appears.
 11. **SPA navigation** — on LinkedIn, click another job posting in the list.
     Panel resets. New job's title/company/location render. Click Analyze.

@@ -50,6 +50,6 @@ describe('desiredAtsScript', () => {
 
   it('loads content.js last, after the libraries it depends on', () => {
     expect(CONTENT_JS.at(-1)).toBe('content.js');
-    expect(CONTENT_JS.indexOf('directFill.js')).toBeLessThan(CONTENT_JS.indexOf('content.js'));
+    expect(CONTENT_JS.indexOf('fill.js')).toBeLessThan(CONTENT_JS.indexOf('content.js'));
   });
 });

@@ -21,7 +21,7 @@
  *    profile from storage, builds the appropriate prompt via aiService.js, fires
  *    the AI call through the LLM router (runLlm), and returns a structured result. Handlers are
  *    intentionally kept thin: prompt construction lives in aiService.js and
- *    deterministic logic lives in deterministicMatcher.js.
+ *    rule-based logic lives in src/.
  *
  * 3. Saved-jobs & applied-jobs CRUD — persist job records to IndexedDB
  *    with deduplication, capping, and timestamping.
@@ -41,8 +41,7 @@
  * ------------
  * - ./aiService.js            : prompt builders, provider list, defaults
  * - src/background/llm/       : the LLM router (schemas, retries, timeouts)
- * - ./deterministicMatcher.js : rule-based dropdown matcher (avoids AI calls for
- *                               common field patterns like yes/no, gender, etc.)
+ * - src/background/fill/       : the fill plan (rule-based values for form fields)
  */
 
 // ─── Imports ────────────────────────────────────────────────────────────────
@@ -53,7 +52,6 @@ import {
   PROVIDERS,        // Array of supported provider descriptors (id, name, models, …)
   buildJobAnalysisPrompt,   // Builds the prompt that scores/analyses a JD against the user's profile
   buildAutofillPrompt,      // Builds the prompt that maps form fields to profile data
-  buildDropdownMatchPrompt, // Builds the prompt that selects the best option from a dropdown list
   buildCoverLetterPrompt,   // Builds the prompt that writes a tailored cover letter
   buildBulletRewritePrompt, // Builds the prompt that rewrites resume bullets to target a specific JD
   buildSingleBulletRewritePrompt, // Builds the prompt to regenerate a single bullet
@@ -65,8 +63,6 @@ import {
   listProviderModels,   // Fetches the live model list for a given provider
 } from './aiService.js';
 
-// Rule-based matcher that resolves common dropdown questions without an AI call
-import { deterministicFieldMatcher } from './deterministicMatcher.js';
 
 // URL normalizer for cache/dedupe keys (I2). Same logic as lib/urlKey.js;
 // see tests/unit/urlKey-parity.test.js — change both copies together.
@@ -134,9 +130,9 @@ import {
   getLlmUsage,
   saveLlmBudget,
   TASKS,
-  dropdownTask,
   nullsToEmpty,
-  DROPDOWN_SKIP,
+  createFillService,
+  isSensitiveQuestion,
 } from './src/background/legacyBridge';
 
 
@@ -352,6 +348,9 @@ const { discovery, scoring } = createJobServices({
   extract: (messages, jobId) => askAI(TASKS.extractJob, messages, undefined, jobId),
 });
 
+/** The fill plan (P4.2): form values from the user's own data, no model. */
+const fill = createFillService({ legacyProfile: () => getProfile(), qa: () => getQAList() });
+
 /** Reads newly found postings for scoring, without holding up the reply. */
 function readSoon() {
   discovery.readNow().catch((e) => log.warn('reading postings failed', { error: e }));
@@ -518,74 +517,16 @@ async function handleGenerateAutofill(formFields, job) {
   const profile = await getProfile();
   if (!profile) throw new Error('No resume profile found. Upload your resume first.');
 
-  const qaList = await getQAList();
-
-  // Send ALL fields to AI — the prompt attaches Q&A hints to each field
-  // so the AI knows exactly what answer to use for each question
-  const messages = buildAutofillPrompt(profile, qaList, formFields);
+  // Hard Rule 3: sensitive questions are never sent to a model, and the
+  // user's answers to them aren't sent as hints. The content script already
+  // leaves them out (FILL_PLAN); this is the worker's own check.
+  const fields = formFields.filter((f) => !isSensitiveQuestion(f.question_text, f.question_id));
+  if (fields.length === 0) return [];
+  const qaList = (await getQAList()).filter((qa) => !isSensitiveQuestion(qa.question, ''));
+  const messages = buildAutofillPrompt(profile, qaList, fields);
   const { answers } = await askAI(TASKS.autofill, messages, settings, job);
-  return nullsToEmpty(answers);
-}
-
-/**
- * Selects the best matching option from a dropdown list for a given question.
- *
- * Uses a two-stage strategy to minimise unnecessary AI calls:
- *   Stage 1 — Deterministic matching via deterministicFieldMatcher().  Handles
- *              well-known field patterns (yes/no, gender, pronouns, work auth,
- *              etc.) using rule-based logic.  Zero AI tokens consumed on a hit.
- *   Stage 2 — AI fallback if the deterministic stage fails.  The AI response is
- *              then validated against the actual option list (exact match first,
- *              then partial) to prevent the AI from hallucinating an invalid value.
- *
- * @async
- * @param {string}   questionText - The label or question text of the dropdown.
- * @param {string[]} options      - The list of available option strings.
- * @throws {Error} If Stage 2 is reached and no API key is configured.
- * @returns {Promise<string|null>}
- *   The matched option string, or null if neither stage produced a valid match.
- */
-async function handleMatchDropdown(questionText, options, job) {
-  const profile = await getProfile();
-  const qaList = await getQAList();
-
-  // ── Stage 1: Try deterministic matching FIRST (no AI call) ──────────────
-  // deterministicFieldMatcher returns { matched: bool, option: string|null }.
-  // A hit here saves an API round-trip and avoids latency on common fields.
-  const deterMatch = deterministicFieldMatcher(questionText, options, qaList, profile);
-  if (deterMatch.matched && deterMatch.option) {
-    return deterMatch.option;
-  }
-
-  // ── Stage 2: Fall back to AI only if deterministic matching failed ───────
-  // Settings are loaded lazily here to avoid the async storage read when the
-  // deterministic path succeeds (the common case for well-known fields).
-  const settings = await getSettings();
-  if (!hasAICredentials(settings)) throw new Error('No API key configured.');
-
-  const messages = buildDropdownMatchPrompt(profile, qaList, questionText, options);
-  // The schema limits the choice to these options or SKIP.
-  const { choice } = await askAI(dropdownTask(options), messages, settings, job);
-  if (choice === DROPDOWN_SKIP) return null;
-  const aiChoice = choice.trim();
-
-  // ── Stage 3: Validate AI's choice exists in the actual options ───────────
-  // Prevent the AI from returning a hallucinated / rephrased value that would
-  // break the form fill.  Try exact case-insensitive match first.
-  const choiceLower = aiChoice.toLowerCase().trim();
-  for (const opt of options) {
-    if (opt.toLowerCase().trim() === choiceLower) return opt;
-  }
-  // Partial match as a secondary fallback: catches minor wording differences
-  // (e.g. "United States" vs "United States of America").
-  for (const opt of options) {
-    const optLower = opt.toLowerCase().trim();
-    if (optLower.includes(choiceLower) || choiceLower.includes(optLower)) return opt;
-  }
-
-  // AI returned something that doesn't match any option — leave field unfilled
-  // rather than submitting a wrong value.
-  return null;
+  const asked = new Set(fields.map((f) => String(f.question_id)));
+  return nullsToEmpty(answers).filter((a) => asked.has(String(a.question_id)));
 }
 
 /**
@@ -1337,7 +1278,9 @@ const handlers = {
 
   'GENERATE_AUTOFILL': (msg, sender) => handleGenerateAutofill(msg.formFields, jobKeyOf(sender)),
 
-  'MATCH_DROPDOWN': (msg, sender) => handleMatchDropdown(msg.questionText, msg.options, jobKeyOf(sender)),
+  // The fill plan (P4.2): values from the user's own data for the fields a
+  // content script found; only the values for those fields go back.
+  'FILL_PLAN': (msg) => fill.plan(msg.fields),
 
   'H1B_LOOKUP': (msg) => handleH1bLookup(msg.company),
 
@@ -1428,13 +1371,8 @@ const handlers = {
     return { success: true };
   },
 
-  // Content scripts get answers only. Unaccepted suggestions stay on the
-  // extension pages (Hard Rule 2).
-  'GET_QA_LIST': async (msg, sender, context) => {
-    const list = await getQAList();
-    if (context !== 'content_script') return list;
-    return list.map(({ suggestion: _suggestion, ...qa }) => qa);
-  },
+  // Extension pages only (content scripts get fill values through FILL_PLAN).
+  'GET_QA_LIST': () => getQAList(),
 
   // Extension pages only: suggest Q&A answers from the user's resumes.
   'SUGGEST_QA_ANSWERS': (msg) => handleSuggestQaAnswers(msg.questions),

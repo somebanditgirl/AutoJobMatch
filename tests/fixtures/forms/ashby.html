@@ -1,0 +1,54 @@
+<!-- Sanitized Ashby application form, as rendered client-side. Every
+     label, id and option is generic. -->
+<div class="ashby-application-form-container">
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="_systemfield_name">Name<span>*</span></label>
+    <input id="_systemfield_name" name="_systemfield_name" type="text" required placeholder="Type here...">
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="_systemfield_email">Email<span>*</span></label>
+    <input id="_systemfield_email" name="_systemfield_email" type="email" required placeholder="hello@example.com...">
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="field-phone">Phone Number</label>
+    <input id="field-phone" name="field-phone" type="tel">
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="_systemfield_resume">Resume<span>*</span></label>
+    <input id="_systemfield_resume" name="_systemfield_resume" type="file" required style="display:none">
+    <button type="button">Upload File</button>
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="field-linkedin">LinkedIn Profile</label>
+    <input id="field-linkedin" name="field-linkedin" type="text">
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="field-location">Location<span>*</span></label>
+    <input id="field-location" name="field-location" role="combobox" aria-autocomplete="list" type="text" required>
+  </div>
+  <fieldset class="ashby-application-form-field-entry">
+    <legend class="ashby-application-form-question-title">Will you now or in the future require visa sponsorship to work in the US?*</legend>
+    <div class="_yesno">
+      <label><input type="radio" name="field-sponsor" value="true" required>Yes</label>
+      <label><input type="radio" name="field-sponsor" value="false">No</label>
+    </div>
+  </fieldset>
+  <fieldset class="ashby-application-form-field-entry">
+    <legend class="ashby-application-form-question-title">How many years of professional experience do you have?*</legend>
+    <label><input type="radio" name="field-years" value="0-2" required>0-2</label>
+    <label><input type="radio" name="field-years" value="3-5">3-5</label>
+    <label><input type="radio" name="field-years" value="6-9">6-9</label>
+    <label><input type="radio" name="field-years" value="10+">10+</label>
+  </fieldset>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="field-relocate">Are you open to relocating?<span>*</span></label>
+    <select id="field-relocate" name="field-relocate" required><option value=""></option><option>Yes</option><option>No</option></select>
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="field-ack">
+      <input id="field-ack" name="field-ack" type="checkbox" required>
+      I acknowledge that the information I provided is accurate.
+    </label>
+  </div>
+  <button type="submit" class="ashby-application-form-submit-button">Submit Application</button>
+</div>

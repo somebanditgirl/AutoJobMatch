@@ -438,7 +438,7 @@ Scope moved out of the main phases (owner decisions, 2026-12-20: each phase ship
 | P2.6 | Edit `autonomousInferenceFloor` in `/settings` (stored now, default 0.65, never below it) and mirror the slider there | `/settings` is built later; the slider lives on `/coach` and in onboarding |
 | Phase 2 exit | Retire `profile.html`: move AI settings, ATS job-site opt-ins and the LinkedIn import to `/settings`, applied jobs to `/records`, stats to `/analytics`, contact details and the Q&A bank to `/profile` | Each belongs with the view that phase builds; the classic page keeps working meanwhile |
 | P2.2 | The in-page panel (analyze, autofill, tailoring) still reads the legacy resume slots, not confirmed claims | Fill and tailoring are rebuilt on claims in P4 and P5 |
-| P2.3 | Sync the Q&A bank's demographic and work-authorization answers with Preferences → Sensitive answers | Fill engine (P4) reads Preferences; until then the legacy autofill reads the Q&A bank |
+| P2.3 | Sync the Q&A bank's demographic and work-authorization answers with Preferences → Sensitive answers | Since P4.2 the fill reads only Preferences for these; a one-time import of old Q&A answers into Preferences would save re-entry |
 | P2.2 | "Confirm all" as one batch message; re-check a conflict when one side is edited | Small UX polish |
 | P3.2 | SmartRecruiters posting API, RSS/JSON feeds, Workday and iCIMS career-site polling | MVP covers the three boards with clean public APIs |
 | P3.2 | Lever's EU instance (`api.eu.lever.co`) and Ashby/Greenhouse boards behind custom career domains | Needs another optional host; add when a user's board needs it |

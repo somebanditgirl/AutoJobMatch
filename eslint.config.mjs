@@ -56,13 +56,13 @@ export default tseslint.config(
   },
   // Worker code logs through the redacting logger (P1.5), never console.
   {
-    files: ['background.js', 'aiService.js', 'deterministicMatcher.js', 'lib/*.mjs', 'src/background/**/*.ts', 'src/entrypoints/background.ts', 'src/storage/**/*.ts', 'src/core/**/*.ts'],
+    files: ['background.js', 'aiService.js', 'lib/*.mjs', 'src/background/**/*.ts', 'src/entrypoints/background.ts', 'src/storage/**/*.ts', 'src/core/**/*.ts'],
     rules: { 'no-console': 'error' },
   },
   // Secrets are read only in the service worker (AGENTS Hard Rule 7, P1.2).
   // credentials.ts also checks at runtime; this catches it at review time.
   {
-    files: ['src/**/*.{ts,tsx}', 'profile.js', 'content.js', 'directFill.js', 'lib/*.js'],
+    files: ['src/**/*.{ts,tsx}', 'profile.js', 'content.js', 'lib/*.js'],
     ignores: ['src/background/**', 'src/entrypoints/background.ts'],
     rules: {
       'no-restricted-imports': [
@@ -74,7 +74,7 @@ export default tseslint.config(
 
   // Legacy service worker and the modules it imports (bundled by WXT)
   {
-    files: ['background.js', 'aiService.js', 'deterministicMatcher.js', 'lib/*.mjs'],
+    files: ['background.js', 'aiService.js', 'lib/*.mjs'],
     languageOptions: {
       sourceType: 'module',
       globals: { ...globals.serviceworker, chrome: 'readonly' },
@@ -83,7 +83,7 @@ export default tseslint.config(
 
   // Legacy content scripts (classic scripts sharing globals, in load order)
   {
-    files: ['content.js', 'directFill.js', 'lib/urlKey.js', 'lib/fieldFilter.js', 'lib/visaPhrases.js', 'lib/panelWheel.js'],
+    files: ['content.js', 'lib/urlKey.js', 'lib/visaPhrases.js', 'lib/panelWheel.js'],
     languageOptions: {
       sourceType: 'script',
       globals: { ...globals.browser, chrome: 'readonly', module: 'readonly', ...legacyContentGlobals },
