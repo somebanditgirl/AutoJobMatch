@@ -46,7 +46,7 @@ describe('data database v4', () => {
     await promisify(tx.objectStore(KV_STORE).put({ schemaVersion: 1, value: 7 }, 'tailoredResumeCounter'));
     v3.close();
 
-    const v4 = await openDatabase(idb, DATA_DB_SPEC);
+    const v4 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 4 });
     expect(v4.version).toBe(4);
     const names = [...v4.objectStoreNames];
     for (const s of [KV_STORE, LOG_STORE, RESUMES_STORE, CLAIMS_STORE, CONFLICTS_STORE]) expect(names).toContain(s);

@@ -4,6 +4,8 @@
 // changes, so artifacts can be traced to the prompt that made them.
 import { z } from 'zod';
 import type { LlmTask } from './types';
+import { deepenReplySchema, DEEPEN_PROMPT_VERSION } from '../interview/deepen';
+import { inferSkillsReplySchema, INFER_SKILLS_PROMPT_VERSION } from './prompts/inferSkills';
 
 const text = z.string().nullable().default('');
 const list = z.array(z.string()).max(300).default([]);
@@ -72,6 +74,8 @@ export const TASKS = {
   rewriteBullets: task({ id: 'rewrite_bullets', promptVersion: 1, tier: 'reasoning', schema: bulletRewriteSchema, maxTokens: 4_096, temperature: 0.2 }),
   rewriteBullet: task({ id: 'rewrite_bullet', promptVersion: 1, tier: 'reasoning', schema: bulletSchema, maxTokens: 512, temperature: 0.4 }),
   customBullet: task({ id: 'custom_bullet', promptVersion: 1, tier: 'reasoning', schema: bulletSchema, maxTokens: 512, temperature: 0.3 }),
+  inferSkills: task({ id: 'infer_skills', promptVersion: INFER_SKILLS_PROMPT_VERSION, tier: 'reasoning', schema: inferSkillsReplySchema, maxTokens: 4_096, temperature: 0.2 }),
+  deepenQuestions: task({ id: 'deepen_questions', promptVersion: DEEPEN_PROMPT_VERSION, tier: 'reasoning', schema: deepenReplySchema, maxTokens: 2_048, temperature: 0.3 }),
   qaSuggest: task({ id: 'qa_suggest', promptVersion: 1, tier: 'reasoning', schema: qaSuggestSchema, maxTokens: 4_096, temperature: 0 }),
 } as const;
 

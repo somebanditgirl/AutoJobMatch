@@ -28,6 +28,10 @@ export const BY_STATUS = 'byStatus';
 /** claimConflicts: by status, to list open conflicts. */
 export const BY_CONFLICT_STATUS = 'byStatus';
 
+/** Profile-coach interview questions (P2.5), indexed by status. */
+export const QUESTIONS_STORE = 'interviewQuestions';
+export const BY_QUESTION_STATUS = 'byStatus';
+
 const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
   // v1 (shipped with the LinkedIn import): the key-value store.
   1: (db) => {
@@ -56,9 +60,15 @@ const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
       db.createObjectStore(CONFLICTS_STORE).createIndex(BY_CONFLICT_STATUS, 'value.status');
     }
   },
+  // v5 (P2.5): interview questions. Keys are the questions' ids.
+  5: (db) => {
+    if (!db.objectStoreNames.contains(QUESTIONS_STORE)) {
+      db.createObjectStore(QUESTIONS_STORE).createIndex(BY_QUESTION_STATUS, 'value.status');
+    }
+  },
 };
 
-export const DATA_DB_VERSION = 4;
+export const DATA_DB_VERSION = 5;
 
 export const DATA_DB_SPEC: DatabaseSpec = {
   name: DATA_DB_NAME,

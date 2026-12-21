@@ -8,6 +8,8 @@
 //   so a confirmed claim stays exactly what the user confirmed, and a rejected
 //   one stays rejected.
 // - New facts become `proposed` claims from `resume_parse`.
+// - An `inferred` skill that a resume actually lists stops being a guess: it
+//   becomes a `proposed` claim from `resume_parse`, for the user to confirm.
 // - Two resumes that disagree about the same role or degree (same company and
 //   title with different dates; same company and dates with a different title)
 //   produce a conflict for the user to settle. Neither version is picked.
@@ -104,7 +106,11 @@ export function mergeResume(existing: readonly Claim[], extracted: Extracted, op
 
   const touch = (c: Claim): Claim => {
     if (c.sourceResumeIds.includes(resumeId)) return c;
-    const updated: Claim = { ...c, sourceResumeIds: [...c.sourceResumeIds, resumeId], updatedAt: now };
+    let updated: Claim = { ...c, sourceResumeIds: [...c.sourceResumeIds, resumeId], updatedAt: now };
+    if (c.status === 'inferred') {
+      updated = { ...updated, status: 'proposed', source: 'resume_parse' };
+      delete updated.inference;
+    }
     const i = pool.findIndex((p) => p.id === c.id);
     if (i !== -1) pool[i] = updated;
     const k = simpleKey(c.data);

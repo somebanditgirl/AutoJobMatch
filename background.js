@@ -120,6 +120,7 @@ import {
   putAiSettings,
   rejectionError,
   store,
+  createCoachService,
   createPreferencesService,
   createProfileService,
   ensureUserDataMigrated,
@@ -328,6 +329,41 @@ const profileService = createProfileService(async (text) => {
 
 /** Preferences, sensitive answers and onboarding progress (P2.3, P2.4). */
 const preferences = createPreferencesService();
+
+/**
+ * The profile coach (P2.5, P2.6): interview questions and inferred skills.
+ * Its model calls go through the same schema-validated, budget-metered askAI.
+ */
+const coach = createCoachService({
+  available: async () => hasAICredentials(await getSettings()),
+  inferSkills: (messages) => askAI(TASKS.inferSkills, messages),
+  deepen: (messages) => askAI(TASKS.deepenQuestions, messages),
+});
+
+/**
+ * Runs a PROFILE_* change, then tells the coach the claims changed (prunes
+ * inferred skills whose evidence is gone; marks inference due). A coach
+ * failure never fails the user's change.
+ */
+async function profileChange(work) {
+  const result = await work;
+  await coach.profileChanged().catch((e) => log.warn('coach update after profile change failed', { error: e }));
+  return result;
+}
+
+/** Starts an inference run without holding up the reply; the run persists its own status. */
+function inferSoon() {
+  coach.runInference().catch((e) => log.warn('skill inference failed', { error: e }));
+}
+
+/** Onboarding finished: start the periodic-review clock and suggest skills. */
+async function completeOnboardingStep(step) {
+  const state = await preferences.onboarding.complete(step);
+  if (state.finishedAt !== null) {
+    coach.runPeriodic().then(inferSoon).catch((e) => log.warn('coach start after onboarding failed', { error: e }));
+  }
+  return state;
+}
 
 /**
  * Suggests answers for the given Q&A questions from the user's saved resume
@@ -1214,23 +1250,41 @@ const handlers = {
 
   // ── Master Profile (P2.2): extension pages only ────────────────────────
   'PROFILE_GET': () => profileService.get(),
-  'PROFILE_ADD_RESUME': (msg) => profileService.addResume(msg),
+  'PROFILE_ADD_RESUME': (msg) => profileChange(profileService.addResume(msg)),
   'PROFILE_UPDATE_RESUME': (msg) => profileService.updateResume(msg.id, { label: msg.label, roleTracks: msg.roleTracks, isDefault: msg.isDefault }),
-  'PROFILE_REMOVE_RESUME': (msg) => profileService.removeResume(msg.id),
-  'PROFILE_SET_CLAIM_STATUS': (msg) => profileService.setClaimStatus(msg.id, msg.status),
-  'PROFILE_SETTLE_CONFLICT': (msg) => profileService.settleConflict(msg.id, msg.keep),
+  'PROFILE_REMOVE_RESUME': (msg) => profileChange(profileService.removeResume(msg.id)),
+  'PROFILE_SET_CLAIM_STATUS': (msg) => profileChange(profileService.setClaimStatus(msg.id, msg.status)),
+  'PROFILE_SETTLE_CONFLICT': (msg) => profileChange(profileService.settleConflict(msg.id, msg.keep)),
   'PROFILE_PREVIEW_REPLACE': (msg) => profileService.previewReplace(msg),
-  'PROFILE_APPLY_REPLACE': (msg) => profileService.applyReplace(msg.token),
+  'PROFILE_APPLY_REPLACE': (msg) => profileChange(profileService.applyReplace(msg.token)),
   'PROFILE_CANCEL_REPLACE': (msg) => profileService.cancelReplace(msg.token),
-  'PROFILE_EDIT_CLAIM': (msg) => profileService.editClaim(msg.id, msg.edit),
-  'PROFILE_ADD_CLAIM': (msg) => profileService.addClaim(msg.add),
+  'PROFILE_EDIT_CLAIM': (msg) => profileChange(profileService.editClaim(msg.id, msg.edit)),
+  'PROFILE_ADD_CLAIM': (msg) => profileChange(profileService.addClaim(msg.add)),
 
   // ── Preferences, sensitive answers, onboarding (P2.3, P2.4): pages only ─
   'PREFERENCES_GET': () => preferences.get(),
   'PREFERENCES_SAVE': (msg) => preferences.save(msg.preferences),
   'ONBOARDING_GET': () => preferences.onboarding.get(),
-  'ONBOARDING_COMPLETE_STEP': (msg) => preferences.onboarding.complete(msg.step),
+  'ONBOARDING_COMPLETE_STEP': (msg) => completeOnboardingStep(msg.step),
   'ONBOARDING_GO_TO': (msg) => preferences.onboarding.goTo(msg.step),
+
+  // ── Profile coach (P2.5, P2.6): pages only ─────────────────────────────
+  'COACH_GET': async () => {
+    await coach.runPeriodic();
+    return coach.view();
+  },
+  'COACH_SAVE_SETTINGS': async (msg) => {
+    const view = await coach.saveSettings({ promiscuity: msg.promiscuity, interviewEveryDays: msg.interviewEveryDays });
+    inferSoon();
+    return view;
+  },
+  'COACH_ASK_MORE': () => coach.askMore(),
+  'COACH_ANSWER': (msg) => coach.answer(msg.id, msg.answer),
+  'COACH_DISMISS': (msg) => coach.dismiss(msg.id),
+  'COACH_FIND_SKILLS': async () => {
+    await coach.runInference({ force: true });
+    return coach.view();
+  },
 
   'ANALYZE_JOB': (msg, sender) => handleAnalyzeJob(msg.jobDescription, msg.jobTitle, msg.company, jobKeyOf(sender)),
 
@@ -1526,6 +1580,7 @@ function migrateUserDataSoon() {
   ensureUserDataMigrated()
     .then((report) => { if (report.migrated.length || report.kept.length) log.info('legacy data migrated', report); })
     .then(() => profileService.ensureImported())
+    .then(() => coach.startup())
     .catch((e) => log.error('legacy data migration failed; will retry', { error: e }));
 }
 chrome.runtime.onInstalled.addListener(migrateUserDataSoon);
