@@ -1,9 +1,11 @@
 <!-- Sanitized Greenhouse (job-boards, React) application form. Structure
      modelled on a public posting; every label, id and option is generic. -->
+<div class="job-search"><label for="search">Search jobs</label><input id="search" type="text"></div>
 <form id="application-form">
   <div class="field-wrapper">
     <label id="first_name-label" for="first_name" class="label">First Name<span class="required">*</span></label>
-    <input id="first_name" class="input" aria-label="First Name" aria-required="true" type="text" required>
+    <input id="first_name" class="input" aria-label="First Name" aria-required="true" aria-describedby="first_name-description first_name-error" type="text" required>
+    <div id="first_name-description"></div><div id="first_name-error" class="helper-text helper-text--error"></div>
   </div>
   <div class="field-wrapper">
     <label id="last_name-label" for="last_name" class="label">Last Name<span class="required">*</span></label>

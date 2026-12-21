@@ -301,7 +301,7 @@ describe('fixture forms', () => {
 
   it('fills a fixture end to end through the page API', async () => {
     load(fixture('ashby'));
-    const api = createFillApi(document);
+    const api = createFillApi(document, { hostname: 'jobs.ashbyhq.com', pathname: '/acme/apply' });
     const { fields } = api.detect();
     const values = resolveFields(fields, sources()).flatMap((x) => (x.status === 'filled' && x.id !== 'field-location' ? [{ id: x.id, value: x.value }] : []));
     const res = await api.apply(values);
