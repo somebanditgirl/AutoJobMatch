@@ -670,3 +670,13 @@ ul.plain {
 .slider-field + label select {
   margin-left: var(--jm-space-2);
 }
+
+/* Link to the classic profile page, below the nav (MVP: AI settings live there). */
+.nav-classic {
+  display: grid;
+  gap: 2px;
+  margin: var(--jm-space-5) var(--jm-space-3) 0;
+  padding-top: var(--jm-space-3);
+  border-top: 1px solid var(--jm-border);
+  font-size: 13px;
+}

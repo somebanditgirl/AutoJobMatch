@@ -1,24 +1,15 @@
 // Web app routes (PROJECT_PLAN §4.6). The app is a single extension page,
-// app.html, routed by the URL hash (app.html#/inbox) so deep links survive a
+// app.html, routed by the URL hash (app.html#/review) so deep links survive a
 // reload and no server-side routing is needed.
 //
 // Views are built phase by phase. Until a route's view ships, it says which
 // task builds it and links to whatever already does the job on the classic
 // profile page (profile.html), so the shell never pretends a feature exists.
+// Only views planned for the MVP (PROJECT_PLAN §5, Phases 3–5) are listed;
+// post-MVP views (Needs you, Inbox, Records, Analytics, Settings) are added
+// when their phase starts.
 
-export type RouteId =
-  | 'onboarding'
-  | 'profile'
-  | 'coach'
-  | 'preferences'
-  | 'sources'
-  | 'pipeline'
-  | 'review'
-  | 'needs-you'
-  | 'inbox'
-  | 'records'
-  | 'analytics'
-  | 'settings';
+export type RouteId = 'onboarding' | 'profile' | 'coach' | 'preferences' | 'jobs' | 'review';
 
 /** A tab of the classic profile page (profile.js handles these hashes). */
 export type LegacyTab = 'profile' | 'qa' | 'applied' | 'stats' | 'settings';
@@ -67,56 +58,16 @@ export const ROUTES: readonly Route[] = [
     legacy: { tab: 'qa', label: 'Edit your Q&A answers' },
   },
   {
-    id: 'sources',
-    label: 'Sources',
-    purpose: 'Job boards, companies and feeds to watch, with a mode and status for each.',
-    plannedIn: 'P3.5',
-    legacy: { tab: 'settings', label: 'Choose job sites for automatic detection' },
-  },
-  {
-    id: 'pipeline',
-    label: 'Pipeline',
-    purpose: 'Every job the tool is working on, by state, with pause and stop controls.',
+    id: 'jobs',
+    label: 'Jobs',
+    purpose: 'Jobs found on the boards you choose, scored and explained, and the boards themselves.',
     plannedIn: 'P3.5',
   },
   {
     id: 'review',
     label: 'Review',
-    purpose: 'Filled applications waiting for you, with each generated line traced to your facts.',
+    purpose: 'Tailored resumes and answers waiting for you, with each line traced to your facts.',
     plannedIn: 'P5.5',
-  },
-  {
-    id: 'needs-you',
-    label: 'Needs you',
-    purpose: 'Jobs parked on something only you can do, such as a CAPTCHA or a login.',
-    plannedIn: 'P6.3',
-  },
-  {
-    id: 'inbox',
-    label: 'Inbox',
-    purpose: 'Everything the tool did and everything it needs, newest first.',
-    plannedIn: 'P6.1',
-  },
-  {
-    id: 'records',
-    label: 'Records',
-    purpose: 'Every application with what was submitted, its outcome, and export.',
-    plannedIn: 'P8.1',
-    legacy: { tab: 'applied', label: 'See jobs you marked as applied' },
-  },
-  {
-    id: 'analytics',
-    label: 'Analytics',
-    purpose: 'Your funnel from discovered to offer, and what works by source, title and resume.',
-    plannedIn: 'P8.2',
-    legacy: { tab: 'stats', label: 'See match-score stats' },
-  },
-  {
-    id: 'settings',
-    label: 'Settings',
-    purpose: 'AI providers and budget, caps, autonomy thresholds, notifications and your data.',
-    plannedIn: 'P2.6 onward',
-    legacy: { tab: 'settings', label: 'Open AI settings' },
   },
 ];
 
@@ -134,8 +85,8 @@ export function routeById(id: RouteId): Route {
 export type ParsedHash = { route: Route } | { route: null; path: string };
 
 /**
- * Reads `location.hash`. Accepts `#/inbox`, `#inbox`, and trailing slashes or
- * query strings (`#/inbox/?x=1`). An empty hash is the default route.
+ * Reads `location.hash`. Accepts `#/review`, `#review`, and trailing slashes or
+ * query strings (`#/review/?x=1`). An empty hash is the default route.
  */
 export function parseHash(hash: string): ParsedHash {
   const raw = hash.replace(/^#/, '').split('?')[0] ?? '';
@@ -157,6 +108,9 @@ function safeDecode(s: string): string {
 export function hrefFor(id: RouteId): string {
   return `#/${id}`;
 }
+
+/** The classic profile page, for what the web app doesn't cover yet. */
+export const CLASSIC_PAGE_HREF = 'profile.html';
 
 /** URL of a classic profile-page tab, relative to app.html. */
 export function legacyHref(tab: LegacyTab): string {

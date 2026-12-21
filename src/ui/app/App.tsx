@@ -7,7 +7,7 @@ import { CoachView } from './coach/CoachView';
 import { OnboardingView } from './onboarding/OnboardingView';
 import { PreferencesView } from './preferences/PreferencesView';
 import { ProfileView } from './profile/ProfileView';
-import { ROUTES, hrefFor, legacyHref, parseHash, type ParsedHash, type Route, type RouteId } from './routes';
+import { CLASSIC_PAGE_HREF, ROUTES, hrefFor, legacyHref, parseHash, type ParsedHash, type Route, type RouteId } from './routes';
 import { THEMES, THEME_LABELS, applyTheme, loadTheme, onThemeChanged, saveTheme, type Theme } from '../theme';
 
 /** Routes whose view has shipped. The rest show PlannedView. */
@@ -87,6 +87,10 @@ function Nav({ current }: { current: Route | null }) {
           </li>
         ))}
       </ul>
+      <p class="nav-classic">
+        <a href={CLASSIC_PAGE_HREF}>Classic profile page</a>
+        <span class="muted">AI settings, Q&amp;A, applied jobs</span>
+      </p>
     </nav>
   );
 }

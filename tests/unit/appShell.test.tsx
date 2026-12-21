@@ -70,9 +70,9 @@ afterEach(() => {
 describe('web app shell', () => {
   it('lists every section in the navigation and marks the default one current', async () => {
     await mount();
-    const links = [...root.querySelectorAll<HTMLAnchorElement>('nav a')];
-    expect(links.map((a) => a.textContent)).toContain('Needs you');
-    expect(links).toHaveLength(12);
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('nav .nav a')];
+    expect(links.map((a) => a.textContent)).toEqual(['Onboarding', 'Profile', 'Profile coach', 'Preferences', 'Jobs', 'Review']);
+    expect(root.querySelector('nav .nav-classic a')?.getAttribute('href')).toBe('profile.html');
     const current = root.querySelectorAll('nav a[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0]?.textContent).toBe('Profile');
@@ -82,12 +82,12 @@ describe('web app shell', () => {
 
   it('follows the hash to another route and focuses its heading', async () => {
     await mount();
-    await go('#/inbox');
+    await go('#/review');
     const h2 = root.querySelector('h2');
-    expect(h2?.textContent).toBe('Inbox');
+    expect(h2?.textContent).toBe('Review');
     expect(document.activeElement).toBe(h2);
-    expect(root.querySelector('nav a[aria-current="page"]')?.textContent).toBe('Inbox');
-    expect(root.textContent).toContain('P6.1');
+    expect(root.querySelector('nav a[aria-current="page"]')?.textContent).toBe('Review');
+    expect(root.textContent).toContain('P5.5');
   });
 
   it('renders the shipped Profile view instead of a placeholder', async () => {
@@ -100,11 +100,10 @@ describe('web app shell', () => {
     expect(root.textContent).toContain('No resumes yet');
   });
 
-  it('links to the classic page where it already covers a route', async () => {
+  it('a post-MVP view such as Settings is not found yet', async () => {
     await mount();
     await go('#/settings');
-    const link = root.querySelector<HTMLAnchorElement>('main a.btn');
-    expect(link?.getAttribute('href')).toBe('profile.html#settings');
+    expect(root.querySelector('h2')?.textContent).toBe('Page not found');
   });
 
   it('shows not found for an unknown route, rendering the path as text', async () => {

@@ -3,21 +3,8 @@ import { DEFAULT_ROUTE, ROUTES, hrefFor, legacyHref, parseHash, routeById } from
 import { DEFAULT_THEME, normalizeTheme, applyTheme } from '../../src/ui/theme';
 
 describe('web app routes', () => {
-  it('has the PROJECT_PLAN §4.6 routes, in order, each once', () => {
-    expect(ROUTES.map((r) => r.id)).toEqual([
-      'onboarding',
-      'profile',
-      'coach',
-      'preferences',
-      'sources',
-      'pipeline',
-      'review',
-      'needs-you',
-      'inbox',
-      'records',
-      'analytics',
-      'settings',
-    ]);
+  it('has the MVP routes from PROJECT_PLAN §4.6, in order, each once', () => {
+    expect(ROUTES.map((r) => r.id)).toEqual(['onboarding', 'profile', 'coach', 'preferences', 'jobs', 'review']);
   });
 
   it('every route names the plan task that builds it', () => {
@@ -30,13 +17,15 @@ describe('web app routes', () => {
     expect(parseHash('#/')).toEqual({ route: routeById(DEFAULT_ROUTE) });
   });
 
-  it.each(['#/inbox', '#inbox', '#/inbox/', '#//inbox', '#/Inbox', '#/inbox?unread=1'])('reads %s as inbox', (hash) => {
+  it.each(['#/review', '#review', '#/review/', '#//review', '#/Review', '#/review?id=1'])('reads %s as review', (hash) => {
     const parsed = parseHash(hash);
-    expect(parsed.route?.id).toBe('inbox');
+    expect(parsed.route?.id).toBe('review');
   });
 
-  it('reads the hyphenated route', () => {
-    expect(parseHash('#/needs-you').route?.id).toBe('needs-you');
+  it('post-MVP views are not routes yet', () => {
+    for (const p of ['inbox', 'needs-you', 'records', 'analytics', 'settings', 'sources', 'pipeline']) {
+      expect(parseHash(`#/${p}`)).toEqual({ route: null, path: p });
+    }
   });
 
   it('an unknown path is not found and keeps the path for the message', () => {
@@ -44,7 +33,7 @@ describe('web app routes', () => {
   });
 
   it('decodes percent-encoding, and keeps a malformed escape as typed', () => {
-    expect(parseHash('#/needs%2Dyou').route?.id).toBe('needs-you');
+    expect(parseHash('#/revie%77').route?.id).toBe('review');
     expect(parseHash('#/%3Cb%3E')).toEqual({ route: null, path: '<b>' });
     expect(parseHash('#/%E0%A4%A')).toEqual({ route: null, path: '%E0%A4%A' });
   });
