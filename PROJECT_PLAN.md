@@ -268,6 +268,8 @@ DISCOVERED → NORMALIZED → FILTERED_OUT | SCORED → BELOW_THRESHOLD | SHORTL
 
 ### 4.5 Inbox, badge, notifications, daily email
 
+Post-MVP: the inbox, badge and notifications are Phase 6; the daily email is in the §5.1 backlog.
+
 - **Inbox** (IndexedDB) is the single source of truth. Kinds: `applied`, `blocker`, `interview_question`, `digest`, `error`. Read/unread state per item, plus bulk mark-read.
 - **Badge:** `chrome.action.setBadgeText` shows the count of unread `applied` items ("99+" cap). `setBadgeBackgroundColor` shows the normal color, or the alert color when unresolved blockers exist. It's recomputed on inbox change and on SW startup.
 - **Chrome notifications** (`notifications` permission): one per new blocker (coalesced per ATS host within a few minutes), one for the daily digest, and one for errors that stop runs. Clicking deep-links into the web app route.
@@ -294,9 +296,8 @@ DISCOVERED → NORMALIZED → FILTERED_OUT | SCORED → BELOW_THRESHOLD | SHORTL
 | `/profile` | Resumes (upload many, label, role tracks, re-upload diff), merged claims table (confirm/edit/retire, source resumes, inferred skills with confidence), Q&A bank |
 | `/coach` | Profile coach: interview questions, inferred-skill yes/no cards, promiscuity slider and check-in cadence |
 | `/preferences` | Titles, seniority, salary/benefits, locations, companies/industries, dealbreakers, sensitive answers |
-| `/sources` | ATS boards, companies, feeds; per-source mode; host-permission grants; last run status |
-| `/pipeline` | Live board by state; current run, queue, worker tabs; pause/kill switch |
-| `/review` | Ready-for-review applications with diff view (generated vs claims), approve → open tab to submit (or autonomous approve in shadow mode) |
+| `/jobs` | MVP: shortlisted jobs with scores and reasons, filtered-out jobs with the reason, and sources (boards, host-permission grants, last run). Later splits into `/sources` and a live `/pipeline` board with pause/kill switch |
+| `/review` | Ready-for-review applications with each generated line's source claims, inferred skills to tick, Open and fill → the user submits → Mark applied (later: autonomous approve in shadow mode) |
 | `/needs-you` | Blockers grouped by host, expiry, one-click open |
 | `/inbox` | All messages, unread filters, mark read (drives the badge) |
 | `/records` | Every application: submitted values, artifacts, gate decision, confirmation, outcome logging; export CSV/JSON |
@@ -344,51 +345,67 @@ Sizes are relative (S < M < L < XL). Each phase ends with its **exit criteria** 
 
 **Exit:** a new user can go from resume to confirmed claims and complete preferences in the web app, which is the home for profile, preferences and onboarding. (Retiring `profile.html` entirely moved to the §5.1 backlog: its remaining screens belong to Settings, Records and Analytics.)
 
-### Phase 3: Background discovery and scoring
+### MVP: the supervised loop (Phases 3–5)
+
+Owner decision, 2026-12-20: reach a usable MVP sooner by finishing one loop end to end before adding background automation. The MVP is:
+
+> Jobs from Greenhouse, Lever and Ashby boards the user picks appear daily with explained scores. For a shortlisted job, the user reviews a factual tailored resume and screening answers, clicks **Open and fill**, checks the form, and submits it themselves. The application is recorded.
+
+What that cuts, and why it's safe to cut:
+
+- **Fill happens in a tab the user opens from Review, not in a background worker-tab pool.** The user is there, so a CAPTCHA or login is handled on the spot instead of becoming a parked blocker with notifications and resume. This is the Assist mode (AGENTS §6.1) on a queue of prepared jobs.
+- **Three ATSs, all single-page forms with public posting APIs.** Workday, iCIMS and SmartRecruiters (multi-step wizards, no listing API) wait.
+- **No inbox, badge, notifications or email yet.** `/jobs` and `/review` show what's new and what's waiting.
+- **No autonomous submission yet.** Phase 7 keeps every guardrail; it just comes after the MVP.
+
+Permissions the MVP will ask the owner for when the task lands: `alarms` (P3.1) and optional host permissions for the three posting APIs, requested when the user turns a source on (P3.2).
+
+Rough size: Phases 3–5 at 2–3 PRs each, about 7–9 PRs.
+
+### Phase 3: Discovery and scoring (MVP)
 | ID | Task | Size |
 |---|---|---|
-| P3.1 | Scheduler (alarms), run model, recovery on startup | M |
-| P3.2 | Source connectors: Greenhouse, Lever, Ashby, SmartRecruiters, RSS/JSON, manual capture; source policy table | L |
-| P3.3 | Normalization, dedupe, sanitization, per-host rate limiting | M |
+| P3.1 | Scheduler: one discovery alarm plus catch-up on startup; move the coach's periodic review and pending inference onto it | S |
+| P3.2 | Source connectors: Greenhouse, Lever and Ashby posting APIs, plus manual capture of the current tab; source policy table | M |
+| P3.3 | Normalization, dedupe, sanitization; per-host minimum interval with 429 backoff | M |
 | P3.4 | Deterministic filters + explainable scoring rubric (replaces the free-form score; keeps the analysis UX) | M |
-| P3.5 | `/sources` and `/pipeline` views | M |
+| P3.5 | `/jobs` view: shortlist with scores and reasons, filtered-out jobs with the reason, sources (add, turn on, last run) | M |
 
-**Exit:** with Chrome open, new matching jobs appear daily with explained scores and no LLM spend on filtered jobs.
+**Exit:** with Chrome open, new matching jobs from the chosen boards appear daily with explained scores and no LLM spend on filtered jobs.
 
-### Phase 4: ATS adapters and fill engine
+### Phase 4: Fill engine (MVP)
 | ID | Task | Size |
 |---|---|---|
 | P4.1 | Extract the resolver and setters from `content.js`/`directFill.js` into `src/content` with fixtures | L |
-| P4.2 | Field dictionary + per-field confidence + approve-to-learn flow | M |
-| P4.3 | Adapters: Greenhouse, Lever, Ashby (most structured; first), then Workday, iCIMS, SmartRecruiters; generic fallback | XL |
-| P4.4 | Multi-step wizard tracking, loop and validation-error detection | M |
-| P4.5 | Blocker detection probes + blocker fixtures | M |
-| P4.6 | Worker-tab pool in a dedicated window; fill state save/restore | M |
+| P4.2 | Field dictionary + per-field confidence; fill reads confirmed claims and Preferences → Sensitive answers | M |
+| P4.3 | Adapters: Greenhouse, Lever, Ashby, with validation-error detection after fill; the existing autofill stays as the generic fallback | L |
+| P4.5 | Blocker detection probes (CAPTCHA, login, account creation, unanswered sensitive question) shown in the panel; never solved or bypassed | S |
 
-**Exit:** supervised fill reaches Review on fixture forms for 3 ATSs with ≥ 95% required fields resolved deterministically or with high confidence.
+**Exit:** on fixture forms for the 3 ATSs, ≥ 95% of required fields are resolved deterministically or with high confidence, and every sensitive field comes only from the user's answers.
 
-### Phase 5: Factual tailoring and artifacts
+### Phase 5: Factual tailoring and review (MVP)
 | ID | Task | Size |
 |---|---|---|
-| P5.1 | Tailoring on claims with `sourceClaimIds`; factuality verifier | L |
+| P5.1 | Tailoring on claims with `sourceClaimIds` (default resume as the base template); factuality verifier | L |
 | P5.2 | Style lint; screening-answer generator with deterministic factual answers | M |
-| P5.3 | Resume/cover-letter builders in offscreen doc; ATS re-extraction check (reuse `docxBullets`, cover-letter libs) | M |
+| P5.3 | Resume/cover-letter builders (reuse `docxBullets` and the cover-letter libs); ATS re-extraction check | M |
 | P5.4 | Injection fixture suite in CI for all templates | S |
-| P5.5 | `/review` view with claim-trace diff | M |
+| P5.5 | `/review`: tailored resume and answers with each line's source claims, inferred skills to tick, **Open and fill**, and **Mark applied**, which records the job, the artifact versions and the submitted values | M |
 
-**Exit:** every artifact passes verification or is regenerated/blocked; the injection suite passes.
+**Exit (MVP):** every artifact passes verification or is regenerated or dropped; the injection suite passes; a user can go from a discovered job to a submitted, recorded application on all 3 ATSs.
 
-### Phase 6: Inbox, notifications, badge, email
+### Phase 6: Background fill, blockers and inbox (post-MVP)
 | ID | Task | Size |
 |---|---|---|
+| P4.6 | Worker-tab pool in a dedicated window; fill state save/restore (moved from Phase 4) | M |
+| P4.4 | Multi-step wizard tracking, loop and validation-error detection (moved from Phase 4) | M |
 | P6.1 | Inbox store + `/inbox` view + badge computation | M |
 | P6.2 | Chrome notifications (coalescing, deep links) | S |
 | P6.3 | Blocker manager: park, notify, resume, expiry, host grouping + `/needs-you` | L |
-| P6.4 | Daily report builder + email delivery (D2) + catch-up on startup | M |
 
-**Exit:** a run with injected blocker fixtures parks those jobs, notifies the user, finishes the other jobs, and the email digest arrives with correct counts.
+**Exit:** a background run with injected blocker fixtures parks those jobs, notifies the user, finishes the other jobs, and the inbox and badge show the right counts.
 
-### Phase 7: Autonomous mode
+### Phase 7: Autonomous mode (post-MVP)
 | ID | Task | Size |
 |---|---|---|
 | P7.1 | Autonomy gate (pure, one test per rule) + settings UI | M |
@@ -399,17 +416,15 @@ Sizes are relative (S < M < L < XL). Each phase ends with its **exit criteria** 
 
 **Exit:** autonomous mode submits only on gate pass in E2E; every failed-gate path lands in Review; the kill switch stops a live run within one step.
 
-### Phase 8: Records, analytics, hardening
+### Phase 8: Records and release (post-MVP)
 | ID | Task | Size |
 |---|---|---|
 | P8.1 | `/records` with outcome logging, CSV/JSON export | M |
-| P8.2 | `/analytics` funnel and breakdowns | M |
-| P8.3 | Adapter health monitoring (selector failure rates → auto-demote + notify) | S |
-| P8.4 | Performance pass, store-listing permission justifications, privacy policy update (email, autonomous mode, data flows) | M |
+| P8.4 | Performance pass, store-listing permission justifications (if D6 is the Web Store), privacy policy update (autonomous mode, data flows) | M |
 
 ### 5.1 Deferred and nice-to-have backlog
 
-Scope moved out of the main phases (owner decision, 2026-12-20: each phase ships in 2–3 PRs, and nice-to-haves wait until the main phases are done). Pick these up after Phase 8, or earlier when a phase that produces their data is done and there's room.
+Scope moved out of the main phases (owner decisions, 2026-12-20: each phase ships in 2–3 PRs, nice-to-haves wait until the main phases are done, and the MVP is the supervised loop of Phases 3–5). Pick these up after Phase 8, or earlier when a phase that produces their data is done and there's room.
 
 | From | Item | Why deferred |
 |---|---|---|
@@ -420,12 +435,21 @@ Scope moved out of the main phases (owner decision, 2026-12-20: each phase ships
 | P2.5 | Outcome follow-ups after rejections or interviews | Needs outcome logging (P8.1) |
 | P2.6 | Ranking inferred-skill cards by how many shortlisted jobs ask for them | Needs shortlisted jobs (P3); until then cards rank by confidence |
 | P2.5 | Interview questions as `interview_question` Inbox items | Needs the Inbox (P6.1); until then they're on `/coach` |
-| P2.5, P2.6 | Run the periodic review and a pending inference run on a timer | The manifest has no `alarms` permission yet; P3.1's scheduler adds it. Until then they run at browser startup, after onboarding, when the slider moves, and from `/coach` |
 | P2.6 | Edit `autonomousInferenceFloor` in `/settings` (stored now, default 0.65, never below it) and mirror the slider there | `/settings` is built later; the slider lives on `/coach` and in onboarding |
 | Phase 2 exit | Retire `profile.html`: move AI settings, ATS job-site opt-ins and the LinkedIn import to `/settings`, applied jobs to `/records`, stats to `/analytics`, contact details and the Q&A bank to `/profile` | Each belongs with the view that phase builds; the classic page keeps working meanwhile |
 | P2.2 | The in-page panel (analyze, autofill, tailoring) still reads the legacy resume slots, not confirmed claims | Fill and tailoring are rebuilt on claims in P4 and P5 |
 | P2.3 | Sync the Q&A bank's demographic and work-authorization answers with Preferences → Sensitive answers | Fill engine (P4) reads Preferences; until then the legacy autofill reads the Q&A bank |
 | P2.2 | "Confirm all" as one batch message; re-check a conflict when one side is edited | Small UX polish |
+| P3.2 | SmartRecruiters posting API, RSS/JSON feeds, Workday and iCIMS career-site polling | MVP covers the three boards with clean public APIs |
+| P3.3 | Persisted per-host token buckets | A minimum interval plus 429 backoff is enough at MVP volumes |
+| P3.5 | Live `/pipeline` board (states, queue, worker tabs, pause) | Needs the background worker pool (P4.6); `/jobs` covers the MVP |
+| P4.2 | Approve-to-learn: the user's corrections become field-dictionary entries | Polish on top of the dictionary |
+| P4.3 | Adapters for Workday, iCIMS, SmartRecruiters | Multi-step wizards and custom widgets; after P4.4 |
+| P5.1 | Role-track base templates: the matching resume's layout is the template for each job | The default resume is the template for the MVP |
+| P5.5 | Side-by-side diff of generated text against claims in `/review` | A per-line list of source claims is enough to check |
+| P6.4 | Daily email digest, delivery (D2) and catch-up | Needs the inbox; OAuth verification or a third-party email key is a large cost for a summary |
+| P8.2 | `/analytics` funnel and breakdowns | Needs months of records to mean anything |
+| P8.3 | Adapter health monitoring (selector failure rates → auto-demote + notify) | P7.4's safety valve covers autonomous risk; full metrics later |
 
 ## 6. Risks and mitigations
 
@@ -447,7 +471,7 @@ Scope moved out of the main phases (owner decision, 2026-12-20: each phase ships
 | ID | Decision | Recommendation |
 |---|---|---|
 | D1 | Build tooling | **Decided 2026-12-12: WXT + Preact.** WXT landed in P0.1; Preact is added with the first UI work (P2.1) |
-| D2 | Email delivery | Gmail API to self for personal use. A transactional provider if distributing publicly, to avoid OAuth verification |
+| D2 | Email delivery | Deferred with the daily email (§5.1 backlog). When it returns: Gmail API to self for personal use, a transactional provider if distributing publicly |
 | D3 | ATS account creation and passwords | Always a blocker by default. An opt-in credential vault (per-tenant generated passwords, encrypted with a user passphrase) is possible later but raises the stakes of any compromise |
 | D4 | Keep all 10 LLM providers? | Keep them, but require structured-output support for reasoning-tier use; mark weaker ones "fast tier only" |
 | D5 | Third-party H1B lookup (upstream author's worker) | Self-host the same open dataset, or ship a bundled periodic snapshot, so company names don't go to a third party |
