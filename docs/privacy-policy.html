@@ -621,7 +621,7 @@
   </div>
 
   <div class="highlight-box">
-    🔒 Short version: Your resume and personal data stay on your device. AutoJobMatch has no server of its own. AI analysis goes directly from your browser to the provider you configure with your own key. The only other request is an employer name sent to a public H1B lookup run by the upstream JobMatchAI project.
+    🔒 Short version: Your resume and personal data stay on your device. AutoJobMatch has no server of its own. AI analysis goes directly from your browser to the provider you configure with your own key. The only other requests are an employer name sent to a public H1B lookup run by the upstream JobMatchAI project, and requests for the public job listings of the company boards you choose to watch.
   </div>
 
   <div class="policy-section">
@@ -667,8 +667,9 @@
     <p>This data is sent directly from your browser to the AI provider — <strong>it does not pass through any server operated by AutoJobMatch</strong>. The AI provider's own privacy policy governs how they handle this data.</p>
     <p>If you choose <strong>Ollama (local)</strong>, these requests go to Ollama on your own computer (<code>localhost</code>) instead, and none of this data leaves your device.</p>
 
-    <p>One additional, AI-independent outbound request is made:</p>
+    <p>Two additional, AI-independent kinds of outbound request are made:</p>
     <ul>
+      <li><strong>Job boards you watch</strong> — for each company board you add on the web app's Jobs page, the extension reads that board's public job listings from its applicant-tracking system's posting API (<code>boards-api.greenhouse.io</code>, <code>api.lever.co</code> or <code>api.ashbyhq.com</code>) every 6 hours while Chrome is open. The request names only the board; it carries no cookies and nothing about you. The jobs found are stored on your device. Jobs you save from the panel are also stored on your device only.</li>
       <li><strong>H1B / PERM sponsorship lookup</strong> — when a job page mentions sponsorship-related phrases, the extension sends the <strong>employer name only</strong> to a small Cloudflare Worker (<code>jobmatchai-h1b.wadekargajanan.workers.dev</code>), operated by the maintainer of the upstream JobMatchAI project rather than by AutoJobMatch, that returns aggregate sponsorship data sourced from <strong>public USCIS and DOL OFLC datasets</strong>. According to its operator, the worker logs no personally identifying information. It never receives your resume, profile, API key, or browsing history — only the employer name being looked up.</li>
     </ul>
 
@@ -699,10 +700,12 @@
     <ul>
       <li><strong>storage</strong> — to save your resume profile, Q&amp;A answers, settings, job history, and analysis cache locally on your device.</li>
       <li><strong>activeTab</strong> and <strong>scripting</strong> — when you click the toolbar button, to load the panel into that tab only, so it can read the job description and detect form fields. Nothing runs on a page you haven’t clicked on, apart from the job sites you turn on (below).</li>
+      <li><strong>alarms</strong> — to check the job boards you watch every 6 hours, and to run the Profile coach's check-in once a day, while Chrome is open.</li>
       <li><strong>webNavigation</strong> — to detect all frames (including iframes) within a tab, required to autofill job application forms embedded in third-party iframes (e.g. Greenhouse, Lever).</li>
       <li><strong>Host permissions</strong> (specific AI provider domains + the H1B lookup worker) — to make direct API calls from your browser to (1) the AI provider you select (only that provider is ever contacted for AI), and (2) the Cloudflare Worker described in Section 3, contacted only to look up H1B / PERM sponsorship data for the employer on the current page.</li>
       <li><strong>Optional linkedin.com permission</strong> — off by default. Chrome asks you to approve it the first time you click <strong>Import from LinkedIn</strong>. It lets the extension open and read your own LinkedIn profile for the import. You can remove it at <code>chrome://extensions</code> → AutoJobMatch → Details → Site access.</li>
       <li><strong>Optional localhost permission</strong> — off by default. Chrome asks you to approve it when you choose Ollama as your AI provider. It lets the extension reach Ollama running on your own computer, and nothing else. You can remove it at <code>chrome://extensions</code> → AutoJobMatch → Details → Site access.</li>
+      <li><strong>Optional job-board API permissions</strong> (<code>boards-api.greenhouse.io</code>, <code>api.lever.co</code>, <code>api.ashbyhq.com</code>) — off by default. Chrome asks you to approve one when you add a board on that system in Jobs. They let the extension read public job listings and nothing else.</li>
       <li><strong>Optional job-site permissions</strong> (Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters) — off by default. If you turn one on in Settings, Chrome asks you to approve it, and the panel then loads on that job site without a click. You can turn it off again in Settings.</li>
     </ul>
   </div>

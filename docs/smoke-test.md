@@ -205,6 +205,24 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     AI key: "Suggest skills now" is disabled and the page says an AI
     provider is needed; "Ask me about my facts" still works (fixed
     wording).
+35. **Job boards and discovery (P3.1–P3.3)** — open **Jobs**. Paste
+    `https://jobs.lever.co/leverdemo` (company name "Lever demo") and
+    **Add board**: Chrome asks to read `api.lever.co`. Allow: "Added …:
+    N open jobs", and the jobs list fills, newest first, each title
+    linking to its posting. Add a Greenhouse board (for example
+    `https://boards.greenhouse.io/gitlab`) and an Ashby one
+    (`https://jobs.ashbyhq.com/ashby`): each asks for its own API host
+    only, and Greenhouse job pages don't start showing the panel by
+    themselves. Deny the prompt for one: nothing is added. Add
+    `https://jobs.lever.co/no-such-board-xyz`: it's listed with "Board not
+    found". **Turn off** a board, **Check all now**: it isn't checked.
+    Remove a board: its jobs go. In the service worker's DevTools →
+    Application → Storage, `chrome.alarms.getAll()` in the console lists
+    `discovery` (360 min) and `coach` (1440 min). Restart Chrome after
+    more than 6 hours (or clear `discoveryState` in IndexedDB `kv`): the
+    boards are checked once at startup. On any job page, open the panel,
+    analyze, and **Save**: the job appears in Jobs as "Saved from the
+    panel".
 
 ## Per-site sanity checks (do at least one of each per batch)
 

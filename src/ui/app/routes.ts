@@ -61,7 +61,7 @@ export const ROUTES: readonly Route[] = [
     id: 'jobs',
     label: 'Jobs',
     purpose: 'Jobs found on the boards you choose, scored and explained, and the boards themselves.',
-    plannedIn: 'P3.5',
+    plannedIn: 'P3.2',
   },
   {
     id: 'review',
