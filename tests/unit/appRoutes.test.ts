@@ -7,6 +7,7 @@ describe('web app routes', () => {
     expect(ROUTES.map((r) => r.id)).toEqual([
       'onboarding',
       'profile',
+      'coach',
       'preferences',
       'sources',
       'pipeline',

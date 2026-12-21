@@ -189,6 +189,22 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     and sponsorship, relocation and criminal history start unanswered;
     save, reload: the values stick. A target below the floor won't save.
     The budget set in onboarding shows on the classic AI settings tab.
+34. **Profile coach (P2.5, P2.6)** — with an AI key set and onboarding
+    finished, open **Profile coach**. "Ask me about my facts" adds a
+    question for each confirmed job with no achievements and each
+    achievement without a number; answer one: a new "To review" fact
+    appears under that job on Profile, marked "from your answer in
+    Profile coach". Skip one: it doesn't come back. Click "Suggest skills
+    now": cards show a skill, its tier, a % and the facts it's based on;
+    none repeats a skill you already have. Say **No** to one, suggest
+    again: it never returns. Say **Yes** to one: it shows as Confirmed on
+    Profile. On Profile the remaining suggestions have a dashed outline
+    and a "Why?" with the evidence. Move the slider to 20% and save:
+    "Often used with your stack" and "Typical for your roles" cards
+    disappear at once. Set it to 0%: every suggestion goes. Remove the
+    AI key: "Suggest skills now" is disabled and the page says an AI
+    provider is needed; "Ask me about my facts" still works (fixed
+    wording).
 
 ## Per-site sanity checks (do at least one of each per batch)
 

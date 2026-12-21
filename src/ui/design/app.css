@@ -608,3 +608,65 @@ ul.plain {
 .step-nav {
   margin-top: var(--jm-space-3);
 }
+
+/* ── Inferred skills (P2.6) ─────────────────────────────────────────────── */
+
+.fact-inferred {
+  border: 1px dashed var(--jm-text-muted);
+  border-radius: var(--jm-radius-sm);
+  padding: var(--jm-space-2) var(--jm-space-3);
+  margin-top: var(--jm-space-1);
+}
+
+.fact-why {
+  font-size: 13px;
+  color: var(--jm-text-secondary);
+}
+
+.fact-why p {
+  margin: var(--jm-space-1) 0 0;
+}
+
+/* ── Profile coach (P2.5, P2.6) ─────────────────────────────────────────── */
+
+.questions,
+.inferred-list {
+  list-style: none;
+  margin: 0 0 var(--jm-space-3);
+  padding: 0;
+}
+
+.question,
+.inferred-card {
+  padding: var(--jm-space-3) 0;
+  border-top: 1px solid var(--jm-border);
+}
+
+.inferred-card {
+  border: 1px dashed var(--jm-text-muted);
+  border-radius: var(--jm-radius-sm);
+  padding: var(--jm-space-3);
+  margin-bottom: var(--jm-space-2);
+}
+
+.inferred-card p {
+  margin: var(--jm-space-1) 0;
+}
+
+.inferred-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jm-space-3);
+  align-items: baseline;
+}
+
+.slider-field input[type='range'] {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin-top: var(--jm-space-2);
+}
+
+.slider-field + label select {
+  margin-left: var(--jm-space-2);
+}

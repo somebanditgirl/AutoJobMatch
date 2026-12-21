@@ -210,7 +210,7 @@ function ConflictCard({ conflict, claims, sources, act }: { conflict: ClaimConfl
 
 // ── Facts ─────────────────────────────────────────────────────────────────
 
-const STATUS_LABEL: Record<ClaimStatus, string> = { proposed: 'To review', inferred: 'Inferred', confirmed: 'Confirmed', rejected: 'Rejected' };
+const STATUS_LABEL: Record<ClaimStatus, string> = { proposed: 'To review', inferred: 'Suggested', confirmed: 'Confirmed', rejected: 'Rejected' };
 
 const SECTIONS: { kind: Exclude<ClaimKind, 'achievement'>; title: string }[] = [
   { kind: 'role', title: 'Experience' },
@@ -220,9 +220,23 @@ const SECTIONS: { kind: Exclude<ClaimKind, 'achievement'>; title: string }[] = [
   { kind: 'project', title: 'Projects' },
 ];
 
-type Filter = 'proposed' | 'confirmed' | 'rejected' | 'all';
+type Filter = 'proposed' | 'inferred' | 'confirmed' | 'rejected' | 'all';
 
-function FactRow({ claim, sources, act }: { claim: Claim; sources: string; act: Act }) {
+/** Why an inferred skill was suggested: its rationale and the facts it rests on. */
+function InferenceWhy({ claim, labelOf }: { claim: Claim; labelOf: (id: string) => string | null }) {
+  const inf = claim.inference;
+  if (!inf) return null;
+  const evidence = inf.evidenceClaimIds.map(labelOf).filter((l): l is string => l !== null);
+  return (
+    <details class="fact-why">
+      <summary>Why? ({String(Math.round(inf.confidence * 100))}% sure)</summary>
+      {inf.rationale && <p>{inf.rationale}</p>}
+      <p>Based on: {evidence.length ? evidence.join('; ') : 'facts no longer in your profile'}</p>
+    </details>
+  );
+}
+
+function FactRow({ claim, sources, act, labelOf }: { claim: Claim; sources: string; act: Act; labelOf: (id: string) => string | null }) {
   const [editing, setEditing] = useState(false);
   const setStatus = (status: 'proposed' | 'confirmed' | 'rejected') => void act(() => send({ type: 'PROFILE_SET_CLAIM_STATUS', id: claim.id, status }));
   const label = claimLabel(claim.data);
@@ -235,6 +249,7 @@ function FactRow({ claim, sources, act }: { claim: Claim; sources: string; act: 
           {sources}
           {claim.source === 'user_entry' && claim.sourceResumeIds.length > 0 ? ' · edited by you' : ''}
         </span>
+        {claim.status === 'inferred' && <InferenceWhy claim={claim} labelOf={labelOf} />}
       </div>
       <span class={`status status-${claim.status}`}>{STATUS_LABEL[claim.status]}</span>
       <div class="row">
@@ -244,7 +259,7 @@ function FactRow({ claim, sources, act }: { claim: Claim; sources: string; act: 
         {claim.status !== 'rejected' && (
           <button class="btn btn-secondary btn-sm" type="button" aria-label={`Reject: ${label}`} onClick={() => { setStatus('rejected'); }}>Reject</button>
         )}
-        {claim.status !== 'proposed' && (
+        {claim.status !== 'proposed' && claim.status !== 'inferred' && (
           <button class="btn btn-secondary btn-sm" type="button" aria-label={`Undo: ${label}`} onClick={() => { setStatus('proposed'); }}>Undo</button>
         )}
         <button class="btn btn-secondary btn-sm" type="button" aria-label={`Edit: ${label}`} onClick={() => { setEditing(true); }}>Edit</button>
@@ -271,9 +286,14 @@ function FactsSection({ data, sources, act }: { data: ProfileData; sources: (c: 
   const counts: Record<Filter, number> = {
     proposed: proposedCount,
     confirmed: data.claims.filter((c) => c.status === 'confirmed').length,
+    inferred: data.claims.filter((c) => c.status === 'inferred').length,
     rejected: data.claims.filter((c) => c.status === 'rejected').length,
     all: data.claims.length,
   };
+  const labelOf = useMemo(() => {
+    const m = new Map(data.claims.map((c) => [c.id, claimLabel(c.data)]));
+    return (id: string) => m.get(id) ?? null;
+  }, [data.claims]);
 
   return (
     <section class="card" aria-labelledby="facts-heading">
@@ -282,7 +302,7 @@ function FactsSection({ data, sources, act }: { data: ProfileData; sources: (c: 
         Only confirmed facts ever go into an application without you seeing it. Confirm what's true, reject what isn't.
       </p>
       <div class="filters" role="group" aria-label="Show">
-        {(['proposed', 'confirmed', 'rejected', 'all'] as const).map((f) => (
+        {(['proposed', 'inferred', 'confirmed', 'rejected', 'all'] as const).filter((f) => f !== 'inferred' || counts.inferred > 0).map((f) => (
           <button key={f} type="button" class="chip" aria-pressed={filter === f} onClick={() => { setFilter(f); }}>
             {f === 'all' ? 'All' : STATUS_LABEL[f]} ({String(counts[f])})
           </button>
@@ -310,11 +330,11 @@ function FactsSection({ data, sources, act }: { data: ProfileData; sources: (c: 
             </div>
             {visible.map((c) => (
               <div key={c.id}>
-                <FactRow claim={c} sources={sources(c)} act={act} />
+                <FactRow claim={c} sources={sources(c)} act={act} labelOf={labelOf} />
                 {kind === 'role' && (
                   <div class="achievements">
                     {(achievementsOf.get(c.id) ?? []).filter(shown).map((a) => (
-                      <FactRow key={a.id} claim={a} sources={sources(a)} act={act} />
+                      <FactRow key={a.id} claim={a} sources={sources(a)} act={act} labelOf={labelOf} />
                     ))}
                   </div>
                 )}
@@ -380,7 +400,18 @@ export function ProfileView({ only, onChange }: { only?: 'resumes' | 'facts'; on
   const sources = (c: Claim) => {
     const names = c.sourceResumeIds.map((id) => labels.get(id)).filter((n): n is string => Boolean(n));
     if (names.length) return `from ${names.join(', ')}`;
-    return c.source === 'resume_parse' ? 'from a removed resume' : 'added by you';
+    switch (c.source) {
+      case 'resume_parse':
+        return 'from a removed resume';
+      case 'inference':
+        return 'suggested by AI from your confirmed facts';
+      case 'interview':
+        return 'from your answer in Profile coach';
+      case 'review_approval':
+        return 'approved in Review';
+      case 'user_entry':
+        return 'added by you';
+    }
   };
   const factCount = (id: string) => data.claims.filter((c) => c.sourceResumeIds.includes(id)).length;
 

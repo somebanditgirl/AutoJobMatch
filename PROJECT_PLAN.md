@@ -291,7 +291,8 @@ DISCOVERED → NORMALIZED → FILTERED_OUT | SCORED → BELOW_THRESHOLD | SHORTL
 | Route | Purpose |
 |---|---|
 | `/onboarding` | Wizard (§4.1), resumable |
-| `/profile` | Resumes (upload many, label, role tracks, re-upload diff), merged claims table (confirm/edit/retire, source resumes, inferred skills with confidence), Q&A bank, Profile coach (interview questions + inferred-skill cards) |
+| `/profile` | Resumes (upload many, label, role tracks, re-upload diff), merged claims table (confirm/edit/retire, source resumes, inferred skills with confidence), Q&A bank |
+| `/coach` | Profile coach: interview questions, inferred-skill yes/no cards, promiscuity slider and check-in cadence |
 | `/preferences` | Titles, seniority, salary/benefits, locations, companies/industries, dealbreakers, sensitive answers |
 | `/sources` | ATS boards, companies, feeds; per-source mode; host-permission grants; last run status |
 | `/pipeline` | Live board by state; current run, queue, worker tabs; pause/kill switch |
@@ -418,6 +419,9 @@ Scope moved out of the main phases (owner decision, 2026-12-20: each phase ships
 | P2.5 | Questions from recurring blockers | Needs blockers (P6.3) |
 | P2.5 | Outcome follow-ups after rejections or interviews | Needs outcome logging (P8.1) |
 | P2.6 | Ranking inferred-skill cards by how many shortlisted jobs ask for them | Needs shortlisted jobs (P3); until then cards rank by confidence |
+| P2.5 | Interview questions as `interview_question` Inbox items | Needs the Inbox (P6.1); until then they're on `/coach` |
+| P2.5, P2.6 | Run the periodic review and a pending inference run on a timer | The manifest has no `alarms` permission yet; P3.1's scheduler adds it. Until then they run at browser startup, after onboarding, when the slider moves, and from `/coach` |
+| P2.6 | Edit `autonomousInferenceFloor` in `/settings` (stored now, default 0.65, never below it) and mirror the slider there | `/settings` is built later; the slider lives on `/coach` and in onboarding |
 | Phase 2 exit | Retire `profile.html`: move AI settings, ATS job-site opt-ins and the LinkedIn import to `/settings`, applied jobs to `/records`, stats to `/analytics`, contact details and the Q&A bank to `/profile` | Each belongs with the view that phase builds; the classic page keeps working meanwhile |
 | P2.2 | The in-page panel (analyze, autofill, tailoring) still reads the legacy resume slots, not confirmed claims | Fill and tailoring are rebuilt on claims in P4 and P5 |
 | P2.3 | Sync the Q&A bank's demographic and work-authorization answers with Preferences → Sensitive answers | Fill engine (P4) reads Preferences; until then the legacy autofill reads the Q&A bank |
