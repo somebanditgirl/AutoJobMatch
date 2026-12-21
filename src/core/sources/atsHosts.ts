@@ -5,8 +5,9 @@
 //
 // LinkedIn and Indeed are deliberately absent: they are supervised-only
 // sources (Hard Rule 6) and work through the toolbar button (activeTab) only.
-// When src/core/sources/policy.ts lands (P3), it becomes the single source of
-// truth and this list moves under it.
+// What each site allows (discovery, apply mode) is decided in
+// src/core/sources/policy.ts; this list only covers the panel's opt-in
+// injection on job pages.
 
 export interface AtsSource {
   readonly id: string;

@@ -160,3 +160,23 @@ export function createCoachService(ai: CoachAi): CoachService {
     log,
   });
 }
+
+// ── Discovery (P3.1–P3.3) ─────────────────────────────────────────────────
+// Job boards and the jobs found on them. Fetches go to the posting-API hosts
+// only, without cookies; the optional host permission is checked per run.
+import { discoveryService, type DiscoveryService } from './discovery/discoveryService';
+import { jobStore } from '../storage/jobStore';
+
+export { DISCOVERY_PERIOD_MINUTES } from './discovery/discoveryService';
+
+export function createDiscoveryService(): DiscoveryService {
+  return discoveryService({
+    db: dataDb(),
+    store: jobStore(dataDb()),
+    fetch: (url, init) => fetch(url, init),
+    hasPermission: (origin) => chrome.permissions.contains({ origins: [origin] }),
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    log,
+  });
+}

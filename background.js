@@ -121,6 +121,8 @@ import {
   rejectionError,
   store,
   createCoachService,
+  createDiscoveryService,
+  DISCOVERY_PERIOD_MINUTES,
   createPreferencesService,
   createProfileService,
   ensureUserDataMigrated,
@@ -339,6 +341,9 @@ const coach = createCoachService({
   inferSkills: (messages) => askAI(TASKS.inferSkills, messages),
   deepen: (messages) => askAI(TASKS.deepenQuestions, messages),
 });
+
+/** Job boards, background discovery and manual capture (P3.1–P3.3). */
+const discovery = createDiscoveryService();
 
 /**
  * Runs a PROFILE_* change, then tells the coach the claims changed (prunes
@@ -1268,6 +1273,16 @@ const handlers = {
   'ONBOARDING_COMPLETE_STEP': (msg) => completeOnboardingStep(msg.step),
   'ONBOARDING_GO_TO': (msg) => preferences.onboarding.goTo(msg.step),
 
+  // ── Discovery (P3.1–P3.3): pages only ──────────────────────────────────
+  'JOBS_GET': () => discovery.view(),
+  'JOBS_RUN_NOW': async () => {
+    await discovery.runAll({ force: true });
+    return discovery.view();
+  },
+  'JOB_SOURCE_ADD': (msg) => discovery.addSource({ url: msg.url, label: msg.label }),
+  'JOB_SOURCE_SET_ENABLED': (msg) => discovery.setEnabled(msg.id, msg.enabled),
+  'JOB_SOURCE_REMOVE': (msg) => discovery.removeSource(msg.id),
+
   // ── Profile coach (P2.5, P2.6): pages only ─────────────────────────────
   'COACH_GET': async () => {
     await coach.runPeriodic();
@@ -1401,7 +1416,15 @@ const handlers = {
   // ── Job management ─────────────────────────────────────────────────────
   // CRUD operations for saved / applied job lists plus AI-assisted writing.
 
-  'SAVE_JOB': (msg) => handleSaveJob(msg.jobData),
+  'SAVE_JOB': async (msg, sender) => {
+    const saved = await handleSaveJob(msg.jobData);
+    // Manual capture (P3.2): the saved job also goes to Jobs. The URL is the
+    // sender's own page, not one the message names.
+    await discovery
+      .capture({ ...msg.jobData, url: sender.url || msg.jobData.url })
+      .catch((e) => log.warn('job capture failed', { error: e }));
+    return saved;
+  },
 
   'DELETE_JOB': (msg) => handleDeleteJob(msg.jobId),
 
@@ -1581,10 +1604,43 @@ function migrateUserDataSoon() {
     .then((report) => { if (report.migrated.length || report.kept.length) log.info('legacy data migrated', report); })
     .then(() => profileService.ensureImported())
     .then(() => coach.startup())
+    .then(() => ensureAlarms())
+    .then(() => discovery.catchUp())
     .catch((e) => log.error('legacy data migration failed; will retry', { error: e }));
 }
 chrome.runtime.onInstalled.addListener(migrateUserDataSoon);
 chrome.runtime.onStartup.addListener(migrateUserDataSoon);
+
+// ─── Scheduler (P3.1) ────────────────────────────────────────────────────────
+//
+// chrome.alarms, never long timers (AGENTS §5.2). Discovery runs every 6 hours
+// while Chrome is open; the coach's check-in and a pending skill-suggestion
+// run once a day. Work missed while Chrome was closed runs once at startup
+// (discovery.catchUp, coach.startup above), and each job skips itself when it
+// ran recently, so startup and a late alarm don't double up.
+
+const ALARMS = {
+  discovery: DISCOVERY_PERIOD_MINUTES,
+  coach: 24 * 60,
+};
+
+/** Creates the alarms, or fixes their period; leaves correct ones alone. */
+async function ensureAlarms() {
+  for (const [name, periodInMinutes] of Object.entries(ALARMS)) {
+    const existing = await chrome.alarms.get(name);
+    if (!existing || existing.periodInMinutes !== periodInMinutes) {
+      await chrome.alarms.create(name, { delayInMinutes: periodInMinutes, periodInMinutes });
+    }
+  }
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === 'discovery') {
+    discovery.runAll().catch((e) => log.error('discovery run failed', { error: e }));
+  } else if (alarm.name === 'coach') {
+    coach.startup().catch((e) => log.error('coach check-in failed', { error: e }));
+  }
+});
 
 // ─── SPA navigation detection (replaces MutationObserver in content.js) ──────
 //

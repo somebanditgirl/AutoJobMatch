@@ -32,6 +32,14 @@ export const BY_CONFLICT_STATUS = 'byStatus';
 export const QUESTIONS_STORE = 'interviewQuestions';
 export const BY_QUESTION_STATUS = 'byStatus';
 
+/** Discovery (P3.2–P3.3): the boards the user added, and the jobs found. */
+export const JOB_SOURCES_STORE = 'jobSources';
+export const JOBS_STORE = 'jobs';
+/** jobs: by the board that found them (null for manual capture is not indexed). */
+export const BY_JOB_SOURCE = 'bySource';
+/** jobs: newest first listing. */
+export const BY_FIRST_SEEN = 'byFirstSeen';
+
 const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
   // v1 (shipped with the LinkedIn import): the key-value store.
   1: (db) => {
@@ -66,9 +74,18 @@ const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
       db.createObjectStore(QUESTIONS_STORE).createIndex(BY_QUESTION_STATUS, 'value.status');
     }
   },
+  // v6 (P3.2–P3.3): discovery. Keys are the records' ids.
+  6: (db) => {
+    if (!db.objectStoreNames.contains(JOB_SOURCES_STORE)) db.createObjectStore(JOB_SOURCES_STORE);
+    if (!db.objectStoreNames.contains(JOBS_STORE)) {
+      const jobs = db.createObjectStore(JOBS_STORE);
+      jobs.createIndex(BY_JOB_SOURCE, 'value.sourceId');
+      jobs.createIndex(BY_FIRST_SEEN, 'value.firstSeenAt');
+    }
+  },
 };
 
-export const DATA_DB_VERSION = 5;
+export const DATA_DB_VERSION = 6;
 
 export const DATA_DB_SPEC: DatabaseSpec = {
   name: DATA_DB_NAME,

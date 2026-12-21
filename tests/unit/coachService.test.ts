@@ -62,7 +62,7 @@ describe('data database v5', () => {
     const old = { id: 'old', status: 'confirmed', source: 'resume_parse', sourceResumeIds: ['r'], data: { kind: 'skill', name: 'Go' }, createdAt: 1, updatedAt: 1 };
     await promisify(v4.transaction(CLAIMS_STORE, 'readwrite').objectStore(CLAIMS_STORE).put({ schemaVersion: 1, value: old }, 'old'));
     v4.close();
-    const v5 = await openDatabase(idb, DATA_DB_SPEC);
+    const v5 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 5 });
     expect(v5.version).toBe(5);
     expect([...v5.objectStoreNames]).toContain(QUESTIONS_STORE);
     expect([...v5.transaction(QUESTIONS_STORE).objectStore(QUESTIONS_STORE).indexNames]).toEqual(['byStatus']);

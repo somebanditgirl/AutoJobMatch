@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
 import { ATS_ORIGINS } from './src/core/sources/atsHosts';
+import { DISCOVERY_ORIGINS } from './src/core/sources/policy';
 import { LINKEDIN_ORIGIN } from './src/core/sources/linkedin';
 import { OLLAMA_HOST_PERMISSIONS } from './src/core/llm/ollama';
 
@@ -47,7 +48,8 @@ export default defineConfig({
       'Analyze job postings against your resume using AI. Get match scores, skill gap analysis, and auto-fill applications.',
     // scripting: inject the content scripts on a toolbar click (activeTab) and
     // register them for opted-in ATS hosts. No static <all_urls> injection.
-    permissions: ['storage', 'activeTab', 'scripting', 'webNavigation'],
+    // alarms: the discovery and check-in schedule (P3.1; owner approved 2026-12-20).
+    permissions: ['storage', 'activeTab', 'scripting', 'webNavigation', 'alarms'],
     host_permissions: [
       'https://api.anthropic.com/*',
       'https://api.openai.com/*',
@@ -66,7 +68,8 @@ export default defineConfig({
     // linkedin.com is requested when the user clicks "Import from LinkedIn"
     // (Hard Rule 6 as amended 2026-12-12; src/core/sources/linkedin.ts).
     // Ollama's localhost permissions are requested only when the user picks it (P1.4).
-    optional_host_permissions: [...ATS_ORIGINS, LINKEDIN_ORIGIN, ...OLLAMA_HOST_PERMISSIONS],
+    // Discovery's posting-API hosts are asked for when the user adds a board on that ATS (P3.2; owner approved 2026-12-20).
+    optional_host_permissions: [...ATS_ORIGINS, ...Object.values(DISCOVERY_ORIGINS), LINKEDIN_ORIGIN, ...OLLAMA_HOST_PERMISSIONS],
     action: {
       default_icon: {
         16: 'icons/icon16.png',

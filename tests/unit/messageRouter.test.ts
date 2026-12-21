@@ -95,6 +95,18 @@ describe('admitMessage', () => {
     expect(admit({ type: 'COACH_DISMISS', id: '' }, page).ok).toBe(false);
   });
 
+  it('keeps discovery messages page-only; a content script may only save a job, with capped text', () => {
+    for (const t of ['JOBS_GET', 'JOBS_RUN_NOW', 'JOB_SOURCE_ADD', 'JOB_SOURCE_SET_ENABLED', 'JOB_SOURCE_REMOVE'] as const) {
+      expect(CONTENT_SCRIPT_ALLOWED.has(t)).toBe(false);
+    }
+    expect(admit({ type: 'JOBS_GET' }, content)).toEqual({ ok: false, reason: 'forbidden', type: 'JOBS_GET' });
+    const add = admit({ type: 'JOB_SOURCE_ADD', url: 'jobs.lever.co/acme' }, page);
+    expect(add.ok && add.message).toEqual({ type: 'JOB_SOURCE_ADD', url: 'jobs.lever.co/acme', label: '' });
+    expect(admit({ type: 'JOB_SOURCE_ADD', url: ' ' }, page).ok).toBe(false);
+    expect(admit({ type: 'SAVE_JOB', jobData: { title: 'x', description: 'd' } }, content).ok).toBe(true);
+    expect(admit({ type: 'SAVE_JOB', jobData: { title: 'x', description: 'd'.repeat(200_001) } }, content).ok).toBe(false);
+  });
+
   it('validates PROFILE_* payloads', () => {
     const add = { type: 'PROFILE_ADD_RESUME', label: 'Backend', fileName: 'cv.pdf', fileType: 'pdf', text: 'x'.repeat(40) };
     const ok = admit(add, page);
