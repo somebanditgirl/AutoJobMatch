@@ -443,6 +443,9 @@ Scope moved out of the main phases (owner decisions, 2026-12-20: each phase ship
 | P3.2 | SmartRecruiters posting API, RSS/JSON feeds, Workday and iCIMS career-site polling | MVP covers the three boards with clean public APIs |
 | P3.2 | Lever's EU instance (`api.eu.lever.co`) and Ashby/Greenhouse boards behind custom career domains | Needs another optional host; add when a user's board needs it |
 | P3.3 | Persisted per-host token buckets | A minimum interval plus 429 backoff is enough at MVP volumes |
+| P3.4 | Assign each discovered job its best-matching role track (§4.1) | Only tailoring uses it, and role-track templates are already deferred (P5.1) |
+| P3.4 | Persist each job's state and score in the pipeline state machine (§4.2) | Scores are computed on read for now, so preference changes re-rank at once; the review queue (P5) and the gate (P7) store the score an application used |
+| P3.4 | Remote postings limited to a country or region ("Remote, US only") checked against work authorization | Postings phrase it many ways; the location filter treats remote as anywhere for the MVP |
 | P3.5 | Live `/pipeline` board (states, queue, worker tabs, pause) | Needs the background worker pool (P4.6); `/jobs` covers the MVP |
 | P4.2 | Approve-to-learn: the user's corrections become field-dictionary entries | Polish on top of the dictionary |
 | P4.3 | Adapters for Workday, iCIMS, SmartRecruiters | Multi-step wizards and custom widgets; after P4.4 |

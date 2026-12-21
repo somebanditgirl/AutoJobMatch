@@ -1,6 +1,6 @@
 # AutoJobMatch
 
-> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget), and Phase 2's [web app](#the-web-app-profile-preferences-and-onboarding): a setup wizard, your resumes as facts you confirm, job preferences and sensitive answers, and a profile coach. Finding jobs in the background and applying on your behalf are not built yet.
+> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget), Phase 2's [web app](#the-web-app-profile-preferences-and-onboarding): a setup wizard, your resumes as facts you confirm, job preferences and sensitive answers, and a profile coach; and Phase 3's [job boards and scored jobs](#job-boards-and-scored-jobs): it checks the Greenhouse, Lever and Ashby boards you pick every 6 hours, filters the jobs by your preferences and scores them with reasons. Tailoring from your confirmed facts and filling applications from the web app are not built yet.
 
 **Smart Chrome Extension for Job Seekers** — Analyze any job posting against your resume, check H1B / PERM sponsorship history for the employer, get a match score and skill gap analysis, auto-fill applications, generate cover letters (with `.docx` / `.pdf` export), rewrite and tailor resume bullets, and track every job you apply to.
 
@@ -28,9 +28,9 @@ Upload your resume once. Navigate to any job posting, open the panel, and click 
 </p>
 <p align="center"><em>Analysis results — match score with color indicator, matching skills you already have, missing skills to address, and action buttons for every next step.</em></p>
 
-- **Match Score (0–100)** — color-coded indicator so you can tell at a glance whether a role is worth pursuing
-- **Matching Skills** — skills from your resume that the job requires
-- **Missing Skills** — gaps between your profile and the job description
+- **Match Score (0–100)** — color-coded indicator so you can tell at a glance whether a role is worth pursuing. The AI only lists what the posting asks for; the score is worked out on your device by a fixed rubric (required and preferred skills, years, title, seniority, location, pay, benefits, company), from your profile facts and preferences in the web app. The reasons are listed under the score, along with any of your filters the job would trip
+- **Matching Skills** — the job's requirements your profile facts cover
+- **Missing Skills** — the ones they don't
 - **Insights** — a written strengths and gaps summary: what makes you a strong candidate and what to address before applying
 - **ATS Keywords** — key terms the applicant tracking system is scanning for
 - **Recommendations** — specific, actionable advice to improve your fit for that exact role
@@ -149,7 +149,19 @@ A full-tab page (right-click the toolbar icon → **Options**, or **Open the new
 - **Sensitive answers.** Work authorization, sponsorship, relocation, criminal history and EEO questions. Only you fill these in: they're never guessed or sent to an AI, and EEO answers start at "Decline to self-identify".
 - **Profile coach.** Questions that make thin facts stronger ("What changed because of this work?") and a check-in every 2–4 weeks on your salary target, titles and new achievements. Answers become facts for you to review; nothing changes your preferences without you. With **skill suggestions** on (a 0–100% slider, default 50%), the AI suggests skills your confirmed facts imply, each with how sure it is and which facts it rests on. Say yes and it joins your profile; say no and it's never suggested again. Suggestions never cover employers, titles, dates, degrees, certifications, clearances or numbers.
 
-The panel on job pages (analyze, autofill, cover letter, tailoring) still reads the three classic resume slots and the Q&A bank below; moving it onto confirmed facts and these preferences is planned (`PROJECT_PLAN.md`, Phases 4 and 5). Skill suggestions and the coach's check-in run when you open the coach, when Chrome starts, and after onboarding; they don't run on a timer yet.
+The panel's match score uses these facts and preferences. Its advice, autofill, cover letters and tailoring still read the three classic resume slots and the Q&A bank below; moving them onto confirmed facts is planned (`PROJECT_PLAN.md`, Phases 4 and 5). Skill suggestions and the coach's check-in run when you open the coach, after onboarding, at browser startup, and once a day while Chrome is open.
+
+### Job Boards and Scored Jobs
+
+The web app's **Jobs** page.
+
+- **Job boards.** Paste a company's careers page on Greenhouse, Lever or Ashby (for example `jobs.lever.co/acme`). Chrome asks once for permission to read that system's public job API. AutoJobMatch checks every board you've turned on every 6 hours while Chrome is open, and once at startup if it missed a check. Requests carry no cookies and nothing about you; each host is asked at most once every 5 seconds, with a longer wait when a board says it's busy. Each board shows its last check and any error in plain words.
+- **Saved jobs.** **Save** in the panel on any job page also adds that job to Jobs.
+- **Filters.** Before any AI call, jobs are checked against your Preferences: companies to skip, remote, hybrid or on-site, locations, seniority, salary floor (when pay is posted), visa sponsorship (when you said you need it) and dealbreaker words. A filtered job is listed under **Filtered out** with the reason.
+- **Scores.** For jobs that pass, the AI reads the posting (only the posting; nothing about you) to list its required and preferred skills, seniority, years, industry, benefits and sponsorship. Up to 30 postings are read per check, within your daily AI budget. The 0–100 score is then worked out on your device: open **Why** on a job for each criterion, its weight and its reason. A criterion with nothing to go on, like pay that isn't posted, is left out instead of counting against the job. Facts you haven't confirmed count for less, and skill suggestions you haven't confirmed are named. Changing your preferences re-scores at once, with no new AI calls.
+- **Shortlist.** Jobs at or above your threshold (Preferences, default 60) are on the **Shortlist**; the rest are under **Below threshold**. Without an AI provider, scores leave out skills and the page says so.
+
+Jobs that close on their board are marked closed and removed after 30 days. Removing a board removes the jobs only it found.
 
 ---
 
@@ -222,6 +234,8 @@ Bookmark any job from the panel. The panel's Saved tab shows score badges, compa
 ### Runs Only Where You Ask
 
 The extension doesn't run on a page until you click its **toolbar icon**. That loads it into the current tab and opens the panel. After that, a **★ button** appears that opens and closes the panel; drag it anywhere on the screen, and its position is remembered.
+
+Watching a company's board for new jobs is separate: see [Job Boards and Scored Jobs](#job-boards-and-scored-jobs).
 
 To have it load automatically on applicant-tracking systems (Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters), turn them on under **AI Settings → Job sites**. Chrome asks you to confirm access to each one. This also covers application forms from those systems that are embedded in a company's own careers page.
 
@@ -357,10 +371,11 @@ Navigate to any job posting, click the **toolbar icon** to open the panel, and c
 
 ## Privacy
 
-- Your resume, answers, job history and API keys are stored **locally** in the extension's IndexedDB databases. Web pages and the scripts the extension runs on job pages can't read them. Nothing is sent to any server other than the AI provider you configured.
+- Your resume, answers, job history, found jobs and API keys are stored **locally** in the extension's IndexedDB databases. Web pages and the scripts the extension runs on job pages can't read them. Nothing about you is sent to any server other than the AI provider you configured.
 - All AI analysis happens via direct API calls from your browser to your chosen provider. That includes your LinkedIn profile text, if you import it. With Ollama, AI calls go to `localhost` and nothing leaves your computer.
-- Parsing a resume sends its text to your AI provider. Skill suggestions send your confirmed facts (job titles and dates but not employers, achievements, skills, projects, degrees, certifications) and the skills you said no to. An achievement is sent as written, so a company it names goes too. Coach questions send the facts being asked about. Sensitive answers and preferences are never sent to an AI.
+- Parsing a resume sends its text to your AI provider. Reading job postings for scores sends the posting's title, company, location and text, and nothing about you; jobs your filters remove are never sent. Skill suggestions send your confirmed facts (job titles and dates but not employers, achievements, skills, projects, degrees, certifications) and the skills you said no to. An achievement is sent as written, so a company it names goes too. Coach questions send the facts being asked about. Sensitive answers and preferences are never sent to an AI.
 - AI usage records (token counts and estimated cost per action and per job page) and the debug log stay on your device.
+- Watching a job board means reading its public job listings from `boards-api.greenhouse.io`, `api.lever.co` or `api.ashbyhq.com`. The request names only the board, without cookies.
 - The H1B / PERM lookup sends only the employer's name to a lookup service run by the upstream JobMatchAI project. Nothing about you is sent.
 - No analytics, no tracking, no data collection of any kind.
 
@@ -399,9 +414,9 @@ AutoJobMatch/
 ├── wxt.config.ts            # Build config; generates the MV3 manifest
 ├── src/
 │   ├── entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker; app/ is the web app page)
-│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import, profile, preferences and coach services
-│   ├── core/                # Pure logic: LLM tasks, prompts, schemas, wire formats, pricing, Ollama; profile facts, merge and skill inference; preferences; interview questions; Q&A suggestions; job-site rules
-│   ├── ui/                  # The web app (Preact): shell, routes, Profile, Preferences, Onboarding, Profile coach; design tokens
+│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import, profile, preferences, coach, discovery and scoring services
+│   ├── core/                # Pure logic: LLM tasks, prompts, schemas, wire formats, pricing, Ollama; profile facts, merge and skill inference; preferences; interview questions; Q&A suggestions; job-site and source policy; job connectors, dedupe and pacing; filters and the scoring rubric; HTML-to-text
+│   ├── ui/                  # The web app (Preact): shell, routes, Profile, Preferences, Onboarding, Profile coach, Jobs; design tokens
 │   ├── storage/             # IndexedDB wrapper, versioned records, repos, migrations from chrome.storage.local
 │   └── shared/              # Message schemas, logger and redaction shared across contexts
 ├── background.js            # Legacy service worker: message handlers, caching
