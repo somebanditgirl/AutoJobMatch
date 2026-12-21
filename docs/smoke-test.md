@@ -247,6 +247,20 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     out skills. On any job page, **Analyze** in the panel: the score
     circle lists its reasons under it, and the matching and missing
     skills come from your profile.
+37. **ATS forms, errors and blockers (P4.3, P4.5)** — run AutoFill on a
+    live Greenhouse, Lever and Ashby application (don't submit). The
+    review header names the system ("Greenhouse · N to fill"). On
+    Greenhouse, the phone-country picker and any job-search box on the
+    page are not listed. Each form's CAPTCHA shows as an ℹ note (invisible
+    CAPTCHA), not a blocker. Clear a required field the fill set (e.g.
+    email), type an invalid email, and Apply only that row: the panel
+    lists the form's own error message under the field's label. Open a
+    Workday or iCIMS sign-in page and run AutoFill: the panel says to
+    sign in yourself and fills nothing. On a create-account page it says
+    to create the account. With Preferences → Sensitive answers empty, a
+    form with a required sponsorship question shows "⛔ Needs you" naming
+    it. Nothing on the page (CAPTCHA, sign-in) is clicked or changed by
+    the probes.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

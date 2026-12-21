@@ -6,6 +6,7 @@
 // Values come from the default resume's contact details, confirmed claims,
 // Preferences → Sensitive answers and the user's Q&A answers
 // (core/fill/resolve.ts). No model is called here.
+import { planProbes, type Probe } from '../../core/fill/blockers';
 import type { FieldDescriptor } from '../../core/fill/field';
 import { resolveFields, type FillContact, type Resolution } from '../../core/fill/resolve';
 import type { Preferences } from '../../core/preferences/schema';
@@ -24,6 +25,8 @@ export interface FillDeps {
 export interface FillPlan {
   resolutions: Resolution[];
   counts: { filled: number; needsUser: number; unresolved: number };
+  /** Required questions only the user can answer (P4.5). */
+  probes: Probe[];
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -68,7 +71,7 @@ export function fillService(deps: FillDeps) {
         else if (r.status === 'needs_user') counts.needsUser++;
         else counts.unresolved++;
       }
-      return { resolutions, counts };
+      return { resolutions, counts, probes: planProbes(fields, resolutions) };
     },
   };
 }

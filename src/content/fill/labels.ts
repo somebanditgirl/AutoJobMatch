@@ -18,6 +18,8 @@ export function textOf(node: Node): string {
     if (!(n instanceof Element)) return;
     if (n.matches(`${CONTROL}, script, style, template, noscript`)) return;
     if (n.getAttribute('aria-hidden') === 'true' || n.hasAttribute('hidden')) return;
+    // Hidden error messages and helper text often sit inside the label (Lever).
+    if (n !== node && getComputedStyle(n).display === 'none') return;
     for (const c of Array.from(n.childNodes)) walk(c);
   };
   walk(node);

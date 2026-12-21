@@ -18,6 +18,7 @@
       <label>
         <div class="application-label">Email<span class="required">✱</span></div>
         <div class="application-field"><input type="email" name="email" required></div>
+        <div class="error-message" style="display:none">Please enter a valid email address</div>
       </label>
     </li>
     <li class="application-question">
@@ -118,6 +119,7 @@
       </label>
     </li>
   </ul>
+  <div class="h-captcha" data-size="invisible" data-sitekey="test-site-key"></div>
   <input type="hidden" name="h-captcha-response" value="">
   <button type="submit" id="btn-submit">Submit application</button>
 </form>

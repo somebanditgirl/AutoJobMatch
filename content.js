@@ -836,6 +836,7 @@
       .jm-preview-label { font-weight: 600; color: var(--jm-text); }
       .jm-preview-val { color: var(--jm-text-secondary); word-break: break-word; }
       .jm-preview-src { font-size: 11px; color: var(--jm-text-secondary); margin-top: 2px; }
+      .jm-probe-blocker .jm-preview-label { color: var(--jm-danger, #b91c1c); }
       .jm-preview-src-ai { color: #92400e; }
       .jm-preview-row.jm-needs-input { background: #fffbeb; border-color: #fde68a; }
       .jm-preview-row.jm-needs-input .jm-preview-val { color: #92400e; }
@@ -3227,7 +3228,11 @@
   // 3. AI: only fields the plan couldn't answer and that aren't sensitive
   //    go to GENERATE_AUTOFILL.
   // 4. Preview (C5): the user reviews every proposed value, then Apply
-  //    writes the ticked ones through the engine's setters.
+  //    writes the ticked ones through the engine's setters and shows the
+  //    form's own validation errors.
+  // Blockers (P4.5): sign-in, account-creation and verification walls stop
+  // the fill; a CAPTCHA and required questions only the user can answer
+  // are listed. Nothing here solves or bypasses them (Hard Rule 5).
 
   const NEEDS_TEXT = {
     unanswered_sensitive: 'Sensitive question: answer it yourself, or add your answer in the web app under Preferences → Sensitive answers.',
@@ -3267,7 +3272,12 @@
     try {
       const fill = globalThis.__ajmFill;
       if (!fill) throw new Error('The fill engine did not load. Reload the page and try again.');
-      const { fields, unreachableFrames } = fill.detect();
+      const { ats, fields, unreachableFrames, probes } = fill.detect();
+      const wall = probes.find((p) => p.severity === 'blocker' && p.type !== 'captcha');
+      if (wall) {
+        setStatus(wall.message, 'error');
+        return;
+      }
       if (fields.length === 0) {
         // No fields here: the form may be in an embedded frame of this tab.
         setStatus('Looking for an embedded form...', 'info');
@@ -3305,7 +3315,7 @@
           aiError = err.message;
         }
       }
-      showAutofillPreview(fields, plan.resolutions, aiAnswers, { unreachableFrames, aiError });
+      showAutofillPreview(fields, plan.resolutions, aiAnswers, { unreachableFrames, aiError, ats, probes: [...probes, ...(plan.probes || [])] });
       setStatus('Review the proposed values and click Apply Selected.', 'info');
     } catch (err) {
       setStatus('Error: ' + err.message, 'error');
@@ -3327,6 +3337,12 @@
     const aiById = new Map((aiAnswers || []).map((a) => [String(a.question_id), a]));
 
     const rows = [];
+    for (const p of notes.probes || []) {
+      rows.push(h('div', { className: 'jm-preview-row jm-needs-input jm-probe' + (p.severity === 'blocker' ? ' jm-probe-blocker' : '') },
+        h('div', { style: { flex: '1' } },
+          h('div', { className: 'jm-preview-label' }, (p.severity === 'blocker' ? '⛔ Needs you: ' : 'ℹ ') + p.message),
+          p.fields && p.fields.length > 0 ? h('div', { className: 'jm-preview-val' }, p.fields.join(' · ')) : null)));
+    }
     const pending = new Map();
     let fillable = 0;
     let needs = 0;
@@ -3371,7 +3387,8 @@
 
     _pendingFill = pending;
     list.replaceChildren(...rows);
-    countEl.textContent = `— ${fillable} to fill, ${needs} need you`;
+    shadowRoot.getElementById('jmApplyFill').style.display = '';
+    countEl.textContent = `— ${notes.ats && notes.ats.id !== 'generic' ? notes.ats.name + ' · ' : ''}${fillable} to fill, ${needs} need you`;
     previewSection.style.display = 'block';
     if (typeof scrollPanelTo === 'function') scrollPanelTo(previewSection);
   }
@@ -3385,14 +3402,26 @@
     try {
       const checked = new Set(Array.from(shadowRoot.querySelectorAll('#jmPreviewList input[type="checkbox"]:checked')).map((cb) => cb.dataset.qid));
       const values = [..._pendingFill].filter(([id]) => checked.has(id)).map(([id, value]) => ({ id, value }));
-      const { filled, failed } = await globalThis.__ajmFill.apply(values);
+      const { filled, failed, errors } = await globalThis.__ajmFill.apply(values);
       let msg = `Filled ${filled.length} of ${values.length} selected fields.`;
       if (failed.length > 0) msg += ` ${failed.length} didn't take: check them yourself.`;
-      setStatus(msg, failed.length > 0 ? 'info' : 'success');
+      if (errors && errors.length > 0) msg += ` The form reports ${errors.length} problem${errors.length === 1 ? '' : 's'}: see below.`;
+      setStatus(msg, failed.length > 0 || (errors && errors.length > 0) ? 'info' : 'success');
       const warningEl = shadowRoot.getElementById('jmAutofillWarning');
       if (warningEl) warningEl.style.display = 'flex';
-      shadowRoot.getElementById('jmAutofillPreview').style.display = 'none';
       _pendingFill = null;
+      if (errors && errors.length > 0) {
+        // Keep the preview open, showing the form's own messages (page text, rendered as text).
+        shadowRoot.getElementById('jmPreviewList').replaceChildren(...errors.map((e) =>
+          h('div', { className: 'jm-preview-row jm-needs-input' },
+            h('div', { style: { flex: '1' } },
+              h('div', { className: 'jm-preview-label' }, e.label || 'Form'),
+              h('div', { className: 'jm-preview-val' }, '⚠ ' + e.message)))));
+        shadowRoot.getElementById('jmPreviewCount').textContent = '— problems the form reports';
+        applyBtn.style.display = 'none';
+      } else {
+        shadowRoot.getElementById('jmAutofillPreview').style.display = 'none';
+      }
     } catch (err) {
       setStatus('Error: ' + err.message, 'error');
     } finally {
