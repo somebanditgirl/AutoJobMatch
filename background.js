@@ -121,7 +121,8 @@ import {
   rejectionError,
   store,
   createCoachService,
-  createDiscoveryService,
+  createJobServices,
+  SCORE_LABELS,
   DISCOVERY_PERIOD_MINUTES,
   createPreferencesService,
   createProfileService,
@@ -342,8 +343,19 @@ const coach = createCoachService({
   deepen: (messages) => askAI(TASKS.deepenQuestions, messages),
 });
 
-/** Job boards, background discovery and manual capture (P3.1–P3.3). */
-const discovery = createDiscoveryService();
+/**
+ * Job boards, background discovery and manual capture (P3.1–P3.3), and the
+ * filters and scores (P3.4). The model only reads postings (extract_job).
+ */
+const { discovery, scoring } = createJobServices({
+  available: async () => hasAICredentials(await getSettings()),
+  extract: (messages, jobId) => askAI(TASKS.extractJob, messages, undefined, jobId),
+});
+
+/** Reads newly found postings for scoring, without holding up the reply. */
+function readSoon() {
+  discovery.readNow().catch((e) => log.warn('reading postings failed', { error: e }));
+}
 
 /**
  * Runs a PROFILE_* change, then tells the coach the claims changed (prunes
@@ -462,8 +474,24 @@ async function handleAnalyzeJob(jobDescription, jobTitle, company, job) {
     : jobDescription;
 
   const messages = buildJobAnalysisPrompt(profile, truncatedJD, jobTitle, company);
-  const parsed = nullsToEmpty(await askAI(TASKS.analyzeJob, messages, settings, job));
-  parsed.matchScore = Math.round(parsed.matchScore);
+  const reply = await askAI(TASKS.analyzeJob, messages, settings, job);
+  // The score is the rubric's (P3.4), from what the model read out of the
+  // posting and the user's claims and preferences; the model only advises.
+  const { score, reasons } = await scoring.scorePosting(
+    { title: jobTitle, company, description: jobDescription },
+    reply.job,
+  );
+  const parsed = {
+    matchScore: score.total,
+    matchingSkills: score.matched,
+    missingSkills: score.missing,
+    recommendations: reply.recommendations,
+    insights: nullsToEmpty(reply.insights),
+    scoreReasons: score.criteria
+      .filter((c) => c.score !== null)
+      .map((c) => `${SCORE_LABELS[c.id]}: ${c.rationale}`),
+    filterReasons: reasons.map((r) => r.text),
+  };
   // Annotate the result so the UI can inform the user that analysis was partial
   if (jobDescription.length > maxLen) parsed.jdTruncated = true;
   if (jobDescription.length > maxLen) parsed.truncated = true;
@@ -1279,7 +1307,11 @@ const handlers = {
     await discovery.runAll({ force: true });
     return discovery.view();
   },
-  'JOB_SOURCE_ADD': (msg) => discovery.addSource({ url: msg.url, label: msg.label }),
+  'JOB_SOURCE_ADD': async (msg) => {
+    const added = await discovery.addSource({ url: msg.url, label: msg.label });
+    if (added.lastRun.ok) readSoon();
+    return added;
+  },
   'JOB_SOURCE_SET_ENABLED': (msg) => discovery.setEnabled(msg.id, msg.enabled),
   'JOB_SOURCE_REMOVE': (msg) => discovery.removeSource(msg.id),
 
@@ -1420,9 +1452,10 @@ const handlers = {
     const saved = await handleSaveJob(msg.jobData);
     // Manual capture (P3.2): the saved job also goes to Jobs. The URL is the
     // sender's own page, not one the message names.
-    await discovery
+    const captured = await discovery
       .capture({ ...msg.jobData, url: sender.url || msg.jobData.url })
       .catch((e) => log.warn('job capture failed', { error: e }));
+    if (captured) readSoon();
     return saved;
   },
 

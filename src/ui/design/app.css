@@ -725,3 +725,73 @@ ul.plain {
   align-items: center;
   margin-bottom: var(--jm-space-2);
 }
+
+/* /jobs scores (P3.5) */
+.tabs {
+  margin-bottom: var(--jm-space-2);
+}
+
+.jobs .job {
+  grid-template-columns: 3rem 1fr;
+  gap: var(--jm-space-3);
+  align-items: start;
+}
+
+.job-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.job-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  font-weight: 700;
+  border: 2px solid var(--jm-border);
+  color: var(--jm-text-secondary);
+}
+
+.job-score-shortlisted {
+  border-color: var(--jm-primary);
+  color: var(--jm-primary);
+}
+
+.job-closed .job-body > a {
+  text-decoration: line-through;
+  color: var(--jm-text-muted);
+}
+
+.job-reasons {
+  margin: var(--jm-space-1) 0 0;
+  padding-left: var(--jm-space-4);
+  color: var(--jm-text-secondary);
+  font-size: 13px;
+}
+
+.job-why summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--jm-text-secondary);
+}
+
+.criteria {
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: var(--jm-space-1);
+}
+
+.criteria th,
+.criteria td {
+  text-align: left;
+  vertical-align: top;
+  padding: 2px var(--jm-space-3) 2px 0;
+}
+
+.criteria th {
+  font-weight: 600;
+  white-space: nowrap;
+}

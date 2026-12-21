@@ -39,6 +39,8 @@ export const JOBS_STORE = 'jobs';
 export const BY_JOB_SOURCE = 'bySource';
 /** jobs: newest first listing. */
 export const BY_FIRST_SEEN = 'byFirstSeen';
+/** Scoring (P3.4): what the model read out of each job, keyed by job id. */
+export const JOB_EXTRACTIONS_STORE = 'jobExtractions';
 
 const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
   // v1 (shipped with the LinkedIn import): the key-value store.
@@ -83,9 +85,13 @@ const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
       jobs.createIndex(BY_FIRST_SEEN, 'value.firstSeenAt');
     }
   },
+  // v7 (P3.4): job extractions. Keys are the jobs' ids.
+  7: (db) => {
+    if (!db.objectStoreNames.contains(JOB_EXTRACTIONS_STORE)) db.createObjectStore(JOB_EXTRACTIONS_STORE);
+  },
 };
 
-export const DATA_DB_VERSION = 6;
+export const DATA_DB_VERSION = 7;
 
 export const DATA_DB_SPEC: DatabaseSpec = {
   name: DATA_DB_NAME,

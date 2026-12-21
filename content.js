@@ -343,6 +343,7 @@
         <div class="jm-score-section" id="jmScoreSection">
           <div class="jm-score-circle" id="jmScoreCircle">--</div>
           <div class="jm-score-label">Match Score</div>
+          <ul class="jm-score-why" id="jmScoreWhy"></ul>
         </div>
 
         <div class="jm-section" id="jmMatchingSection">
@@ -788,6 +789,9 @@
       }
 
       .jm-score-label { font-size: 13px; color: var(--jm-text-secondary); }
+      .jm-score-why { text-align: left; margin: 10px 0 0; padding-left: 18px; font-size: 12px; color: var(--jm-text-secondary); }
+      .jm-score-why:empty { display: none; }
+      .jm-score-why li { margin: 2px 0; }
 
       .score-green { background: linear-gradient(135deg, #10b981, #059669); }
       .score-amber { background: linear-gradient(135deg, #f59e0b, #d97706); }
@@ -3069,6 +3073,12 @@
     scoreCircle.textContent = score;
     scoreCircle.className = 'jm-score-circle ' + getScoreClass(score);
     scoreSection.style.display = 'block';
+    // Why: the rubric's criteria and any filter that would skip this job (P3.4).
+    const why = [
+      ...(data.filterReasons || []).map(r => 'Filtered out: ' + r),
+      ...(data.scoreReasons || []),
+    ];
+    shadowRoot.getElementById('jmScoreWhy').replaceChildren(...why.map(r => h('li', null, r)));
 
     // Matching skills
     const matchingSection = shadowRoot.getElementById('jmMatchingSection');

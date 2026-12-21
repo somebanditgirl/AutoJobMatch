@@ -1,8 +1,13 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { discoveryService, DISCOVERY_PERIOD_MINUTES, MIN_RUN_GAP_MS, STALE_RUN_MS } from '../../src/background/discovery/discoveryService';
+import { scoringService } from '../../src/background/discovery/scoringService';
+import type { JobExtraction } from '../../src/core/jobs/extraction';
+import { defaultPreferences } from '../../src/core/preferences/schema';
+import type { Claim } from '../../src/core/profile/claims';
 import { Database, openDatabase, promisify } from '../../src/storage/db';
-import { DATA_DB_SPEC, JOB_SOURCES_STORE, JOBS_STORE, KV_STORE } from '../../src/storage/dataDb';
+import { DATA_DB_SPEC, JOB_EXTRACTIONS_STORE, JOB_SOURCES_STORE, JOBS_STORE, KV_STORE } from '../../src/storage/dataDb';
+import { LlmError } from '../../src/core/llm/errors';
 import { jobStore } from '../../src/storage/jobStore';
 
 const leverJob = (id: string, title = `Engineer ${id}`) => ({ id, text: title, hostedUrl: `https://jobs.lever.co/acme/${id}`, categories: { location: 'Remote' } });
@@ -11,7 +16,9 @@ function reply(body: unknown, status = 200, headers: Record<string, string> = {}
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 }
 
-function setup(opts: { granted?: boolean } = {}) {
+const EMPTY_EXTRACTION: JobExtraction = { mustHaves: [], niceToHaves: [], seniority: 'unknown', minYears: null, industry: '', sponsorship: 'unknown', benefits: [] };
+
+function setup(opts: { granted?: boolean; ai?: boolean } = {}) {
   let t = 1_000_000;
   const db = new Database(DATA_DB_SPEC, new IDBFactory());
   const store = jobStore(db);
@@ -23,8 +30,14 @@ function setup(opts: { granted?: boolean } = {}) {
   const hasPermission = vi.fn(() => Promise.resolve(opts.granted ?? true));
   const sleep = vi.fn(() => Promise.resolve());
   const log = { info: vi.fn(), warn: vi.fn() };
-  const svc = discoveryService({ db, store, fetch, hasPermission, now: () => t, sleep, log });
-  return { db, store, svc, fetch, routes, hasPermission, sleep, log, clock: { get: () => t, add: (ms: number) => { t += ms; } } };
+  const env = { prefs: defaultPreferences(), claims: [] as Claim[] };
+  const ai = {
+    available: vi.fn(() => Promise.resolve(opts.ai ?? false)),
+    extract: vi.fn<(messages: unknown, jobId: string) => Promise<JobExtraction>>(() => Promise.resolve(EMPTY_EXTRACTION)),
+  };
+  const scoring = scoringService({ db, store, preferences: () => Promise.resolve(env.prefs), claims: () => Promise.resolve(env.claims), ai, now: () => t, log });
+  const svc = discoveryService({ db, store, scoring, fetch, hasPermission, now: () => t, sleep, log });
+  return { db, store, svc, scoring, ai, env, fetch, routes, hasPermission, sleep, log, clock: { get: () => t, add: (ms: number) => { t += ms; } } };
 }
 
 const LEVER_URL = 'https://api.lever.co/v0/postings/acme?mode=json';
@@ -35,7 +48,7 @@ describe('data database v6', () => {
     const v5 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 5 });
     await promisify(v5.transaction(KV_STORE, 'readwrite').objectStore(KV_STORE).put({ schemaVersion: 1, value: 3 }, 'x'));
     v5.close();
-    const v6 = await openDatabase(idb, DATA_DB_SPEC);
+    const v6 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 6 });
     expect(v6.version).toBe(6);
     expect([...v6.objectStoreNames]).toEqual(expect.arrayContaining([JOB_SOURCES_STORE, JOBS_STORE]));
     expect([...v6.transaction(JOBS_STORE).objectStore(JOBS_STORE).indexNames].sort()).toEqual(['byFirstSeen', 'bySource']);
@@ -53,7 +66,7 @@ describe('discovery: boards', () => {
     expect(r.lastRun).toMatchObject({ ok: true, found: 2, added: 2, closed: 0 });
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({ credentials: 'omit', redirect: 'error' });
     const view = await svc.view();
-    expect(view.jobs.map((j) => [j.title, j.company])).toEqual(expect.arrayContaining([['Engineer 1', 'Acme'], ['Engineer 2', 'Acme']]));
+    expect(view.jobs.map((j) => [j.job.title, j.job.company])).toEqual(expect.arrayContaining([['Engineer 1', 'Acme'], ['Engineer 2', 'Acme']]));
     expect(view.sources[0]?.lastRun?.ok).toBe(true);
   });
 
@@ -189,6 +202,135 @@ describe('discovery: manual capture', () => {
     await svc.addSource({ url: 'jobs.lever.co/acme', label: 'Acme' });
     const dup = await svc.capture({ title: 'Backend Engineer', company: 'Acme', location: 'Remote', url: 'https://acme.com/careers/backend' });
     expect(dup?.duplicateOf).toBe('lever:acme:1');
-    expect((await svc.view()).jobs.map((j) => j.id)).toEqual(['lever:acme:1']);
+    expect((await svc.view()).jobs.map((j) => j.job.id)).toEqual(['lever:acme:1']);
+  });
+});
+
+describe('data database v7', () => {
+  it('upgrading from v6 adds the extractions store and keeps jobs', async () => {
+    const idb = new IDBFactory();
+    const v6 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 6 });
+    await promisify(v6.transaction(JOBS_STORE, 'readwrite').objectStore(JOBS_STORE).put({ schemaVersion: 1, value: { id: 'j', sourceId: 's', firstSeenAt: 1 } }, 'j'));
+    v6.close();
+    const v7 = await openDatabase(idb, DATA_DB_SPEC);
+    expect(v7.version).toBe(7);
+    expect([...v7.objectStoreNames]).toContain(JOB_EXTRACTIONS_STORE);
+    expect(await promisify(v7.transaction(JOBS_STORE).objectStore(JOBS_STORE).count())).toBe(1);
+    v7.close();
+  });
+});
+
+describe('scoring: reading postings', () => {
+  async function withBoard(s: ReturnType<typeof setup>, jobs: ReturnType<typeof leverJob>[]) {
+    s.routes.set(LEVER_URL, () => reply(jobs));
+    await s.svc.addSource({ url: 'jobs.lever.co/acme', label: 'Acme' });
+  }
+
+  it('reads only jobs that pass the filters, and scores them from what it read', async () => {
+    const s = setup({ ai: true });
+    s.env.prefs = { ...s.env.prefs, dealbreakers: ['recruiter'] };
+    s.env.claims = [{ id: 'c1', status: 'confirmed', source: 'user_entry', sourceResumeIds: [], createdAt: 0, updatedAt: 0, data: { kind: 'skill', name: 'Python' } }];
+    s.ai.extract.mockResolvedValue({ ...EMPTY_EXTRACTION, mustHaves: ['Python', 'Terraform'] });
+    await withBoard(s, [leverJob('1', 'Backend Engineer'), leverJob('2', 'Technical Recruiter')]);
+    const r = await s.scoring.readPending();
+    expect(r).toMatchObject({ read: 1, failed: 0, pending: 0, stopped: null });
+    expect(s.ai.extract).toHaveBeenCalledTimes(1);
+    expect(s.ai.extract.mock.calls[0]?.[1]).toBe('lever:acme:1');
+    const view = await s.svc.view();
+    const byId = new Map(view.jobs.map((j) => [j.job.id, j]));
+    expect(byId.get('lever:acme:1')).toMatchObject({ read: 'done', assessment: { state: 'shortlisted', score: { total: 63 } } });
+    expect(byId.get('lever:acme:1')?.assessment.score?.missing).toEqual(['Terraform']);
+    expect(byId.get('lever:acme:2')).toMatchObject({ read: 'not_needed', assessment: { state: 'filtered' } });
+    // Read once: a second pass sends nothing.
+    await s.scoring.readPending();
+    expect(s.ai.extract).toHaveBeenCalledTimes(1);
+  });
+
+  it('without AI, sends nothing and says why', async () => {
+    const s = setup({ ai: false });
+    await withBoard(s, [leverJob('1')]);
+    const r = await s.scoring.readPending();
+    expect(s.ai.extract).not.toHaveBeenCalled();
+    expect(r.stopped).toMatch(/AI is not set up/);
+    const view = await s.svc.view();
+    expect(view.jobs[0]).toMatchObject({ read: 'pending', assessment: { score: { partial: true } } });
+    expect(view.scoring).toMatchObject({ aiAvailable: false, pending: 1 });
+  });
+
+  it('reads at most the limit per run, newest first', async () => {
+    const s = setup({ ai: true });
+    await withBoard(s, [leverJob('1'), leverJob('2'), leverJob('3')]);
+    const r = await s.scoring.readPending(2);
+    expect(r).toMatchObject({ read: 2, pending: 1 });
+  });
+
+  it('a posting that keeps failing is given up after three tries; a changed posting is read again', async () => {
+    const s = setup({ ai: true });
+    s.ai.extract.mockRejectedValue(new LlmError('invalid_output'));
+    await withBoard(s, [leverJob('1', 'Engineer')]);
+    for (let i = 0; i < 4; i++) await s.scoring.readPending();
+    expect(s.ai.extract).toHaveBeenCalledTimes(3);
+    expect((await s.svc.view()).jobs[0]?.read).toBe('failed');
+    s.ai.extract.mockResolvedValue(EMPTY_EXTRACTION);
+    s.routes.set(LEVER_URL, () => reply([leverJob('1', 'Engineer, Platform')]));
+    await s.svc.runAll({ force: true });
+    expect(s.ai.extract).toHaveBeenCalledTimes(4);
+    expect((await s.svc.view()).jobs[0]?.read).toBe('done');
+  });
+
+  it('stops the run on errors that would hit every posting, without counting them against the job', async () => {
+    const s = setup({ ai: true });
+    s.ai.extract.mockRejectedValue(new LlmError('budget'));
+    await withBoard(s, [leverJob('1'), leverJob('2')]);
+    const r = await s.scoring.readPending();
+    expect(s.ai.extract).toHaveBeenCalledTimes(1);
+    expect(r.stopped).toMatch(/budget/i);
+    expect(await s.store.extractions.all()).toEqual([]);
+    expect((await s.svc.view()).scoring.stopped).toMatch(/budget/i);
+  });
+
+  it('a board run reads new postings; removing the board removes what was read', async () => {
+    const s = setup({ ai: true });
+    s.routes.set(LEVER_URL, () => reply([leverJob('1')]));
+    await s.svc.addSource({ url: 'jobs.lever.co/acme', label: 'Acme' });
+    const run = await s.svc.runAll({ force: true });
+    expect(run.read).toBe(1);
+    expect(await s.store.extractions.all()).toHaveLength(1);
+    await s.svc.removeSource('lever:acme');
+    expect(await s.store.extractions.all()).toEqual([]);
+  });
+
+  it('readNow is skipped while a run holds the lock', async () => {
+    const s = setup({ ai: true });
+    await withBoard(s, [leverJob('1')]);
+    let release: () => void = () => undefined;
+    s.ai.extract.mockImplementationOnce(() => new Promise((resolve) => { release = () => { resolve(EMPTY_EXTRACTION); }; }));
+    const first = s.svc.readNow();
+    await vi.waitFor(() => { expect(s.ai.extract).toHaveBeenCalledTimes(1); });
+    expect(await s.svc.readNow()).toBeNull();
+    release();
+    expect(await first).toMatchObject({ read: 1 });
+    expect((await s.svc.view()).running).toBe(false);
+  });
+
+  it("scores the panel's posting with the same rubric", async () => {
+    const s = setup({ ai: true });
+    s.env.claims = [{ id: 'c1', status: 'confirmed', source: 'user_entry', sourceResumeIds: [], createdAt: 0, updatedAt: 0, data: { kind: 'skill', name: 'TypeScript' } }];
+    s.env.prefs = { ...s.env.prefs, dealbreakers: ['clearance'] };
+    const r = await s.scoring.scorePosting(
+      { title: 'Frontend Engineer', company: 'Acme', description: '<p>Clearance required</p>' },
+      { ...EMPTY_EXTRACTION, mustHaves: ['TS', 'GraphQL', 'https://evil.test'] },
+    );
+    expect(r.score.matched).toEqual(['TS']);
+    expect(r.score.missing).toEqual(['GraphQL']);
+    expect(r.reasons.map((x) => x.code)).toEqual(['dealbreaker']);
+  });
+
+  it("never tells the panel the user needs sponsorship (Hard Rule 3)", async () => {
+    const s = setup({ ai: true });
+    s.env.prefs = { ...s.env.prefs, benefits: { visa_sponsorship: 'must', pto: 'nice' }, sensitive: { ...s.env.prefs.sensitive, sponsorship: 'yes' } };
+    const r = await s.scoring.scorePosting({ title: 'Engineer', description: 'We are unable to sponsor visas.' }, { ...EMPTY_EXTRACTION, sponsorship: 'not_offered' });
+    expect(r.reasons).toEqual([]);
+    expect(JSON.stringify(r)).not.toMatch(/sponsor/i);
   });
 });

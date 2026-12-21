@@ -164,19 +164,35 @@ export function createCoachService(ai: CoachAi): CoachService {
 // ── Discovery (P3.1–P3.3) ─────────────────────────────────────────────────
 // Job boards and the jobs found on them. Fetches go to the posting-API hosts
 // only, without cookies; the optional host permission is checked per run.
+// Scoring (P3.4): background.js supplies the extract_job call (its askAI).
 import { discoveryService, type DiscoveryService } from './discovery/discoveryService';
+import { scoringService, type ScoringAi, type ScoringService } from './discovery/scoringService';
 import { jobStore } from '../storage/jobStore';
 
 export { DISCOVERY_PERIOD_MINUTES } from './discovery/discoveryService';
+export { CRITERION_LABELS as SCORE_LABELS } from '../core/scoring/rubric';
 
-export function createDiscoveryService(): DiscoveryService {
-  return discoveryService({
+export function createJobServices(ai: ScoringAi): { discovery: DiscoveryService; scoring: ScoringService } {
+  const prefs = createPreferencesService();
+  const store = jobStore(dataDb());
+  const scoring = scoringService({
     db: dataDb(),
-    store: jobStore(dataDb()),
+    store,
+    preferences: () => prefs.getPreferences(),
+    claims: () => profileStore(dataDb()).claims.list(),
+    ai,
+    now: () => Date.now(),
+    log,
+  });
+  const discovery = discoveryService({
+    db: dataDb(),
+    store,
+    scoring,
     fetch: (url, init) => fetch(url, init),
     hasPermission: (origin) => chrome.permissions.contains({ origins: [origin] }),
     now: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     log,
   });
+  return { discovery, scoring };
 }

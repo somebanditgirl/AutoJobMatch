@@ -1,7 +1,8 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JobsView as JobsData } from '../../src/background/discovery/discoveryService';
+import type { JobsView as JobsData, ListedJob } from '../../src/background/discovery/discoveryService';
+import type { JobScore } from '../../src/core/scoring/rubric';
 import type { Job } from '../../src/core/jobs/job';
 import type { JobSource } from '../../src/core/jobs/source';
 import { JobsView } from '../../src/ui/app/jobs/JobsView';
@@ -35,9 +36,42 @@ const job: Job = {
   duplicateOf: null,
 };
 const closed: Job = { ...job, id: 'lever:acme:2', title: 'Old role', closedAt: 5 };
+const filteredJob: Job = { ...job, id: 'lever:acme:3', title: 'Recruiter' };
+const lowJob: Job = { ...job, id: 'lever:acme:4', title: 'Data Analyst' };
+
+function score(total: number): JobScore {
+  return {
+    total,
+    criteria: [
+      { id: 'must_haves', weight: 30, score: 0.5, rationale: 'You meet 1 of 2 required. Missing: Terraform.' },
+      { id: 'compensation', weight: 10, score: null, rationale: 'No pay posted.' },
+    ],
+    partial: false,
+    matched: ['Python'],
+    missing: ['Terraform'],
+    inferredUsed: ['SQL'],
+    version: 1,
+  };
+}
+const listed = (j: Job, total: number): ListedJob => ({ job: j, assessment: { state: total >= 60 ? 'shortlisted' : 'below', reasons: [], score: score(total) }, read: 'done' });
+const jobs: ListedJob[] = [
+  listed(job, 82),
+  listed(closed, 90),
+  listed(lowJob, 40),
+  { job: filteredJob, assessment: { state: 'filtered', reasons: [{ code: 'dealbreaker', text: 'It mentions “agency”, one of your dealbreakers.' }], score: null }, read: 'not_needed' },
+];
 
 function data(extra: Partial<JobsData> = {}): JobsData {
-  return { sources: [source], jobs: [job, closed], total: 2, lastRunAt: 1, running: false, nextRunInMinutes: 300, ...extra };
+  return {
+    sources: [source],
+    jobs,
+    scoring: { aiAvailable: true, shortlistAt: 60, stopped: null, pending: 0 },
+    total: 4,
+    lastRunAt: 1,
+    running: false,
+    nextRunInMinutes: 300,
+    ...extra,
+  };
 }
 
 beforeEach(() => {
@@ -71,6 +105,7 @@ async function mount() {
 }
 const sent = (type: string) => sendMessage.mock.calls.map((c) => c[0] as Record<string, unknown>).filter((m) => m.type === type);
 const button = (text: string) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent.trim() === text);
+const tab = (prefix: string) => [...root.querySelectorAll<HTMLButtonElement>('.tabs button')].find((b) => b.textContent.startsWith(prefix));
 async function type(label: string, value: string) {
   const input = [...root.querySelectorAll('label')].find((l) => l.textContent.startsWith(label))?.querySelector('input');
   await act(() => {
@@ -97,6 +132,39 @@ describe('JobsView', () => {
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(root.textContent).toContain('USD 150,000–200,000 per year');
     expect(root.textContent).not.toContain('Old role');
+  });
+
+  it('shows the shortlist by score with the reasons, and the other tabs on request', async () => {
+    await mount();
+    expect(tab('Shortlist')?.textContent).toBe('Shortlist (1)');
+    expect(tab('Below threshold')?.textContent).toBe('Below threshold (1)');
+    expect(tab('Filtered out')?.textContent).toBe('Filtered out (1)');
+    expect(root.querySelector('.job-score')?.textContent).toBe('82');
+    const why = root.querySelector('.job-why');
+    expect(why?.textContent).toContain('Required skills');
+    expect(why?.textContent).toContain('Missing: Terraform.');
+    expect(why?.textContent).toContain('not counted');
+    expect(why?.textContent).toContain("inferred and you haven't confirmed: SQL");
+    expect(root.textContent).not.toContain('Data Analyst');
+    await act(() => { tab('Filtered out')?.click(); });
+    expect(root.textContent).toContain('Recruiter');
+    expect(root.textContent).toContain('one of your dealbreakers');
+    expect(root.textContent).not.toContain('Backend Engineer');
+    await act(() => { tab('Below threshold')?.click(); });
+    expect(root.textContent).toContain('Data Analyst');
+  });
+
+  it('says when AI is not set up or reading stopped', async () => {
+    replies.JOBS_GET = data({ scoring: { aiAvailable: false, shortlistAt: 70, stopped: null, pending: 3 } });
+    await mount();
+    expect(root.textContent).toContain('scoring 70 or more');
+    expect(root.textContent).toContain("AI isn't set up");
+    expect(root.textContent).not.toContain('waiting to be read');
+    render(null, root);
+    replies.JOBS_GET = data({ scoring: { aiAvailable: true, shortlistAt: 60, stopped: 'Daily AI budget reached.', pending: 3 } });
+    await mount();
+    expect(root.textContent).toContain('Daily AI budget reached.');
+    expect(root.textContent).toContain('3 postings are waiting to be read');
   });
 
   it('asks for the API host before adding a board', async () => {
