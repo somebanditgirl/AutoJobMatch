@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { LlmTask } from './types';
 import { deepenReplySchema, DEEPEN_PROMPT_VERSION } from '../interview/deepen';
 import { inferSkillsReplySchema, INFER_SKILLS_PROMPT_VERSION } from './prompts/inferSkills';
+import { jobExtractionSchema, EXTRACT_JOB_PROMPT_VERSION } from '../jobs/extraction';
 
 const text = z.string().nullable().default('');
 const list = z.array(z.string()).max(300).default([]);
@@ -25,10 +26,13 @@ export const resumeSchema = z.object({
   projects: z.array(z.object({ name: text, description: text, technologies: list })).max(60).default([]),
 });
 
+/**
+ * The panel's Analyze (v2, P3.4): the model reads the posting (`job`) and
+ * writes advice; the score and the matching and missing skills are computed
+ * by the rubric (core/scoring/rubric.ts), not by the model.
+ */
 export const analysisSchema = z.object({
-  matchScore: z.number().min(0).max(100),
-  matchingSkills: list,
-  missingSkills: list,
+  job: jobExtractionSchema,
   recommendations: list,
   insights: z.object({ strengths: text, gaps: text, keywords: list }),
 });
@@ -68,7 +72,8 @@ function task<S extends z.ZodType>(t: LlmTask<S>): LlmTask<S> {
 export const TASKS = {
   testConnection: task({ id: 'test_connection', promptVersion: 1, tier: 'fast', schema: testSchema, maxTokens: 100, temperature: 0 }),
   parseResume: task({ id: 'parse_resume', promptVersion: 2, tier: 'fast', schema: resumeSchema, maxTokens: 8_192, temperature: 0.1 }),
-  analyzeJob: task({ id: 'analyze_job', promptVersion: 1, tier: 'fast', schema: analysisSchema, maxTokens: 4_096, temperature: 0 }),
+  analyzeJob: task({ id: 'analyze_job', promptVersion: 2, tier: 'fast', schema: analysisSchema, maxTokens: 4_096, temperature: 0 }),
+  extractJob: task({ id: 'extract_job', promptVersion: EXTRACT_JOB_PROMPT_VERSION, tier: 'fast', schema: jobExtractionSchema, maxTokens: 2_048, temperature: 0 }),
   autofill: task({ id: 'autofill', promptVersion: 1, tier: 'fast', schema: autofillSchema, maxTokens: 4_096, temperature: 0 }),
   coverLetter: task({ id: 'cover_letter', promptVersion: 1, tier: 'reasoning', schema: coverLetterSchema, maxTokens: 1_500, temperature: 0.4 }),
   rewriteBullets: task({ id: 'rewrite_bullets', promptVersion: 1, tier: 'reasoning', schema: bulletRewriteSchema, maxTokens: 4_096, temperature: 0.2 }),

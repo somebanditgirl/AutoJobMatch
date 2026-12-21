@@ -22,6 +22,7 @@ import { KV_STORE } from '../../storage/dataDb';
 import type { JobStore } from '../../storage/jobStore';
 import { defineRecord } from '../../storage/record';
 import { kvRecord } from '../../storage/repos/kv';
+import type { JobAssessment, ReadSummary, ScoringService, ScoringStatus } from './scoringService';
 
 export const DISCOVERY_STATE_KEY = 'discoveryState';
 /** The schedule (owner decision, 2026-12-20): every 6 hours while Chrome is open. */
@@ -52,6 +53,8 @@ export interface DiscoveryDeps {
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   log: { info: (msg: string, ctx?: Record<string, unknown>) => void; warn: (msg: string, ctx?: Record<string, unknown>) => void };
+  /** Filters, reading and scores (P3.4). */
+  scoring: Pick<ScoringService, 'readPending' | 'assess' | 'status'>;
 }
 
 export interface RunSummary {
@@ -60,12 +63,17 @@ export interface RunSummary {
   added: number;
   closed: number;
   failed: number;
+  /** Postings read for scoring this run. */
+  read: number;
 }
+
+export type ListedJob = JobAssessment & { job: Job };
 
 export interface JobsView {
   sources: JobSource[];
   /** Newest first; duplicates of another job left out. */
-  jobs: Job[];
+  jobs: ListedJob[];
+  scoring: ScoringStatus & { pending: number };
   total: number;
   lastRunAt: number | null;
   running: boolean;
@@ -160,7 +168,7 @@ export function discoveryService(deps: DiscoveryDeps) {
   async function runAll(opts: { force?: boolean } = {}): Promise<RunSummary> {
     const now = deps.now();
     const state = await getState();
-    const summary: RunSummary = { status: 'done', boards: 0, added: 0, closed: 0, failed: 0 };
+    const summary: RunSummary = { status: 'done', boards: 0, added: 0, closed: 0, failed: 0, read: 0 };
     if (state.running && state.startedAt !== null && now - state.startedAt < STALE_RUN_MS) return { ...summary, status: 'busy' };
     if (!opts.force && state.finishedAt !== null && now - state.finishedAt < MIN_RUN_GAP_MS) return { ...summary, status: 'skipped' };
     await update((s) => ({ ...s, running: true, startedAt: now }));
@@ -174,10 +182,35 @@ export function discoveryService(deps: DiscoveryDeps) {
         if (!r.ok) summary.failed++;
       }
       await deps.store.jobs.pruneExpired(deps.now());
+      summary.read = (await readSafely())?.read ?? 0;
       deps.log.info('discovery run finished', { ...summary });
       return summary;
     } finally {
       await update((s) => ({ ...s, running: false, finishedAt: deps.now() }));
+    }
+  }
+
+  async function readSafely(): Promise<ReadSummary | null> {
+    try {
+      return await deps.scoring.readPending();
+    } catch (err) {
+      deps.log.warn('reading postings failed', { error: err });
+      return null;
+    }
+  }
+
+  /**
+   * Reads unread postings outside a board run (after a manual capture).
+   * Skipped while a run holds the lock; the run reads them itself.
+   */
+  async function readNow(): Promise<ReadSummary | null> {
+    const state = await getState();
+    if (state.running && state.startedAt !== null && deps.now() - state.startedAt < STALE_RUN_MS) return null;
+    await update((s) => ({ ...s, running: true, startedAt: deps.now() }));
+    try {
+      return await readSafely();
+    } finally {
+      await update((s) => ({ ...s, running: false }));
     }
   }
 
@@ -191,12 +224,26 @@ export function discoveryService(deps: DiscoveryDeps) {
   }
 
   async function view(limit = 300): Promise<JobsView> {
-    const [sources, recent, total, state] = await Promise.all([deps.store.sources.list(), deps.store.jobs.recent(limit * 2), deps.store.jobs.count(), getState()]);
-    const jobs = recent.filter((j) => j.duplicateOf === null).slice(0, limit);
+    const [sources, recent, total, state, status] = await Promise.all([
+      deps.store.sources.list(),
+      deps.store.jobs.recent(limit * 2),
+      deps.store.jobs.count(),
+      getState(),
+      deps.scoring.status(),
+    ]);
+    const shown = recent.filter((j) => j.duplicateOf === null).slice(0, limit);
+    const assessed = await deps.scoring.assess(shown);
+    const jobs: ListedJob[] = [];
+    for (const job of shown) {
+      const a = assessed.get(job.id);
+      if (a) jobs.push({ job, ...a });
+    }
+    const pending = jobs.filter((j) => j.job.closedAt === null && j.read === 'pending').length;
     const nextAt = state.finishedAt === null ? 0 : state.finishedAt + DISCOVERY_PERIOD_MINUTES * 60_000;
     return {
       sources,
       jobs,
+      scoring: { ...status, pending },
       total,
       lastRunAt: state.finishedAt,
       running: state.running && state.startedAt !== null && deps.now() - state.startedAt < STALE_RUN_MS,
@@ -208,6 +255,7 @@ export function discoveryService(deps: DiscoveryDeps) {
     view,
     runAll,
     catchUp,
+    readNow,
     /**
      * Adds a board from a careers URL and checks it at once. The page asks
      * for the API host permission first (it needs the user's click).

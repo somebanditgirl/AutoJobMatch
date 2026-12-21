@@ -223,6 +223,22 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     boards are checked once at startup. On any job page, open the panel,
     analyze, and **Save**: the job appears in Jobs as "Saved from the
     panel".
+36. **Filters and scores (P3.4–P3.5)** — with an AI provider set and a
+    board added, open **Preferences**: add a target title, pick a
+    seniority, add "clearance" as a dealbreaker, and set **Shortlist jobs
+    scoring at least** to 60. Save, open **Jobs**: the tabs show
+    Shortlist, Below threshold and Filtered out with counts. Jobs
+    mentioning "clearance" are under Filtered out with that reason. Each
+    scored job has a score and **Why N** with the criteria, the
+    percentages and their reasons (criteria with nothing to go on say "not
+    counted"). Right after adding a board, postings are read (the page
+    says how many are waiting) and scores gain the skills criteria. In AI
+    Settings → usage, `extract_job` calls appear; none for filtered jobs.
+    Change a preference: scores change at once, with no new AI calls.
+    Remove the AI key: the page says AI isn't set up, and scores leave
+    out skills. On any job page, **Analyze** in the panel: the score
+    circle lists its reasons under it, and the matching and missing
+    skills come from your profile.
 
 ## Per-site sanity checks (do at least one of each per batch)
 

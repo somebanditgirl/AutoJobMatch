@@ -71,6 +71,11 @@ export const preferencesSchema = z
     industriesPreferred: items(50),
     industriesExcluded: items(50),
     dealbreakers: items(50),
+    /**
+     * Jobs scoring at least this are shortlisted (P3.4). Added as a defaulted
+     * field: stored preferences read unchanged, so the record stays at v1.
+     */
+    shortlistAt: z.number().int().min(0).max(100).default(60),
     sensitive: sensitiveSchema.default(sensitiveSchema.parse({})),
     updatedAt: z.number().default(0),
   });

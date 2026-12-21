@@ -202,7 +202,22 @@ function CompaniesSection({ p, update }: { p: Preferences; update: Update }) {
       <ListField label="Companies to skip" hint="one per line; never applied to" value={p.companiesExcluded} onChange={(v) => { update((x) => ({ ...x, companiesExcluded: v })); }} />
       <ListField label="Industries you'd like" hint="one per line" value={p.industriesPreferred} onChange={(v) => { update((x) => ({ ...x, industriesPreferred: v })); }} />
       <ListField label="Industries to skip" hint="one per line" value={p.industriesExcluded} onChange={(v) => { update((x) => ({ ...x, industriesExcluded: v })); }} />
-      <ListField label="Dealbreakers" hint="one per line, e.g. on-call every week, staffing agencies" value={p.dealbreakers} onChange={(v) => { update((x) => ({ ...x, dealbreakers: v })); }} />
+      <ListField label="Dealbreakers" hint="one word or phrase per line; jobs whose title or description contains one are filtered out, e.g. security clearance, staffing agency" value={p.dealbreakers} onChange={(v) => { update((x) => ({ ...x, dealbreakers: v })); }} />
+      <label>
+        Shortlist jobs scoring at least
+        <input
+          type="number"
+          min={0}
+          max={100}
+          inputMode="numeric"
+          value={p.shortlistAt}
+          onInput={(e) => {
+            const n = Math.round(Number((e.target as HTMLInputElement).value));
+            update((x) => ({ ...x, shortlistAt: Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : x.shortlistAt }));
+          }}
+        />
+      </label>
+      <p class="muted">Scores run from 0 to 100. Jobs below this stay on the Jobs page under Below threshold.</p>
     </fieldset>
   );
 }

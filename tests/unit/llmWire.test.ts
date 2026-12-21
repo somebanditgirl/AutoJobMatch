@@ -79,10 +79,13 @@ describe('tasks', () => {
     expect(TASKS.parseResume.schema.safeParse({ skills: 'Go' }).success).toBe(false);
   });
 
-  it('rejects an out-of-range match score', () => {
-    const base = { matchingSkills: [], missingSkills: [], recommendations: [], insights: { strengths: '', gaps: '', keywords: [] } };
-    expect(TASKS.analyzeJob.schema.safeParse({ ...base, matchScore: 140 }).success).toBe(false);
-    expect(TASKS.analyzeJob.schema.safeParse({ ...base, matchScore: 72 }).success).toBe(true);
+  it('analysis v2 reads the posting and gives no score of its own', () => {
+    const base = { recommendations: [], insights: { strengths: '', gaps: '', keywords: [] } };
+    const r = TASKS.analyzeJob.schema.parse({ ...base, job: { mustHaves: ['Go'] }, matchScore: 99 });
+    expect(r).not.toHaveProperty('matchScore');
+    expect(r.job).toMatchObject({ mustHaves: ['Go'], seniority: 'unknown', minYears: null, sponsorship: 'unknown' });
+    expect(TASKS.analyzeJob.schema.safeParse({ ...base, job: { seniority: 'wizard' } }).success).toBe(false);
+    expect(TASKS.analyzeJob.promptVersion).toBe(2);
   });
 
   it('nullsToEmpty replaces nulls at any depth', () => {

@@ -1,13 +1,15 @@
-// /jobs (P3.1–P3.3; scores arrive with P3.4–P3.5): the job boards the user
-// watches and the jobs found on them. Job text comes from untrusted web
+// /jobs (P3.1–P3.5): the job boards the user watches and the jobs found on
+// them, shortlisted, below the threshold or filtered out, each with why. Job text comes from untrusted web
 // pages and APIs and is rendered through JSX text bindings only (AGENTS §8);
 // links are the stored canonical http(s) URLs.
 import { useEffect, useState } from 'preact/hooks';
-import type { JobsView as JobsData } from '../../../background/discovery/discoveryService';
+import type { JobsView as JobsData, ListedJob } from '../../../background/discovery/discoveryService';
 import type { Job, Salary } from '../../../core/jobs/job';
 import type { JobSource, LastRun } from '../../../core/jobs/source';
 import { DISCOVERY_ORIGINS, SOURCE_POLICY, parseBoardUrl, type DiscoveryAts } from '../../../core/sources/policy';
+import { CRITERION_LABELS } from '../../../core/scoring/rubric';
 import { send } from '../api';
+import { hrefFor } from '../routes';
 import { errorText } from '../profile/act';
 
 const POLL_MS = 4_000;
@@ -182,36 +184,128 @@ function BoardsCard({ data, reload, setData }: { data: JobsData; reload: () => v
 
 const WORKPLACE: Record<Job['workplace'], string> = { remote: 'Remote', hybrid: 'Hybrid', onsite: 'On-site', unknown: '' };
 
-function JobRow({ job }: { job: Job }) {
+type Tab = 'shortlisted' | 'below' | 'filtered';
+const TAB_LABELS: Record<Tab, string> = { shortlisted: 'Shortlist', below: 'Below threshold', filtered: 'Filtered out' };
+
+const pct = (n: number) => `${String(Math.round(n * 100))}%`;
+
+function Why({ item }: { item: ListedJob }) {
+  const a = item.assessment;
+  if (a.state === 'filtered') {
+    return (
+      <ul class="job-reasons">
+        {a.reasons.map((r) => (
+          <li key={r.code}>{r.text}</li>
+        ))}
+      </ul>
+    );
+  }
+  const s = a.score;
+  return (
+    <details class="job-why">
+      <summary>Why {String(s.total)}</summary>
+      <table class="criteria">
+        <tbody>
+          {s.criteria.map((c) => (
+            <tr key={c.id} class={c.score === null ? 'muted' : ''}>
+              <th scope="row">{CRITERION_LABELS[c.id]}</th>
+              <td>{c.score === null ? 'not counted' : pct(c.score)}</td>
+              <td>{c.rationale}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {s.inferredUsed.length > 0 && <p class="muted">Counted skills AutoJobMatch inferred and you haven't confirmed: {s.inferredUsed.join(', ')}.</p>}
+    </details>
+  );
+}
+
+function readNote(item: ListedJob): string {
+  if (item.assessment.state === 'filtered') return '';
+  if (item.read === 'pending') return 'Requirements not read yet';
+  if (item.read === 'failed') return "Couldn't read the requirements";
+  return '';
+}
+
+function JobRow({ item }: { item: ListedJob }) {
+  const { job, assessment } = item;
   const meta = [job.company, job.locations.slice(0, 3).join(' / '), WORKPLACE[job.workplace], job.salary ? salaryText(job.salary) : ''].filter(Boolean);
+  const note = readNote(item);
   return (
     <li class={`job${job.closedAt === null ? '' : ' job-closed'}`}>
-      <a href={job.url} target="_blank" rel="noopener noreferrer">{job.title}</a>
-      <span class="muted">{meta.join(' · ')}</span>
-      <span class="muted job-when">
-        {job.origin === 'manual' ? 'Saved from the panel' : 'Found'} {new Date(job.firstSeenAt).toLocaleDateString()}
-        {job.closedAt !== null ? ` · closed ${new Date(job.closedAt).toLocaleDateString()}` : ''}
+      <span class={`job-score job-score-${assessment.state}`} aria-label={assessment.score ? `Score ${String(assessment.score.total)}` : 'Filtered out'}>
+        {assessment.score ? String(assessment.score.total) : '–'}
       </span>
+      <div class="job-body">
+        <a href={job.url} target="_blank" rel="noopener noreferrer">{job.title}</a>
+        <span class="muted">{meta.join(' · ')}</span>
+        <span class="muted job-when">
+          {job.origin === 'manual' ? 'Saved from the panel' : 'Found'} {new Date(job.firstSeenAt).toLocaleDateString()}
+          {job.closedAt !== null ? ` · closed ${new Date(job.closedAt).toLocaleDateString()}` : ''}
+          {note ? ` · ${note}` : ''}
+        </span>
+        <Why item={item} />
+      </div>
     </li>
   );
 }
 
+function ScoringNotes({ data }: { data: JobsData }) {
+  const s = data.scoring;
+  return (
+    <>
+      <p class="muted">
+        Jobs scoring {String(s.shortlistAt)} or more are shortlisted. Scores come from your <a href={hrefFor('preferences')}>Preferences</a> and profile; the AI only reads each posting's requirements, and never reads jobs your filters remove.
+      </p>
+      {!s.aiAvailable ? (
+        <p class="notice" role="status">AI isn't set up, so requirements aren't read and scores leave out skills. Set a provider in AI Settings to include them.</p>
+      ) : s.stopped ? (
+        <p class="notice" role="status">{s.stopped}</p>
+      ) : null}
+      {s.aiAvailable && s.pending > 0 && (
+        <p class="muted">{String(s.pending)} postings are waiting to be read; up to 30 are read at each check.</p>
+      )}
+    </>
+  );
+}
+
 function JobsCard({ data }: { data: JobsData }) {
+  const [tab, setTab] = useState<Tab>('shortlisted');
   const [showClosed, setShowClosed] = useState(false);
-  const shown = data.jobs.filter((j) => showClosed || j.closedAt === null);
+  const visible = data.jobs.filter((j) => showClosed || j.job.closedAt === null);
+  const counts: Record<Tab, number> = { shortlisted: 0, below: 0, filtered: 0 };
+  for (const j of visible) counts[j.assessment.state]++;
+  const shown = visible
+    .filter((j) => j.assessment.state === tab)
+    .sort((a, b) => (b.assessment.score?.total ?? 0) - (a.assessment.score?.total ?? 0) || b.job.firstSeenAt - a.job.firstSeenAt);
   return (
     <section class="card" aria-labelledby="jobs-heading">
-      <h3 id="jobs-heading">Jobs found</h3>
-      <p class="muted">Newest first. Scores and filters by your preferences are coming next (task P3.4).</p>
+      <h3 id="jobs-heading">Jobs</h3>
+      <ScoringNotes data={data} />
+      <div class="row tabs" role="group" aria-label="Show">
+        {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
+          <button key={t} type="button" class={`btn btn-sm ${tab === t ? '' : 'btn-secondary'}`} aria-pressed={tab === t} onClick={() => { setTab(t); }}>
+            {TAB_LABELS[t]} ({String(counts[t])})
+          </button>
+        ))}
+      </div>
       <label class="check">
         <input type="checkbox" checked={showClosed} onChange={(e) => { setShowClosed((e.target as HTMLInputElement).checked); }} /> Show closed postings
       </label>
       {shown.length === 0 ? (
-        <p>{data.sources.length === 0 ? 'Add a job board to start, or save a job from the panel on any posting.' : 'No jobs yet.'}</p>
+        <p>
+          {data.jobs.length === 0
+            ? data.sources.length === 0
+              ? 'Add a job board to start, or save a job from the panel on any posting.'
+              : 'No jobs yet.'
+            : tab === 'shortlisted'
+              ? 'Nothing on the shortlist yet.'
+              : 'None.'}
+        </p>
       ) : (
         <ul class="jobs">
           {shown.map((j) => (
-            <JobRow key={j.id} job={j} />
+            <JobRow key={j.job.id} item={j} />
           ))}
         </ul>
       )}
