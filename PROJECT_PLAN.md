@@ -337,11 +337,11 @@ Sizes are relative (S < M < L < XL). Each phase ends with its **exit criteria** 
 | P2.1 | Web app shell, routing, design system (reuse the Ocean palette and themes) | M |
 | P2.2 | Claims model; multi-resume upload, labels, role tracks; parse → proposed claims; cross-resume dedupe and conflict flags; re-upload diff; confirm UI; migrate the 3 legacy slots | L |
 | P2.3 | Preferences UI (titles, salary/benefits, companies/industries, dealbreakers, sensitive answers) | M |
-| P2.4 | Onboarding wizard (§4.1 steps 1–7), resumable | M |
-| P2.5 | Interview engine: question generators (deepen, market gap, drift, blocker, periodic, outcome) + Profile coach view | L |
+| P2.4 | Onboarding wizard (§4.1 steps 1–5 + LLM budget), resumable; steps 6–7 join with P3/P7 | M |
+| P2.5 | Interview engine: question store, deepen and periodic generators + Profile coach view (other generators: see §5.1 backlog) | L |
 | P2.6 | Promiscuous mode: slider (default 50%), inference job + schema, tier/floor filtering, rejected-skill memory, inferred-skill cards and profile styling | M |
 
-**Exit:** a new user can go from resume to confirmed claims and complete preferences, and the old `profile.html` is retired.
+**Exit:** a new user can go from resume to confirmed claims and complete preferences in the web app, which is the home for profile, preferences and onboarding. (Retiring `profile.html` entirely moved to the §5.1 backlog: its remaining screens belong to Settings, Records and Analytics.)
 
 ### Phase 3: Background discovery and scoring
 | ID | Task | Size |
@@ -405,6 +405,23 @@ Sizes are relative (S < M < L < XL). Each phase ends with its **exit criteria** 
 | P8.2 | `/analytics` funnel and breakdowns | M |
 | P8.3 | Adapter health monitoring (selector failure rates → auto-demote + notify) | S |
 | P8.4 | Performance pass, store-listing permission justifications, privacy policy update (email, autonomous mode, data flows) | M |
+
+### 5.1 Deferred and nice-to-have backlog
+
+Scope moved out of the main phases (owner decision, 2026-12-20: each phase ships in 2–3 PRs, and nice-to-haves wait until the main phases are done). Pick these up after Phase 8, or earlier when a phase that produces their data is done and there's room.
+
+| From | Item | Why deferred |
+|---|---|---|
+| P2.4 | Onboarding steps 6–7 (sources and modes; caps and cooldown) | The features land in P3 and P7; add their steps to the wizard then |
+| P2.5 | Market-gap questions ("14 of your top matches ask for Terraform") | Needs scored, shortlisted jobs (P3.4) |
+| P2.5 | Preference-drift proposals | Needs review actions (P5.5) |
+| P2.5 | Questions from recurring blockers | Needs blockers (P6.3) |
+| P2.5 | Outcome follow-ups after rejections or interviews | Needs outcome logging (P8.1) |
+| P2.6 | Ranking inferred-skill cards by how many shortlisted jobs ask for them | Needs shortlisted jobs (P3); until then cards rank by confidence |
+| Phase 2 exit | Retire `profile.html`: move AI settings, ATS job-site opt-ins and the LinkedIn import to `/settings`, applied jobs to `/records`, stats to `/analytics`, contact details and the Q&A bank to `/profile` | Each belongs with the view that phase builds; the classic page keeps working meanwhile |
+| P2.2 | The in-page panel (analyze, autofill, tailoring) still reads the legacy resume slots, not confirmed claims | Fill and tailoring are rebuilt on claims in P4 and P5 |
+| P2.3 | Sync the Q&A bank's demographic and work-authorization answers with Preferences → Sensitive answers | Fill engine (P4) reads Preferences; until then the legacy autofill reads the Q&A bank |
+| P2.2 | "Confirm all" as one batch message; re-check a conflict when one side is edited | Small UX polish |
 
 ## 6. Risks and mitigations
 
