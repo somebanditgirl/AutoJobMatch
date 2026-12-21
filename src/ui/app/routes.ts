@@ -114,8 +114,8 @@ export const ROUTES: readonly Route[] = [
   {
     id: 'settings',
     label: 'Settings',
-    purpose: 'AI provider, models and daily budget, skill suggestions, and the debug log.',
-    plannedIn: 'P7.1',
+    purpose: 'AI providers and budget, caps, autonomy thresholds, notifications and your data.',
+    plannedIn: 'P2.6 onward',
     legacy: { tab: 'settings', label: 'Open AI settings' },
   },
 ];
