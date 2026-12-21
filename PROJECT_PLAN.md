@@ -162,7 +162,7 @@ test/             unit/, fixtures/{ats,jds,injection,blockers}/, e2e/
 - **Role tracks** tie a resume to target titles in Preferences. Each discovered job is assigned the best-matching track, and that track's resume is the **base template** for tailoring: its section order, emphasis and formatting are kept. The claims available for tailoring are still the whole confirmed set, so a fact that only appears in another resume can be used when the job calls for it.
 - Records and analytics track which base resume each application used, so response rates can be compared by resume.
 
-**Promiscuous mode (inferred skills).** A slider in `/settings` and in onboarding step 3, from 0% (off) to 100%, **default 50%**. The AI fills in skills the user probably has but forgot to list.
+**Promiscuous mode (inferred skills).** A slider on `/coach` and in onboarding's preferences step, from 0% (off) to 100%, **default 50%**. The AI fills in skills the user probably has but forgot to list.
 
 | Slider | Confidence floor | Tiers allowed | Example |
 |---|---|---|---|
@@ -302,7 +302,7 @@ Post-MVP: the inbox, badge and notifications are Phase 6; the daily email is in 
 | `/inbox` | All messages, unread filters, mark read (drives the badge) |
 | `/records` | Every application: submitted values, artifacts, gate decision, confirmation, outcome logging; export CSV/JSON |
 | `/analytics` | Funnel (discovered → shortlisted → applied → response → interview → offer), response rate by source/ATS/title/score band/resume variant, time-to-response, blocker rates by type/ATS, LLM cost per application |
-| `/settings` | Promiscuous-mode slider (default 50%) and autonomous inference floor (default 0.65), providers and models (tiers), budget, caps, autonomy thresholds, email delivery, notification prefs, data export/import/wipe, debug log export |
+| `/settings` | AI providers and models (tiers), daily budget, the skill-suggestion slider and check-in cadence (also on `/coach`), debug log export. Built with P7.1, which adds caps, autonomy thresholds and the autonomous inference floor; P6.2 adds notification preferences. Until then these live on the classic profile page and `/coach` |
 
 The existing in-page side panel stays for on-page assist (analyze, fill, resume blocker, mark applied).
 
@@ -408,7 +408,7 @@ Rough size: Phases 3–5 at 2–3 PRs each, about 7–9 PRs.
 ### Phase 7: Autonomous mode (post-MVP)
 | ID | Task | Size |
 |---|---|---|
-| P7.1 | Autonomy gate (pure, one test per rule) + settings UI | M |
+| P7.1 | Autonomy gate (pure, one test per rule) + `/settings` view: AI providers and budget, skill suggestions, debug log, plus caps, thresholds and the autonomous inference floor (default 0.65, never below it) | M |
 | P7.2 | Shadow mode + per-adapter unlock counters | M |
 | P7.3 | Submit, confirmation detection, value snapshots, unconfirmed → blocker | M |
 | P7.4 | Kill switch everywhere; safety-valve auto-demotion | S |
@@ -435,7 +435,6 @@ Scope moved out of the main phases (owner decisions, 2026-12-20: each phase ship
 | P2.5 | Outcome follow-ups after rejections or interviews | Needs outcome logging (P8.1) |
 | P2.6 | Ranking inferred-skill cards by how many shortlisted jobs ask for them | Needs shortlisted jobs (P3); until then cards rank by confidence |
 | P2.5 | Interview questions as `interview_question` Inbox items | Needs the Inbox (P6.1); until then they're on `/coach` |
-| P2.6 | Edit `autonomousInferenceFloor` in `/settings` (stored now, default 0.65, never below it) and mirror the slider there | `/settings` is built later; the slider lives on `/coach` and in onboarding |
 | Phase 2 exit | Retire `profile.html`: move AI settings, ATS job-site opt-ins and the LinkedIn import to `/settings`, applied jobs to `/records`, stats to `/analytics`, contact details and the Q&A bank to `/profile` | Each belongs with the view that phase builds; the classic page keeps working meanwhile |
 | P2.2 | The in-page panel (analyze, autofill, tailoring) still reads the legacy resume slots, not confirmed claims | Fill and tailoring are rebuilt on claims in P4 and P5 |
 | P2.3 | Sync the Q&A bank's demographic and work-authorization answers with Preferences → Sensitive answers | Fill engine (P4) reads Preferences; until then the legacy autofill reads the Q&A bank |
@@ -447,6 +446,7 @@ Scope moved out of the main phases (owner decisions, 2026-12-20: each phase ship
 | P4.3 | Adapters for Workday, iCIMS, SmartRecruiters | Multi-step wizards and custom widgets; after P4.4 |
 | P5.1 | Role-track base templates: the matching resume's layout is the template for each job | The default resume is the template for the MVP |
 | P5.5 | Side-by-side diff of generated text against claims in `/review` | A per-line list of source claims is enough to check |
+| §4.6 | Data export, import and wipe in `/settings` | Not needed for the MVP; storage migrations are tested |
 | P6.4 | Daily email digest, delivery (D2) and catch-up | Needs the inbox; OAuth verification or a third-party email key is a large cost for a summary |
 | P8.2 | `/analytics` funnel and breakdowns | Needs months of records to mean anything |
 | P8.3 | Adapter health monitoring (selector failure rates → auto-demote + notify) | P7.4's safety valve covers autonomous risk; full metrics later |
