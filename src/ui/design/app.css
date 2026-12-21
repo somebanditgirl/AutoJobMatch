@@ -680,3 +680,48 @@ ul.plain {
   border-top: 1px solid var(--jm-border);
   font-size: 13px;
 }
+
+/* ── Jobs (P3.2) ────────────────────────────────────────────────────────── */
+
+.boards,
+.jobs {
+  list-style: none;
+  margin: 0 0 var(--jm-space-3);
+  padding: 0;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--jm-space-3);
+  align-items: start;
+  padding: var(--jm-space-3) 0;
+  border-top: 1px solid var(--jm-border);
+}
+
+.board p {
+  margin: var(--jm-space-1) 0 0;
+}
+
+.job {
+  display: grid;
+  gap: 2px;
+  padding: var(--jm-space-2) 0;
+  border-top: 1px solid var(--jm-border);
+}
+
+.job-when {
+  font-size: 12px;
+}
+
+.job-closed > a {
+  text-decoration: line-through;
+  color: var(--jm-text-muted);
+}
+
+.check {
+  display: flex;
+  gap: var(--jm-space-2);
+  align-items: center;
+  margin-bottom: var(--jm-space-2);
+}

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { CoachView } from './coach/CoachView';
+import { JobsView } from './jobs/JobsView';
 import { OnboardingView } from './onboarding/OnboardingView';
 import { PreferencesView } from './preferences/PreferencesView';
 import { ProfileView } from './profile/ProfileView';
@@ -16,6 +17,7 @@ const VIEWS: Partial<Record<RouteId, ComponentType>> = {
   profile: () => <ProfileView />,
   coach: CoachView,
   preferences: PreferencesView,
+  jobs: JobsView,
 };
 
 function useHashRoute(): ParsedHash {

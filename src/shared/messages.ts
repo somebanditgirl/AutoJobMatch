@@ -33,6 +33,8 @@ const jobRecord = z.looseObject({
   title: optionalShort,
   company: optionalShort,
   url: z.string().max(4_000).nullish(),
+  // The posting's text, for manual capture into Jobs (P3.2). Sanitized in the worker.
+  description: jd.nullish(),
 });
 
 export const messageSchema = z.discriminatedUnion('type', [
@@ -162,6 +164,13 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('COACH_ANSWER'), id: recordId, answer: z.string().max(2_000) }),
   z.object({ type: z.literal('COACH_DISMISS'), id: recordId }),
   z.object({ type: z.literal('COACH_FIND_SKILLS') }),
+
+  // ── Discovery: job boards and found jobs (P3.1–P3.3): pages only ──────
+  z.object({ type: z.literal('JOBS_GET') }),
+  z.object({ type: z.literal('JOBS_RUN_NOW') }),
+  z.object({ type: z.literal('JOB_SOURCE_ADD'), url: z.string().trim().min(1).max(2_000), label: z.string().max(200).default('') }),
+  z.object({ type: z.literal('JOB_SOURCE_SET_ENABLED'), id: z.string().min(1).max(200), enabled: z.boolean() }),
+  z.object({ type: z.literal('JOB_SOURCE_REMOVE'), id: z.string().min(1).max(200) }),
 
   // ── Job analysis and tracking ──────────────────────────────────────────
   z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),

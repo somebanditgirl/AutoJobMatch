@@ -3149,6 +3149,8 @@
           salary: currentAnalysis.salary || '',
           score: currentAnalysis.matchScore,
           url: currentAnalysis.url,
+          // The posting's text, so the saved job also lands in Jobs (P3.2).
+          description: extractJobDescription(),
           analysis: currentAnalysis
         }
       });
