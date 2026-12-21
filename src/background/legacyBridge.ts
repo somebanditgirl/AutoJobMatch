@@ -79,7 +79,7 @@ export async function store(): Promise<UserData> {
 // ── LLM router (P1.4) ─────────────────────────────────────────────────────
 // background.js calls runLlm() for every model call; the router validates
 // each reply against the task's schema (AGENTS §5.4).
-export { TASKS, dropdownTask, nullsToEmpty, DROPDOWN_SKIP } from '../core/llm/tasks';
+export { TASKS, nullsToEmpty } from '../core/llm/tasks';
 import { llm, usage } from './llm/llm';
 import type { RunArgs } from './llm/router';
 import type { Budget, UsageReport } from './llm/usage';
@@ -195,4 +195,21 @@ export function createJobServices(ai: ScoringAi): { discovery: DiscoveryService;
     log,
   });
   return { discovery, scoring };
+}
+
+// ── Fill plan (P4.2) ──────────────────────────────────────────────────────
+// Form values from the user's own data. background.js supplies the legacy
+// active slot (contact fallback) and the Q&A bank.
+import { fillService, type FillService } from './fill/fillService';
+import { isSensitiveField } from '../core/fill/dictionary';
+
+export function createFillService(legacy: { legacyProfile: () => Promise<unknown>; qa: () => Promise<unknown> }): FillService {
+  const prefs = createPreferencesService();
+  return fillService({ profile: profileStore(dataDb()), preferences: () => prefs.getPreferences(), legacyProfile: legacy.legacyProfile, qa: legacy.qa, now: () => Date.now() });
+}
+
+/** Hard Rule 3: true when a question (label and field name) looks sensitive. Such questions never go to a model. */
+export function isSensitiveQuestion(label: unknown, name: unknown): boolean {
+  const s = (v: unknown) => (typeof v === 'string' ? v : '');
+  return isSensitiveField({ label: s(label), hints: { name: s(name), id: '', autocomplete: '', automationId: '', placeholder: '', accept: '' } });
 }

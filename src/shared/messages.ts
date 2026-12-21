@@ -9,6 +9,7 @@
 // these as the data moves into typed stores (P1).
 import { z } from 'zod';
 import { ONBOARDING_STEPS, preferencesSchema } from '../core/preferences/schema';
+import { fieldDescriptorSchema, MAX_FIELDS } from '../core/fill/field';
 import { claimAddSchema, claimEditSchema } from '../core/profile/edits';
 import { MAX_INTERVIEW_EVERY_DAYS, MIN_INTERVIEW_EVERY_DAYS } from '../core/interview/periodic';
 
@@ -184,7 +185,8 @@ export const messageSchema = z.discriminatedUnion('type', [
 
   // ── Autofill ───────────────────────────────────────────────────────────
   z.object({ type: z.literal('GENERATE_AUTOFILL'), formFields: z.array(blob).max(LIST_MAX) }),
-  z.object({ type: z.literal('MATCH_DROPDOWN'), questionText: text, options: z.array(short).max(LIST_MAX) }),
+  // The fill plan (P4.2): the fields a content script found; values come back for those only.
+  z.object({ type: z.literal('FILL_PLAN'), fields: z.array(fieldDescriptorSchema).max(MAX_FIELDS) }),
   z.object({ type: z.literal('AUTOFILL_IN_FRAMES') }),
 
   // ── Documents ──────────────────────────────────────────────────────────
@@ -267,6 +269,7 @@ export const CONTENT_SCRIPT_ALLOWED: ReadonlySet<MessageType> = new Set<MessageT
   'AUTOFILL_IN_FRAMES',
   'BUILD_COVER_LETTER_FILE',
   'DELETE_JOB',
+  'FILL_PLAN',
   'GENERATE_AUTOFILL',
   'GENERATE_COVER_LETTER',
   'GENERATE_CUSTOM_BULLET',
@@ -275,13 +278,11 @@ export const CONTENT_SCRIPT_ALLOWED: ReadonlySet<MessageType> = new Set<MessageT
   'GET_CACHED_ANALYSIS',
   'GET_JOB_NOTES',
   'GET_PROFILE',
-  'GET_QA_LIST',
   'GET_SAVED_JOBS',
   'GET_SLOT_SUMMARY',
   'H1B_LOOKUP',
   'INCREMENT_RESUME_COUNTER',
   'MARK_APPLIED',
-  'MATCH_DROPDOWN',
   'OPEN_PROFILE_TAB',
   'REWRITE_BULLETS',
   'REWRITE_SINGLE_BULLET',

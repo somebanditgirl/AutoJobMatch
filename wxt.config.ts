@@ -15,10 +15,8 @@ import { OLLAMA_HOST_PERMISSIONS } from './src/core/llm/ollama';
 const LEGACY_FILES = [
   // content scripts (injected on demand; load order is CONTENT_JS)
   'lib/urlKey.js',
-  'lib/fieldFilter.js',
   'lib/visaPhrases.js',
   'lib/panelWheel.js',
-  'directFill.js',
   'content.js',
   'styles.css',
   // profile page

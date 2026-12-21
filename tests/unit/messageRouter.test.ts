@@ -130,6 +130,15 @@ describe('admitMessage', () => {
     expect(admit({ type: 'PROFILE_APPLY_REPLACE', token: 'tok' }, content)).toMatchObject({ ok: false, reason: 'forbidden' });
   });
 
+  it('lets a content script ask for a fill plan, with valid fields only, and keeps the Q&A bank page-only', () => {
+    const field = { id: 'email', kind: 'email', label: 'Email' };
+    const r = admit({ type: 'FILL_PLAN', fields: [field] }, content);
+    expect(r.ok && r.message).toMatchObject({ type: 'FILL_PLAN', fields: [{ id: 'email', kind: 'email', label: 'Email', options: [], required: false }] });
+    expect(admit({ type: 'FILL_PLAN', fields: Array(301).fill(field) }, content).ok).toBe(false);
+    expect(admit({ type: 'FILL_PLAN', fields: [{ ...field, label: 'x'.repeat(5_000) }] }, content).ok).toBe(false);
+    expect(admit({ type: 'GET_QA_LIST' }, content)).toMatchObject({ ok: false, reason: 'forbidden' });
+  });
+
   it('rejects unknown types without echoing them', () => {
     const r = admit({ type: 'DROP_TABLES' }, page);
     expect(r).toEqual({ ok: false, reason: 'invalid_message', type: null });
@@ -143,7 +152,8 @@ describe('admitMessage', () => {
 
   it('rejects malformed payloads', () => {
     expect(admit({ type: 'BUILD_COVER_LETTER_FILE', format: 'exe', text: 'x' }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
-    expect(admit({ type: 'MATCH_DROPDOWN', questionText: 'Q', options: 'not-an-array' }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
+    expect(admit({ type: 'FILL_PLAN', fields: 'not-an-array' }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
+    expect(admit({ type: 'FILL_PLAN', fields: [{ id: 'x', kind: 'script' }] }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
     expect(admit({ type: 'DELETE_JOB', jobId: { $ne: null } }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
   });
 

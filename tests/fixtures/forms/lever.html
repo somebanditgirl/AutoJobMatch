@@ -1,0 +1,123 @@
+<!-- Sanitized Lever application form. Structure modelled on a public
+     posting; every label, uuid and option is generic. -->
+<form id="application-form" method="POST">
+  <ul>
+    <li class="application-question resume">
+      <label>
+        <div class="application-label">Resume/CV<span class="required">✱</span></div>
+        <div class="application-field"><input type="file" name="resume" id="resume-upload-input" required></div>
+      </label>
+    </li>
+    <li class="application-question">
+      <label>
+        <div class="application-label">Full name<span class="required">✱</span></div>
+        <div class="application-field"><input type="text" name="name" required></div>
+      </label>
+    </li>
+    <li class="application-question">
+      <label>
+        <div class="application-label">Email<span class="required">✱</span></div>
+        <div class="application-field"><input type="email" name="email" required></div>
+      </label>
+    </li>
+    <li class="application-question">
+      <label>
+        <div class="application-label">Phone</div>
+        <div class="application-field"><input type="text" name="phone"></div>
+      </label>
+    </li>
+    <li class="application-question">
+      <label>
+        <div class="application-label">Current company</div>
+        <div class="application-field"><input type="text" name="org"></div>
+      </label>
+    </li>
+    <li class="application-question">
+      <label>
+        <div class="application-label">LinkedIn URL</div>
+        <div class="application-field"><input type="text" name="urls[LinkedIn]"></div>
+      </label>
+    </li>
+    <li class="application-question">
+      <label>
+        <div class="application-label">GitHub URL</div>
+        <div class="application-field"><input type="text" name="urls[GitHub]"></div>
+      </label>
+    </li>
+    <li class="application-question custom-question">
+      <div class="application-label">Are you able to work in the United States without sponsorship?<span class="required">✱</span></div>
+      <div class="application-field">
+        <ul data-qa="checkboxes">
+          <li><label><input type="checkbox" name="cards[card-a][field0]" value="Yes" required><span class="application-answer-alternative">Yes</span></label></li>
+          <li><label><input type="checkbox" name="cards[card-a][field0]" value="No"><span class="application-answer-alternative">No</span></label></li>
+        </ul>
+      </div>
+    </li>
+    <li class="application-question custom-question">
+      <div class="application-label">What is your expected base salary?<span class="required">✱</span></div>
+      <div class="application-field"><input type="text" name="cards[card-a][field1]" required></div>
+    </li>
+    <li class="application-question custom-question">
+      <div class="application-label">Why do you want to work here?<span class="required">✱</span></div>
+      <div class="application-field"><textarea name="cards[card-a][field2]" required></textarea></div>
+    </li>
+    <li class="application-question">
+      <label>
+        <div class="application-label">Additional information</div>
+        <div class="application-field"><textarea name="comments"></textarea></div>
+      </label>
+    </li>
+    <li class="application-question">
+      <div class="application-label">Pronouns</div>
+      <div class="application-field">
+        <ul>
+          <li><label><input type="checkbox" name="pronouns" value="He/him">He/him</label></li>
+          <li><label><input type="checkbox" name="pronouns" value="She/her">She/her</label></li>
+          <li><label><input type="checkbox" name="pronouns" value="They/them">They/them</label></li>
+          <li><label><input type="checkbox" name="pronouns" value="I prefer not to answer">I prefer not to answer</label></li>
+        </ul>
+        <input type="text" name="customPronouns" style="display:none">
+      </div>
+    </li>
+    <li class="application-question eeo-section">
+      <div class="application-label">Gender</div>
+      <select name="eeo[gender]">
+        <option value="">Select ...</option><option value="Male">Male</option><option value="Female">Female</option><option value="Decline to self-identify">Decline to self-identify</option>
+      </select>
+    </li>
+    <li class="application-question eeo-section">
+      <div class="application-label">Race</div>
+      <div class="application-field">
+        <ul>
+          <li><label><input type="radio" name="eeo[race]" value="Hispanic or Latino">Hispanic or Latino A person of Cuban, Mexican, Puerto Rican, South or Central American, or other Spanish culture or origin regardless of race.</label></li>
+          <li><label><input type="radio" name="eeo[race]" value="White (Not Hispanic or Latino)">White (Not Hispanic or Latino) A person having origins in any of the original peoples of Europe, the Middle East, or North Africa.</label></li>
+          <li><label><input type="radio" name="eeo[race]" value="Decline to self-identify">Decline to self-identify</label></li>
+        </ul>
+      </div>
+    </li>
+    <li class="application-question eeo-section">
+      <div class="application-label">Veteran status</div>
+      <select name="eeo[veteran]">
+        <option value="">Select ...</option><option>I am a veteran</option><option>I am not a veteran</option><option>Decline to self-identify</option>
+      </select>
+    </li>
+    <li class="application-question eeo-section">
+      <div class="application-label">Disability status</div>
+      <select name="eeo[disability]">
+        <option value="">Select ...</option><option>Yes, I have a disability, or have had one in the past</option><option>No, I do not have a disability and have not had one in the past</option><option>I do not want to answer</option>
+      </select>
+    </li>
+    <li class="application-question eeo-section">
+      <label>
+        <div class="application-label">Your name (signature)</div>
+        <input type="text" name="eeo[disabilitySignature]">
+      </label>
+      <label>
+        <div class="application-label">Date</div>
+        <input type="text" name="eeo[disabilitySignatureDate]">
+      </label>
+    </li>
+  </ul>
+  <input type="hidden" name="h-captcha-response" value="">
+  <button type="submit" id="btn-submit">Submit application</button>
+</form>

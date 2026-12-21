@@ -46,11 +46,6 @@
   // Defensive fallback if the helper failed to load for some reason.
   const normalizeUrl = (globalThis.JMUrlKey && globalThis.JMUrlKey.normalizeUrlForCache) || (u => u);
 
-  // Field-name allowlist (C3b). Drops CSRF/tracking/honeypot inputs from
-  // the autofill pipeline so prompt-injection or buggy label extraction
-  // can't trick us into writing into them.
-  const isFieldEligible = (globalThis.JMFieldFilter && globalThis.JMFieldFilter.isFieldEligible) || (() => true);
-
   // JD visa-phrase detector. Lets the panel warn the user about
   // "no sponsorship" / "U.S. citizens only" postings before they spend an
   // Analyze call. Defensive fallback so missing-helper never breaks the panel.
@@ -73,7 +68,7 @@
   let _analyzeGen = 0;
 
   // H1B chip state — populated by scanH1bSignal, consumed by renderH1bChip
-  // and the tab click handler. Reset on SPA navigation alongside _fieldMap.
+  // and the tab click handler. Reset on SPA navigation.
   let _h1bMatches      = null;   // [{ key, displayName, h1b: { history, total } }, ...]
   let _h1bActiveIdx    = 0;
   let _h1bLastUpdated  = '';
@@ -84,13 +79,9 @@
   const VISA_OPEN_KEY  = 'jm_visaOpen';
   let _visaSectionOpen = false;
 
-  // AutoFill state
-  let _fieldMap        = {};   // Map of question_id → { el, type, ... } built during field detection
-  // Preview-gate state (C5). Set when the AI returns proposed answers and
-  // we show the review UI; cleared when the user clicks Apply or Cancel
-  // (or when SPA navigation invalidates the in-flight autofill).
-  let _pendingAnswers   = null;
-  let _pendingQuestions = null;
+  // Preview-gate state (C5): field id → proposed value, set when the
+  // preview shows and cleared on Apply, Cancel or SPA navigation.
+  let _pendingFill = null;
 
   // Autofill badges — fixed-position pills that don't affect page layout
   let _badges            = [];        // [{ badgeEl, fieldEl, place }] for repositioning + cleanup
@@ -844,6 +835,8 @@
       }
       .jm-preview-label { font-weight: 600; color: var(--jm-text); }
       .jm-preview-val { color: var(--jm-text-secondary); word-break: break-word; }
+      .jm-preview-src { font-size: 11px; color: var(--jm-text-secondary); margin-top: 2px; }
+      .jm-preview-src-ai { color: #92400e; }
       .jm-preview-row.jm-needs-input { background: #fffbeb; border-color: #fde68a; }
       .jm-preview-row.jm-needs-input .jm-preview-val { color: #92400e; }
       .jm-preview-actions { display: flex; gap: 8px; margin-top: 10px; }
@@ -3225,998 +3218,210 @@
     } catch (e) { /* ignore */ }
   }
 
-  // ─── AutoFill ─────────────────────────────────────────────────
-  // The autofill pipeline:
-  //   1. Detect — detectFormFields() scans the page and builds _fieldMap.
-  //   2. AI     — GENERATE_AUTOFILL sends questions to background, gets answers.
-  //   3. Fill   — fillFormFromAnswers() immediately writes answers into the form.
+  // ─── AutoFill (P4.1–P4.2) ─────────────────────────────────────
+  // 1. Detect: the fill engine (src/content/fill, globalThis.__ajmFill)
+  //    describes the page's fields and keeps the element references.
+  // 2. Plan: FILL_PLAN asks the service worker for a value per field, from
+  //    the user's own data only (profile, confirmed facts, Preferences →
+  //    Sensitive answers, Q&A). Sensitive questions are never sent to AI.
+  // 3. AI: only fields the plan couldn't answer and that aren't sensitive
+  //    go to GENERATE_AUTOFILL.
+  // 4. Preview (C5): the user reviews every proposed value, then Apply
+  //    writes the ticked ones through the engine's setters.
 
-  /**
-   * Initiates the autofill pipeline: detects fields, asks AI for answers,
-   * then immediately fills the form.
-   * @async
-   */
+  const NEEDS_TEXT = {
+    unanswered_sensitive: 'Sensitive question: answer it yourself, or add your answer in the web app under Preferences → Sensitive answers.',
+    no_matching_option: "None of the options matches your answer: choose one yourself.",
+    upload: 'Attach the file yourself.',
+    personal: 'Personal question: answer it yourself.',
+    consent: 'Read this and tick it yourself.',
+  };
+  const SOURCE_TEXT = { profile: 'Profile', preferences: 'Preferences', qa: 'Your Q&A', ai: 'AI suggestion' };
+
+  /** The legacy autofill prompt's field types. */
+  function promptFieldType(kind) {
+    if (kind === 'select' || kind === 'combobox') return 'dropdown';
+    if (kind === 'radio' || kind === 'checkbox' || kind === 'textarea') return kind;
+    return 'text';
+  }
+
+  const _norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+  /** An AI answer for a field, or null when it doesn't fit the field (not one of its options). */
+  function aiValue(field, ans) {
+    const val = String((ans && (ans.selected_option || ans.generated_text)) || '').trim();
+    if (!val || val === 'NEEDS_USER_INPUT') return null;
+    if (field.kind === 'checkbox') return /^(yes|true|checked)$/i.test(val) ? 'Yes' : /^(no|false|unchecked)$/i.test(val) ? 'No' : null;
+    if (field.options.length > 0) return field.options.find((o) => _norm(o) === _norm(val)) || null;
+    return val;
+  }
+
   async function autofillForm() {
-    console.log('[AutoJobMatch] AutoFill button clicked');
     const btn = shadowRoot.getElementById('jmAutofill');
-    if (!btn) { console.error('[AutoJobMatch] AutoFill button not found'); return; }
+    if (!btn) return;
     btn.disabled = true;
-    btn.innerHTML = '<span class="jm-spinner"></span> Scanning form...';
-    // Hide previous run's warning
-    const _autofillWarning = shadowRoot.getElementById('jmAutofillWarning');
-    if (_autofillWarning) _autofillWarning.style.display = 'none';
+    btn.replaceChildren(h('span', { className: 'jm-spinner' }), ' Scanning form...');
+    const warning = shadowRoot.getElementById('jmAutofillWarning');
+    if (warning) warning.style.display = 'none';
 
     try {
-      // Step 1: detect fields and store DOM references
-      _fieldMap = {};
-      console.log('[AutoJobMatch] Detecting form fields...');
-      const questions = detectFormFields();
-      console.log(`[AutoJobMatch] Found ${questions.length} form fields`);
-      if (questions.length === 0) {
-        // No fields in top frame — try iframes via broadcast
-        console.log('[AutoJobMatch] No fields in top frame, broadcasting to iframes...');
-        setStatus('Found embedded form. Filling fields...', 'info');
+      const fill = globalThis.__ajmFill;
+      if (!fill) throw new Error('The fill engine did not load. Reload the page and try again.');
+      const { fields, unreachableFrames } = fill.detect();
+      if (fields.length === 0) {
+        // No fields here: the form may be in an embedded frame of this tab.
+        setStatus('Looking for an embedded form...', 'info');
         try {
-          // Routes through the sendMessage wrapper so an invalidated extension
-          // context surfaces a clean error instead of an uncaught exception.
-          // The wrapper unwraps the {success, data} envelope, so we read
-          // .filled directly off the resolved value.
-          const iframeData = await sendMessage({ type: 'AUTOFILL_IN_FRAMES' });
-          if (iframeData?.filled > 0) {
-            setStatus(`Filled ${iframeData.filled} fields in embedded form.`, 'success');
-            setTimeout(clearStatus, 5000);
-            return;
-          } else if (iframeData?.filled === 0) {
-            setStatus('Embedded form found but no fields could be filled.', 'error');
+          const framed = await sendMessage({ type: 'AUTOFILL_IN_FRAMES' });
+          if (framed && framed.filled > 0) {
+            setStatus(`Filled ${framed.filled} fields in the embedded form from your profile. Check them, and answer the rest yourself.`, 'success');
             return;
           }
-        } catch (iframeErr) {
-          console.warn('[AutoJobMatch] iframe broadcast error:', iframeErr);
-        }
-        setStatus('No form fields found on this page.', 'error');
+        } catch (_) { /* no frames answered */ }
+        setStatus(unreachableFrames > 0
+          ? "The form is in an embedded frame AutoJobMatch can't read. Open the form on its own page, or fill it yourself."
+          : 'No form fields found on this page.', 'error');
         return;
       }
 
-      // Pass 1: Direct fill from Q&A (no AI)
-      setStatus('Filling from Q&A...', 'info');
-      let directFilled = 0;
-      if (window.__jobMatchDirectFill) {
+      setStatus('Matching fields to your profile...', 'info');
+      const plan = await sendMessage({ type: 'FILL_PLAN', fields });
+      const byId = new Map(fields.map((f) => [f.id, f]));
+
+      // Only unanswered, non-sensitive fields go to AI (the worker re-checks).
+      const forModel = plan.resolutions
+        .filter((r) => r.status === 'unresolved')
+        .map((r) => byId.get(r.id))
+        .filter(Boolean)
+        .map((f) => ({ question_id: f.id, question_text: f.label, field_type: promptFieldType(f.kind), required: f.required, available_options: f.options }));
+      let aiAnswers = [];
+      let aiError = null;
+      if (forModel.length > 0) {
+        setStatus(`${plan.counts.filled} from your profile. Asking AI about ${forModel.length} more...`, 'info');
         try {
-          const qaList = await sendMessage({ type: 'GET_QA_LIST' }) || [];
-          const profile = await sendMessage({ type: 'GET_PROFILE' }) || {};
-          const directResult = await window.__jobMatchDirectFill(qaList, profile);
-          directFilled = directResult.filled;
-        } catch (_) {}
+          const response = await sendMessage({ type: 'GENERATE_AUTOFILL', formFields: forModel });
+          aiAnswers = Array.isArray(response) ? response : (response && response.answers) || [];
+        } catch (err) {
+          aiError = err.message;
+        }
       }
-
-      setStatus(`Direct fill: ${directFilled}. Sending rest to AI...`, 'info');
-
-      // Pass 2: AI fill for remaining empty fields
-      const questionsForAI = questions.filter(q => {
-        const el = q._el;
-        if (!el) return true;
-        return !(el.value || '').trim();
-      }).map(q => {
-        const clean = { ...q };
-        delete clean._el;
-        delete clean._radios;
-        return clean;
-      });
-
-      console.log('[AutoJobMatch] Sending to AI for autofill...');
-      const response = await sendMessage({
-        type: 'GENERATE_AUTOFILL',
-        formFields: questionsForAI
-      });
-      console.log('[AutoJobMatch] AI response received');
-
-      // Step 3 (C5): show the preview-and-confirm UI instead of writing
-      // straight to the form. The user reviews each proposed answer and
-      // explicitly approves the fill — defends against the prompt-injection
-      // path where a malicious JD coaxes the AI into bad answers.
-      const answers = response.answers || response;
-      showAutofillPreview(answers, questionsForAI);
-      setStatus('Review proposed answers and click Apply Selected.', 'info');
+      showAutofillPreview(fields, plan.resolutions, aiAnswers, { unreachableFrames, aiError });
+      setStatus('Review the proposed values and click Apply Selected.', 'info');
     } catch (err) {
-      console.error('[AutoJobMatch] AutoFill error:', err);
       setStatus('Error: ' + err.message, 'error');
     } finally {
       btn.disabled = false;
-      btn.innerHTML = 'AutoFill Application';
+      btn.textContent = 'AutoFill Application';
     }
   }
 
-  // ─── Autofill preview gate (C5) ───────────────────────────────
-  // Before any field is written to, the user sees every proposed answer
-  // and approves with a single click. Defends against prompt-injection
-  // (a malicious JD coaxes the AI into bad answers) and against bugs in
-  // field detection that would otherwise silently land in the form.
-
   /**
-   * Renders the proposed answers in the preview panel and stashes them
-   * in module state so applyAutofill can act on the user's selection.
+   * Renders every field with its proposed value and where it came from, or
+   * why the user has to answer it. Page labels and values are text only.
    */
-  function showAutofillPreview(answers, questions) {
+  function showAutofillPreview(fields, resolutions, aiAnswers, notes) {
     const previewSection = shadowRoot.getElementById('jmAutofillPreview');
-    const list           = shadowRoot.getElementById('jmPreviewList');
-    const countEl        = shadowRoot.getElementById('jmPreviewCount');
+    const list = shadowRoot.getElementById('jmPreviewList');
+    const countEl = shadowRoot.getElementById('jmPreviewCount');
+    const byId = new Map(fields.map((f) => [f.id, f]));
+    const aiById = new Map((aiAnswers || []).map((a) => [String(a.question_id), a]));
 
-    _pendingAnswers   = Array.isArray(answers) ? answers : [];
-    _pendingQuestions = Array.isArray(questions) ? questions : [];
-
-    const questionMap = {};
-    _pendingQuestions.forEach(q => { questionMap[q.question_id] = q; });
-
-    list.innerHTML = '';
-    let fillableCount = 0;
-    let needsInputCount = 0;
-
-    _pendingAnswers.forEach(ans => {
-      const val = ans.selected_option || ans.generated_text || '';
-      const isNeeded = !val || val === 'NEEDS_USER_INPUT';
-      const qInfo  = questionMap[ans.question_id];
-      const label  = qInfo?.question_text || ans.question_id || '';
-
-      if (isNeeded) needsInputCount++; else fillableCount++;
-
-      const row = document.createElement('div');
-      row.className = 'jm-preview-row' + (isNeeded ? ' jm-needs-input' : '');
-      row.dataset.qid = ans.question_id;
-
-      // label comes from the page's form and val from the AI: text only.
-      if (isNeeded) {
-        row.replaceChildren(
+    const rows = [];
+    const pending = new Map();
+    let fillable = 0;
+    let needs = 0;
+    for (const r of resolutions) {
+      const field = byId.get(r.id);
+      if (!field) continue;
+      let value = null;
+      let source = null;
+      let note = null;
+      if (r.status === 'filled') {
+        value = r.value;
+        source = r.source;
+        if (r.confidence < 0.8) note = `${Math.round(r.confidence * 100)}% sure this is the right answer`;
+      } else if (r.status === 'unresolved') {
+        value = aiValue(field, aiById.get(r.id));
+        source = value === null ? null : 'ai';
+      } else {
+        note = NEEDS_TEXT[r.reason] || 'Answer this yourself.';
+      }
+      const label = field.label || field.hints.name || field.id;
+      if (value === null) {
+        needs++;
+        rows.push(h('div', { className: 'jm-preview-row jm-needs-input' },
           h('div', { style: { flex: '1' } },
             h('div', { className: 'jm-preview-label' }, label),
-            h('div', { className: 'jm-preview-val' }, '\u26A0 Needs manual input')),
-        );
-      } else {
-        const displayVal = val.length > 70 ? val.substring(0, 70) + '…' : val;
-        row.replaceChildren(
-          h('input', { type: 'checkbox', checked: true, dataset: { qid: String(ans.question_id) } }),
-          h('div', { style: { flex: '1', minWidth: '0' } },
-            h('div', { className: 'jm-preview-label' }, label),
-            h('div', { className: 'jm-preview-val', title: val }, displayVal)),
-        );
+            h('div', { className: 'jm-preview-val' }, '⚠ ' + (note || 'Needs your input')))));
+        continue;
       }
-      list.appendChild(row);
-    });
+      fillable++;
+      pending.set(r.id, value);
+      const shown = value.length > 70 ? value.substring(0, 70) + '…' : value;
+      rows.push(h('div', { className: 'jm-preview-row', dataset: { qid: r.id } },
+        h('input', { type: 'checkbox', checked: true, dataset: { qid: r.id } }),
+        h('div', { style: { flex: '1', minWidth: '0' } },
+          h('div', { className: 'jm-preview-label' }, label),
+          h('div', { className: 'jm-preview-val', title: value }, shown),
+          h('div', { className: 'jm-preview-src' + (source === 'ai' ? ' jm-preview-src-ai' : '') },
+            SOURCE_TEXT[source] + (note ? ' · ' + note : '')))));
+    }
+    if (notes.aiError) rows.push(h('div', { className: 'jm-preview-row jm-needs-input' }, h('div', { className: 'jm-preview-val' }, 'AI suggestions unavailable: ' + notes.aiError)));
+    if (notes.unreachableFrames > 0) rows.push(h('div', { className: 'jm-preview-row jm-needs-input' }, h('div', { className: 'jm-preview-val' }, `${notes.unreachableFrames} embedded frame(s) from another site can't be read; fill anything in them yourself.`)));
 
-    countEl.textContent = `— ${fillableCount} fillable, ${needsInputCount} need manual input`;
+    _pendingFill = pending;
+    list.replaceChildren(...rows);
+    countEl.textContent = `— ${fillable} to fill, ${needs} need you`;
     previewSection.style.display = 'block';
     if (typeof scrollPanelTo === 'function') scrollPanelTo(previewSection);
   }
 
-  /**
-   * Applies the pending autofill answers, filtered by which checkboxes the
-   * user left checked. Shows the post-fill review warning and clears state.
-   */
+  /** Writes the ticked values through the fill engine, then reports what stuck. */
   async function applyAutofill() {
-    if (!_pendingAnswers) return;
+    if (!_pendingFill) return;
     const applyBtn = shadowRoot.getElementById('jmApplyFill');
     applyBtn.disabled = true;
-    applyBtn.innerHTML = '<span class="jm-spinner"></span> Filling...';
-
+    applyBtn.replaceChildren(h('span', { className: 'jm-spinner' }), ' Filling...');
     try {
-      const checkedIds = new Set(
-        Array.from(shadowRoot.querySelectorAll('#jmPreviewList input[type="checkbox"]:checked'))
-          .map(cb => cb.dataset.qid)
-      );
-      const selected = _pendingAnswers.filter(a => checkedIds.has(a.question_id));
-
-      const { filled, skipped } = await fillFormFromAnswers(selected);
-      let msg = `Filled ${filled} of ${selected.length} selected fields.`;
-      if (skipped.length > 0) msg += ` ${skipped.length} could not be filled — check manually.`;
-      setStatus(msg, 'success');
-
-      const warningEl = shadowRoot && shadowRoot.getElementById('jmAutofillWarning');
+      const checked = new Set(Array.from(shadowRoot.querySelectorAll('#jmPreviewList input[type="checkbox"]:checked')).map((cb) => cb.dataset.qid));
+      const values = [..._pendingFill].filter(([id]) => checked.has(id)).map(([id, value]) => ({ id, value }));
+      const { filled, failed } = await globalThis.__ajmFill.apply(values);
+      let msg = `Filled ${filled.length} of ${values.length} selected fields.`;
+      if (failed.length > 0) msg += ` ${failed.length} didn't take: check them yourself.`;
+      setStatus(msg, failed.length > 0 ? 'info' : 'success');
+      const warningEl = shadowRoot.getElementById('jmAutofillWarning');
       if (warningEl) warningEl.style.display = 'flex';
-
       shadowRoot.getElementById('jmAutofillPreview').style.display = 'none';
-      _pendingAnswers   = null;
-      _pendingQuestions = null;
+      _pendingFill = null;
     } catch (err) {
       setStatus('Error: ' + err.message, 'error');
     } finally {
       applyBtn.disabled = false;
-      applyBtn.innerHTML = 'Apply Selected';
+      applyBtn.textContent = 'Apply Selected';
     }
   }
 
   /** Closes the preview without filling anything. */
   function cancelAutofill() {
     shadowRoot.getElementById('jmAutofillPreview').style.display = 'none';
-    _pendingAnswers   = null;
-    _pendingQuestions = null;
+    _pendingFill = null;
     clearStatus();
   }
 
-  // ─── Form field detection ─────────────────────────────────────
-  // Scans the live DOM for all fillable form fields and builds two data structures:
-  //   questions[] — serialisable descriptors sent to the AI (label, type, options)
-  //   _fieldMap   — maps each question_id to the actual DOM element(s) for filling
-  //
-  // Supported field types: text/email/tel/number inputs, textareas, native <select>,
-  // custom dropdown triggers (aria-combobox, aria-haspopup), radio groups, checkboxes.
-
   /**
-   * Detects all fillable form fields on the current page.
-   * Populates the module-level _fieldMap and returns a serialisable questions array.
-   * @returns {Array<Object>} Array of field descriptors to send to the AI.
+   * Embedded form (AUTOFILL_IN_FRAME): fills only values from the user's own
+   * data, which the top frame's panel can't preview field by field. AI
+   * suggestions and anything sensitive are left for the user.
    */
-  function detectFormFields() {
-    const questions = [];
-    let qIndex = 0;
-    const seen = new Set(); // track qids to avoid duplicates
-
-    // ── Helper: build select option data ──
-    function buildSelectOptions(selectEl) {
-      const optMap = {};
-      const optTexts = [];
-      Array.from(selectEl.options).forEach(o => {
-        const v = o.value.trim();
-        const t = o.textContent.trim();
-        if (!v || v === '' || v === '-1') return;
-        if (!t || /^(select|choose|--|pick)/i.test(t)) return;
-        optTexts.push(t);
-        optMap[t.toLowerCase()] = o.value;
-      });
-      return { optMap, optTexts };
-    }
-
-    // ── Helper: detect if an input is a custom dropdown trigger ──
-    function isCustomDropdown(el) {
-      if (el.getAttribute('role') === 'combobox') return true;
-      if (el.getAttribute('aria-haspopup') === 'listbox' || el.getAttribute('aria-haspopup') === 'true') return true;
-      if (el.getAttribute('aria-autocomplete')) return true;
-      if (el.getAttribute('data-testid')?.includes('select')) return true;
-      // Check if parent/grandparent looks like a select wrapper
-      const wrapper = el.closest('[class*="select"], [class*="dropdown"], [class*="combobox"], [class*="listbox"]');
-      if (wrapper && wrapper.querySelector('[role="listbox"], [role="option"], [class*="option"]')) return true;
-      return false;
-    }
-
-    // ── Helper: read options from custom dropdown's associated listbox ──
-    function readCustomOptions(el) {
-      const optTexts = [];
-      // 1. Check aria-controls / aria-owns
-      const listboxId = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
-      if (listboxId) {
-        const lb = document.getElementById(listboxId);
-        if (lb) {
-          lb.querySelectorAll('[role="option"]').forEach(o => {
-            const t = o.textContent.trim();
-            if (t) optTexts.push(t);
-          });
-          if (optTexts.length > 0) return optTexts;
-        }
-      }
-      // 2. Search nearby in DOM
-      const container = el.closest('[class*="select"], [class*="dropdown"], [class*="field"], [data-testid]') || el.parentElement;
-      if (container) {
-        container.querySelectorAll('[role="option"], [class*="option"]:not([class*="options"])').forEach(o => {
-          const t = o.textContent.trim();
-          if (t && !optTexts.includes(t)) optTexts.push(t);
-        });
-      }
-      return optTexts;
-    }
-
-    // ── 1. ALL <select> elements (visible AND hidden) ──
-    document.querySelectorAll('select').forEach(sel => {
-      const qid = sel.id || sel.name;
-      if (!qid || seen.has(qid)) return;
-      // C3b: skip CSRF/tracking/honeypot fields entirely — never send them
-      // to the AI, never offer them to the user as autofill candidates.
-      if (!isFieldEligible(sel)) return;
-      const label = getFieldLabel(sel);
-      if (!label && !sel.id && !sel.name) return;
-
-      const { optMap, optTexts } = buildSelectOptions(sel);
-      if (optTexts.length === 0) return;
-
-      seen.add(qid);
-      questions.push({
-        question_id: qid,
-        question_text: label || sel.name || '',
-        field_type: 'dropdown',
-        required: sel.required,
-        available_options: optTexts
-      });
-      _fieldMap[qid] = { el: sel, type: 'dropdown', optionMap: optMap, optionTexts: optTexts, questionText: label || sel.name || '' };
-      qIndex++;
-    });
-
-    // ── 2. Text inputs, textareas (detect custom dropdowns among them) ──
-    document.querySelectorAll(
-      'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea'
-    ).forEach(input => {
-      if (input.offsetParent === null) return;
-      // C3b: skip CSRF/tracking/honeypot fields.
-      if (!isFieldEligible(input)) return;
-      const label = getFieldLabel(input);
-      const qid = input.id || input.name || ('q_' + qIndex);
-      if ((!label && !input.id && !input.name) || seen.has(qid)) return;
-
-      const tag = input.tagName.toLowerCase();
-
-      // Check if this text input is actually a custom dropdown
-      if (tag !== 'textarea' && isCustomDropdown(input)) {
-        const optTexts = readCustomOptions(input);
-        seen.add(qid);
-        questions.push({
-          question_id: qid,
-          question_text: label || input.placeholder || input.name || '',
-          field_type: 'dropdown',
-          required: input.required,
-          available_options: optTexts // may be empty — will be read during fill
-        });
-        _fieldMap[qid] = { el: input, type: 'custom_dropdown', optionTexts: optTexts, questionText: label || input.placeholder || input.name || '' };
-        qIndex++;
-        return;
-      }
-
-      // Check if a hidden <select> shares this field's container (custom select wrappers)
-      const container = input.closest('.field, .form-field, .form-group, [class*="field"], [class*="select"]');
-      if (container) {
-        const hiddenSelect = container.querySelector('select');
-        if (hiddenSelect && !seen.has(hiddenSelect.id || hiddenSelect.name)) {
-          const selQid = hiddenSelect.id || hiddenSelect.name || qid;
-          if (!seen.has(selQid)) {
-            const { optMap, optTexts } = buildSelectOptions(hiddenSelect);
-            if (optTexts.length > 0) {
-              seen.add(selQid);
-              seen.add(qid);
-              questions.push({
-                question_id: selQid,
-                question_text: label || input.placeholder || '',
-                field_type: 'dropdown',
-                required: input.required || hiddenSelect.required,
-                available_options: optTexts
-              });
-              // Store BOTH the hidden select and the visible input
-              _fieldMap[selQid] = {
-                el: hiddenSelect, visibleEl: input,
-                type: 'dropdown', optionMap: optMap, optionTexts: optTexts,
-                questionText: label || input.placeholder || ''
-              };
-              qIndex++;
-              return;
-            }
-          }
-        }
-      }
-
-      // Regular text / textarea
-      seen.add(qid);
-      const fieldType = tag === 'textarea' ? 'textarea' : 'text';
-      questions.push({
-        question_id: qid,
-        question_text: label || input.placeholder || input.name || '',
-        field_type: fieldType,
-        required: input.required
-      });
-      _fieldMap[qid] = { el: input, type: fieldType };
-      qIndex++;
-    });
-
-    // ── 3. Radio button groups ──
-    const radioGroups = {};
-    document.querySelectorAll('input[type="radio"]').forEach(radio => {
-      if (radio.offsetParent === null) return;
-      const groupName = radio.name;
-      if (!groupName) return;
-      // C3b: skip groups whose name looks like CSRF/tracking/etc.
-      if (!isFieldEligible(radio)) return;
-      if (!radioGroups[groupName]) {
-        radioGroups[groupName] = {
-          question_id: groupName,
-          question_text: getFieldLabel(radio) || groupName.replace(/[_-]/g, ' '),
-          field_type: 'radio',
-          required: radio.required,
-          available_options: [],
-          _radios: []
-        };
-        _fieldMap[groupName] = { type: 'radio', radios: [] };
-      }
-      const optText = getRadioLabel(radio);
-      if (optText && !radioGroups[groupName].available_options.includes(optText)) {
-        radioGroups[groupName].available_options.push(optText);
-      }
-      radioGroups[groupName]._radios.push(radio);
-      _fieldMap[groupName].radios.push({ el: radio, text: optText });
-    });
-    for (const group of Object.values(radioGroups)) {
-      if (group.available_options.length > 0) {
-        const clean = { ...group };
-        delete clean._radios;
-        questions.push(clean);
-      }
-    }
-
-    // ── 4. Standalone checkboxes ──
-    document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-      if (cb.offsetParent === null) return;
-      // C3b: skip honeypot / token-shaped checkboxes.
-      if (!isFieldEligible(cb)) return;
-      const label = getFieldLabel(cb) || getRadioLabel(cb);
-      if (!label) return;
-      const qid = cb.id || cb.name || ('cb_' + qIndex);
-      if (seen.has(qid)) return;
-      seen.add(qid);
-      questions.push({
-        question_id: qid,
-        question_text: label,
-        field_type: 'checkbox',
-        required: cb.required,
-        available_options: ['Yes', 'No']
-      });
-      _fieldMap[qid] = { el: cb, type: 'checkbox' };
-      qIndex++;
-    });
-
-    return questions;
-  }
-
-  /**
-   * Extracts the visible label text for a radio button.
-   * Clones the parent label and strips the input element to get only text.
-   * @param {HTMLInputElement} input - A radio input element.
-   * @returns {string} The label text, or '' if not determinable.
-   */
-  function getRadioLabel(input) {
-    const parentLabel = input.closest('label');
-    if (parentLabel) {
-      const clone = parentLabel.cloneNode(true);
-      clone.querySelectorAll('input').forEach(el => el.remove());
-      const text = clone.textContent.trim();
-      if (text) return text;
-    }
-    const next = input.nextSibling;
-    if (next && next.nodeType === Node.TEXT_NODE && next.textContent.trim()) {
-      return next.textContent.trim();
-    }
-    if (next && next.nodeType === Node.ELEMENT_NODE && next.tagName === 'LABEL') {
-      return next.textContent.trim();
-    }
-    if (input.getAttribute('aria-label')) return input.getAttribute('aria-label');
-    if (input.value && input.value !== 'on') return input.value;
-    return '';
-  }
-
-  /**
-   * Resolves a human-readable label for a form input using multiple strategies:
-   * 1. <label for="id"> association, 2. wrapping <label>, 3. aria-label/aria-labelledby,
-   * 4. placeholder, 5. nearby sibling/parent text.
-   * @param {HTMLElement} input - Any form element.
-   * @returns {string} The best label text found, or ''.
-   */
-  function getFieldLabel(input) {
-    // 1. <label for="id">
-    if (input.id) {
-      const label = document.querySelector(`label[for="${CSS.escape(input.id)}"]`);
-      if (label) return label.textContent.trim();
-    }
-
-    // 2. Wrapping <label>
-    const parentLabel = input.closest('label');
-    if (parentLabel) {
-      const clone = parentLabel.cloneNode(true);
-      clone.querySelectorAll('input, textarea, select').forEach(el => el.remove());
-      const text = clone.textContent.trim();
-      if (text) return text;
-    }
-
-    // 3. aria-label
-    if (input.getAttribute('aria-label')) return input.getAttribute('aria-label');
-
-    // 4. aria-labelledby
-    const labelledBy = input.getAttribute('aria-labelledby');
-    if (labelledBy) {
-      const el = document.getElementById(labelledBy);
-      if (el) return el.textContent.trim();
-    }
-
-    // 5. placeholder
-    if (input.placeholder) return input.placeholder;
-
-    // 6. name attribute (humanized)
-    if (input.name) return input.name.replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
-
-    return '';
-  }
-
-  // ─── Form filling (uses _fieldMap from detection) ────────────
-
-  /**
-   * Fills form fields using AI-generated answers and the _fieldMap built by detectFormFields.
-   * Routes each answer to the correct fill strategy based on the field type:
-   *   - 'dropdown'        → fillSelectByText (native <select>)
-   *   - 'custom_dropdown' → fillCustomDropdown (ARIA combobox, opens a listbox)
-   *   - 'radio'           → fillRadioFromRef
-   *   - 'checkbox'        → fillCheckboxFromRef
-   *   - default           → fillInput (text/textarea/email/etc.)
-   *
-   * Falls back to fillFormLegacy() if answers is a plain object (old AI response format).
-   * @async
-   * @param {Array<Object>|Object} answers - AI answer array or legacy flat object.
-   * @returns {Promise<{filled: number, skipped: string[]}>}
-   */
-  // Synonym groups for semantic matching — organized by category
-  const _genderGroups = [
-    ['male', 'man', 'he', 'him', 'he/him'],
-    ['female', 'woman', 'she', 'her', 'she/her'],
-    ['non-binary', 'non binary', 'nonbinary', 'they', 'them', 'they/them', 'genderqueer'],
-  ];
-  const _yesNoGroups = [
-    ['yes', 'true', 'i am', 'authorized', 'i do', 'i have'],
-    ['no', 'false', 'i am not', 'not authorized', 'i do not', 'i don\'t'],
-    ['prefer not to say', 'decline', 'decline to self-identify', 'do not wish', 'choose not', 'not to answer'],
-  ];
-  const _raceGroups = [
-    ['white', 'caucasian'],
-    ['black', 'african american'],
-    ['asian', 'asian american', 'east asian', 'south asian', 'southeast asian'],
-    ['hispanic', 'latino', 'latina', 'latinx'],
-  ];
-  const _orientationGroups = [
-    ['straight', 'heterosexual', 'straight / heterosexual'],
-    ['gay', 'lesbian', 'gay or lesbian'],
-    ['bisexual', 'bi'],
-  ];
-  const _synonymGroups = [..._genderGroups, ..._yesNoGroups, ..._raceGroups, ..._orientationGroups];
-
-  function _findSynonymGroup(val) {
-    const lower = val.toLowerCase().trim();
-    // Use word boundary matching to avoid "woman" matching "man"
-    // Check exact match first, then word boundary regex
-    return _synonymGroups.find(g => g.some(s => {
-      if (lower === s) return true;
-      // Word boundary: "man" should not match "woman"
-      const re = new RegExp('\\b' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
-      return re.test(lower);
-    }));
-  }
-
-  async function fillFormFromAnswers(answers) {
-    // Handle array format (new) or flat object (legacy)
-    if (!Array.isArray(answers)) {
-      return await fillFormLegacy(answers);
-    }
-
-    let filled = 0;
-    const skipped = [];
-
-    for (const ans of answers) {
-      const val = ans.selected_option || ans.generated_text || '';
-      if (!val || val === 'NEEDS_USER_INPUT') {
-        skipped.push(ans.question_id);
-        continue;
-      }
-      const qid = ans.question_id;
-
-      try {
-        const ref = _fieldMap[qid];
-        if (!ref) {
-          skipped.push(qid);
-          continue;
-        }
-
-
-        // Route by ACTUAL element type
-        if (ref.type === 'dropdown') {
-          // For native selects: use deterministic matcher via background for better accuracy
-          const questionText = ref.questionText || ans.question_text || '';
-          if (questionText && ref.optionTexts && ref.optionTexts.length > 0) {
-            try {
-              const bestOption = await sendMessage({
-                type: 'MATCH_DROPDOWN',
-                questionText: questionText,
-                options: ref.optionTexts
-              });
-              if (bestOption && bestOption !== 'SKIP' && bestOption !== 'NEEDS_USER_INPUT') {
-                fillSelectByText(ref.el, bestOption, ref.optionMap, ref.optionTexts);
-                filled++;
-                continue;
-              }
-            } catch (e) {
-            }
-          }
-          // Fallback: use the bulk AI answer directly
-          fillSelectByText(ref.el, val, ref.optionMap, ref.optionTexts);
-          filled++;
-        } else if (ref.type === 'custom_dropdown') {
-          if (await fillCustomDropdown(ref.el, ref.questionText || val)) {
-            filled++;
-          } else {
-            skipped.push(qid);
-          }
-        } else if (ref.type === 'radio') {
-          if (fillRadioFromRef(ref.radios, val)) {
-            filled++;
-          } else {
-            skipped.push(qid);
-          }
-        } else if (ref.type === 'checkbox') {
-          fillCheckboxFromRef(ref.el, val);
-          filled++;
-        } else {
-          fillInput(ref.el, val);
-          filled++;
-        }
-      } catch (e) {
-        skipped.push(qid);
-      }
-    }
-
-    return { filled, skipped };
-  }
-
-  /**
-   * Legacy fill path for old-format AI responses (flat key→value object).
-   * Used as a fallback when the AI returns a map instead of an array.
-   * @async
-   * @param {Object} mapping - Map of field identifiers to answer strings.
-   * @returns {Promise<{filled: number, skipped: []}>}
-   */
-  async function fillFormLegacy(mapping) {
-    let filled = 0;
-    for (const [key, value] of Object.entries(mapping)) {
-      if (!value || value === 'NEEDS_USER_INPUT') continue;
-      const ref = _fieldMap[key];
-      if (!ref) continue;
-      if (ref.type === 'dropdown') {
-        fillSelectByText(ref.el, value, ref.optionMap, ref.optionTexts);
-      } else if (ref.type === 'custom_dropdown') {
-        await fillCustomDropdown(ref.el, ref.questionText || value);
-      } else {
-        fillInput(ref.el, value);
-      }
-      filled++;
-    }
-    return { filled, skipped: [] };
-  }
-
-  // ── Custom dropdown: open → read options → ask AI → click chosen option ──
-  // Custom dropdowns (used by Workday, Greenhouse, Lever, etc.) are not native
-  // <select> elements — they are ARIA comboboxes that render a listbox on click.
-  // Strategy: programmatically open them, read the live option elements, ask AI
-  // to pick one, then click the matching element and wait for it to register.
-
-  /**
-   * Fills a custom ARIA dropdown by: opening it, reading its options,
-   * sending them to the AI, and clicking the AI's chosen option.
-   * @async
-   * @param {HTMLElement} input        - The combobox trigger element.
-   * @param {string}      questionText - The field's label, sent to the AI for context.
-   * @returns {Promise<boolean>} true if successfully filled, false otherwise.
-   */
-  async function fillCustomDropdown(input, questionText) {
-
-    // Step 1: Click to open the dropdown
-    input.focus();
-    input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    input.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    input.click();
-    await sleep(600);
-
-    // Step 2: Read all visible option elements from the live DOM
-    const optionEls = findVisibleOptions(input);
-    if (optionEls.length === 0) {
-      // Close the dropdown
-      document.body.click();
-      return false;
-    }
-
-    const optionTexts = optionEls.map(o => o.text);
-
-    // Step 3: Ask AI to pick the best option
-    let aiChoice;
-    try {
-      aiChoice = await sendMessage({
-        type: 'MATCH_DROPDOWN',
-        questionText: questionText,
-        options: optionTexts
-      });
-    } catch (e) {
-      document.body.click();
-      return false;
-    }
-
-
-    if (!aiChoice || aiChoice === 'SKIP' || aiChoice === 'NEEDS_USER_INPUT') {
-      document.body.click();
-      return false;
-    }
-
-    // Step 4: Find the option element that matches AI's choice and click it
-    const choiceLower = aiChoice.toLowerCase().trim();
-    const choiceNorm = choiceLower.replace(/[^a-z0-9]/g, '');
-
-    // Exact text match
-    for (const opt of optionEls) {
-      if (opt.text.toLowerCase().trim() === choiceLower) {
-        clickElement(opt.el);
-        await sleep(200);
-        return true;
-      }
-    }
-
-    // Normalized match
-    for (const opt of optionEls) {
-      if (opt.text.toLowerCase().replace(/[^a-z0-9]/g, '') === choiceNorm) {
-        clickElement(opt.el);
-        await sleep(200);
-        return true;
-      }
-    }
-
-    // Partial/contains match
-    for (const opt of optionEls) {
-      const optLower = opt.text.toLowerCase().trim();
-      if (optLower.includes(choiceLower) || choiceLower.includes(optLower)) {
-        clickElement(opt.el);
-        await sleep(200);
-        return true;
-      }
-    }
-
-    document.body.click();
-    return false;
-  }
-
-  /**
-   * Finds all visible option elements for an open custom dropdown.
-   * Checks the aria-controls listbox, nearby parent containers, and
-   * any floating listbox/option elements currently in the DOM.
-   * @param {HTMLElement} triggerEl - The combobox trigger that was clicked to open the dropdown.
-   * @returns {Array<{text: string, el: HTMLElement}>} List of option text+element pairs.
-   */
-  function findVisibleOptions(triggerEl) {
-    const results = [];
-    const seen = new Set();
-
-    // Strategy 1: ARIA — find listbox via aria-controls/aria-owns
-    const lbId = triggerEl.getAttribute('aria-controls') || triggerEl.getAttribute('aria-owns');
-    if (lbId) {
-      const lb = document.getElementById(lbId);
-      if (lb) collectOptions(lb.querySelectorAll('[role="option"]'), results, seen);
-    }
-
-    // Strategy 2: Search nearby container
-    const container = triggerEl.closest(
-      '[class*="select"], [class*="dropdown"], [class*="field"], [class*="combobox"], [data-testid]'
-    ) || triggerEl.parentElement?.parentElement;
-    if (container) {
-      collectOptions(container.querySelectorAll('[role="option"], [class*="option"]:not([class*="options"])'), results, seen);
-    }
-
-    // Strategy 3: Search entire document for visible options (dropdown might be portaled)
-    if (results.length === 0) {
-      const allOptions = document.querySelectorAll(
-        '[role="option"], [role="listbox"] > *, .dropdown-option, [class*="menu-item"], [class*="listbox-option"]'
-      );
-      collectOptions(allOptions, results, seen);
-    }
-
-    return results;
-  }
-
-  /**
-   * Collects visible, non-placeholder option elements from a node list.
-   * Skips hidden elements (zero bounding rect) and placeholder text like "Select…".
-   * @param {NodeList|Array} nodeList - DOM elements to scan.
-   * @param {Array}          results  - Accumulator array of {text, el} objects.
-   * @param {Set}            seen     - Set of already-collected text values (dedup).
-   */
-  function collectOptions(nodeList, results, seen) {
-    for (const el of nodeList) {
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) continue;
-      const text = el.textContent.trim();
-      if (!text || seen.has(text)) continue;
-      if (/^(select|choose|--|pick|search)/i.test(text)) continue;
-      seen.add(text);
-      results.push({ el, text });
-    }
-  }
-
-  /**
-   * Dispatches mousedown, mouseup, and click events on an element.
-   * Required for custom dropdowns that listen to low-level mouse events
-   * rather than just the 'click' event.
-   * @param {HTMLElement} el - The element to click.
-   */
-  function clickElement(el) {
-    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    el.click();
-  }
-
-  /** Returns a Promise that resolves after `ms` milliseconds. Used for async waits during form fill. */
-  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-  // ── Select: match AI's option text → actual option value, then select it ──
-
-  /**
-   * Selects the best matching option in a native <select> element.
-   * Tries six strategies in order: exact map lookup, exact value match,
-   * exact text match, normalised match (strip punctuation), partial/contains match,
-   * and finally a word-overlap fuzzy score.
-   * @param {HTMLSelectElement} select      - The native select element to fill.
-   * @param {string}            aiText      - The option text chosen by the AI.
-   * @param {Object}            optionMap   - Map of lowercase option text → option value.
-   * @param {string[]}          optionTexts - Array of option text strings (for fallback).
-   */
-  function fillSelectByText(select, aiText, optionMap, optionTexts) {
-    const text = String(aiText).trim();
-    const textLower = text.toLowerCase();
-
-    // 1. Exact text match → get the real value from our map
-    if (optionMap && optionMap[textLower] !== undefined) {
-      select.value = optionMap[textLower];
-      fireEvents(select);
-      return;
-    }
-
-    // 2. Try matching against actual <option> elements directly
-    const realOptions = Array.from(select.options).filter(o =>
-      o.value.trim() && o.value.trim() !== '-1' && o.textContent.trim()
-    );
-
-    // Exact value match (AI returned the value attribute)
-    for (const opt of realOptions) {
-      if (opt.value === text || opt.value.toLowerCase() === textLower) {
-        select.value = opt.value;
-        fireEvents(select);
-        return;
-      }
-    }
-
-    // 3. Normalized match — strip all non-alphanumeric chars
-    const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const textNorm = norm(text);
-    for (const opt of realOptions) {
-      if (norm(opt.textContent) === textNorm) {
-        select.value = opt.value;
-        fireEvents(select);
-        return;
-      }
-    }
-
-    // 4. Partial / contains match on text
-    for (const opt of realOptions) {
-      const optText = opt.textContent.trim().toLowerCase();
-      if (optText.includes(textLower) || textLower.includes(optText)) {
-        select.value = opt.value;
-        fireEvents(select);
-        return;
-      }
-    }
-
-    // 4. Best fuzzy match — word overlap + prefix scoring
-    let bestOpt = null;
-    let bestScore = 0;
-    const words = textLower.split(/[\s,\/\-_]+/).filter(Boolean);
-    for (const opt of realOptions) {
-      const optText = opt.textContent.trim().toLowerCase();
-      const optWords = optText.split(/[\s,\/\-_]+/).filter(Boolean);
-      let score = 0;
-      for (const w of words) {
-        for (const ow of optWords) {
-          if (w === ow) { score += 10; continue; }
-          let p = 0;
-          while (p < w.length && p < ow.length && w[p] === ow[p]) p++;
-          if (p >= 2) score += p;
-        }
-      }
-      if (score > bestScore) { bestScore = score; bestOpt = opt; }
-    }
-    if (bestOpt && bestScore >= 3) {
-      select.value = bestOpt.value;
-      fireEvents(select);
-      return;
-    }
-
-  }
-
-  // ── Radio: use stored refs directly ──
-
-  /**
-   * Selects a radio button from a group based on the AI's text answer.
-   * Tries exact label match, then normalised match, then partial match.
-   * @param {Array<{text: string, el: HTMLInputElement}>} radioRefs - Radio option refs.
-   * @param {string} selectedText - The option text chosen by the AI.
-   */
-  function fillRadioFromRef(radioRefs, selectedText) {
-    const target = selectedText.toLowerCase().trim();
-
-    // Exact label match
-    for (const r of radioRefs) {
-      if (r.text.toLowerCase().trim() === target || r.el.value.toLowerCase().trim() === target) {
-        r.el.checked = true;
-        fireEvents(r.el);
-        return true;
-      }
-    }
-    // Partial match
-    for (const r of radioRefs) {
-      const label = r.text.toLowerCase().trim();
-      const val = r.el.value.toLowerCase().trim();
-      if (label.includes(target) || target.includes(label) ||
-          val.includes(target) || target.includes(val)) {
-        r.el.checked = true;
-        fireEvents(r.el);
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // ── Checkbox: use stored ref directly ──
-
-  /**
-   * Checks or unchecks a checkbox based on the AI's answer value.
-   * Treats 'yes', 'true', '1', 'agree', 'accept' as truthy.
-   * @param {HTMLInputElement} cb    - The checkbox element.
-   * @param {string}           value - The AI's answer string.
-   */
-  function fillCheckboxFromRef(cb, value) {
-    const shouldCheck = /^(yes|true|1|checked|agree|accept)$/i.test(String(value).trim());
-    if (cb.checked !== shouldCheck) {
-      cb.checked = shouldCheck;
-      fireEvents(cb);
-    }
-  }
-
-  // ── Shared event dispatcher ──
-
-  /**
-   * Fires input, change, and blur events on an element.
-   * Required to notify React/Vue/Angular frameworks that the value was
-   * changed programmatically — without these events, the framework's
-   * internal state won't update and the value may be ignored on submit.
-   * @param {HTMLElement} el - The form element that was just filled.
-   */
-  function fireEvents(el) {
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.dispatchEvent(new Event('blur', { bubbles: true }));
-  }
-
-  /**
-   * Sets a text input or textarea value in a React-compatible way.
-   * React overrides the native value setter — if you set input.value directly,
-   * React won't detect the change and the field will appear unchanged on submit.
-   * Using Object.getOwnPropertyDescriptor to access the native setter bypasses
-   * React's override and triggers its synthetic event system correctly.
-   * @param {HTMLInputElement|HTMLTextAreaElement} input - The input to fill.
-   * @param {string} value - The value to set.
-   */
-  function fillInput(input, value) {
-    // React-compatible value setter
-    const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype, 'value'
-    )?.set;
-    const nativeTextAreaValueSetter = Object.getOwnPropertyDescriptor(
-      window.HTMLTextAreaElement.prototype, 'value'
-    )?.set;
-
-    const setter = input.tagName.toLowerCase() === 'textarea'
-      ? nativeTextAreaValueSetter
-      : nativeInputValueSetter;
-
-    if (setter) {
-      setter.call(input, value);
-    } else {
-      input.value = value;
-    }
-
-    // Dispatch events for frameworks
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    input.dispatchEvent(new Event('blur', { bubbles: true }));
+  async function fillFrameFromProfile() {
+    const fill = globalThis.__ajmFill;
+    if (!fill) return { filled: 0 };
+    const { fields } = fill.detect();
+    if (fields.length === 0) return { filled: 0 };
+    const plan = await sendMessage({ type: 'FILL_PLAN', fields });
+    const values = plan.resolutions.filter((r) => r.status === 'filled' && r.confidence >= 0.85).map((r) => ({ id: r.id, value: r.value }));
+    const { filled } = await fill.apply(values);
+    return { filled: filled.length };
   }
 
 
@@ -4972,87 +4177,9 @@
     // Running inside an iframe — listen for autofill requests from the parent
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (msg.type === 'AUTOFILL_IN_FRAME') {
-        (async () => {
-          try {
-            // ── PASS 1: Direct fill from Q&A (no AI, instant, accurate) ──
-            let qaList = [], profile = {};
-            try {
-              qaList = await sendMessage({ type: 'GET_QA_LIST' }) || [];
-              profile = await sendMessage({ type: 'GET_PROFILE' }) || {};
-            } catch (_) {}
-
-            let totalFilled = 0;
-            if (window.__jobMatchDirectFill) {
-              const directResult = await window.__jobMatchDirectFill(qaList, profile);
-              totalFilled += directResult.filled;
-              console.log(`[AutoJobMatch] iframe Pass 1 (direct): filled ${directResult.filled} fields`);
-            }
-
-            // ── PASS 2: AI fill for remaining fields ──
-            // Get labels that Direct Fill already handled
-            const filledLabels = new Set();
-            if (window.__jobMatchFilledLabels) {
-              window.__jobMatchFilledLabels.forEach(l => filledLabels.add(l.toLowerCase()));
-            }
-
-            _fieldMap = {};
-            const questions = detectFormFields();
-            // Filter out fields that were already filled in Pass 1
-            const emptyQuestions = questions.filter(q => {
-              // Skip if this field's label was handled by direct fill
-              const qText = (q.question_text || '').toLowerCase();
-              if (qText && filledLabels.has(qText)) return false;
-              // Also check partial label match
-              for (const filled of filledLabels) {
-                if (filled.length > 5 && (qText.includes(filled) || filled.includes(qText))) return false;
-              }
-              // Check if element already has a value
-              const el = q._el;
-              if (!el) return true;
-              const val = el.value || '';
-              return !val || val.trim().length === 0;
-            });
-
-            console.log(`[AutoJobMatch] iframe Pass 2 (AI): ${emptyQuestions.length} of ${questions.length} fields need AI (${filledLabels.size} labels filled by Pass 1)`);
-
-            if (emptyQuestions.length > 0) {
-              const questionsForAI = emptyQuestions.map(q => {
-                const clean = { ...q };
-                delete clean._el;
-                delete clean._radios;
-                return clean;
-              });
-
-              const BATCH_SIZE = 6;
-              for (let i = 0; i < questionsForAI.length; i += BATCH_SIZE) {
-                const batch = questionsForAI.slice(i, i + BATCH_SIZE);
-                const batchNum = Math.floor(i / BATCH_SIZE) + 1;
-                console.log(`[AutoJobMatch] iframe AI batch ${batchNum} (${batch.length} fields)`);
-                try {
-                  const response = await sendMessage({ type: 'GENERATE_AUTOFILL', formFields: batch });
-                  const answers = Array.isArray(response) ? response : (response.answers || []);
-                  const { filled } = await fillFormFromAnswers(answers);
-                  totalFilled += filled;
-                } catch (batchErr) {
-                  console.warn(`[AutoJobMatch] iframe AI batch ${batchNum} failed: ${batchErr.message}. Retrying per field...`);
-                  for (const field of batch) {
-                    try {
-                      const resp = await sendMessage({ type: 'GENERATE_AUTOFILL', formFields: [field] });
-                      const ans = Array.isArray(resp) ? resp : (resp.answers || []);
-                      const { filled } = await fillFormFromAnswers(ans);
-                      totalFilled += filled;
-                    } catch (_) {}
-                  }
-                }
-              }
-            }
-
-            sendResponse({ filled: totalFilled });
-          } catch (err) {
-            console.error('[AutoJobMatch] iframe autofill error:', err);
-            sendResponse({ filled: 0, error: err.message });
-          }
-        })();
+        fillFrameFromProfile()
+          .then((r) => sendResponse(r))
+          .catch((err) => sendResponse({ filled: 0, error: err.message }));
         return true; // keep channel open for async response
       }
     });
@@ -5075,10 +4202,8 @@
     // the previous URL becomes stale and bails before touching the UI (I3).
     _analyzeGen++;
     currentAnalysis = null;
-    _fieldMap = {};
     // Discard any pending autofill preview from the previous page (C5).
-    _pendingAnswers   = null;
-    _pendingQuestions = null;
+    _pendingFill = null;
     // Discard the previous job's H1B match set so a stale graph never
     // flashes on the new job before scanH1bSignal completes.
     _h1bMatches     = null;

@@ -9,18 +9,10 @@
   },
   "content.js": {
     "no-empty": {
-      "count": 15
+      "count": 11
     },
     "no-unused-vars": {
-      "count": 5
-    },
-    "no-useless-escape": {
-      "count": 2
-    }
-  },
-  "directFill.js": {
-    "no-unused-vars": {
-      "count": 1
+      "count": 4
     }
   },
   "profile.js": {

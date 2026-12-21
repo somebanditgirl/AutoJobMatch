@@ -63,9 +63,16 @@ Especially useful if you're an international candidate filtering down to roles t
 
 ### Smart Auto-Fill
 
-Click **AutoFill Application** and the extension scans every field on the page, sends them to the AI along with your resume profile and pre-saved Q&A answers, and prepares an answer for every field.
+Click **AutoFill Application** and the extension scans every field on the page, including fields in open shadow roots, and fills what it can from your own data first, with no AI:
 
-A **Review before fill** panel then appears in the side panel listing every proposed answer with a checkbox. Uncheck anything you don't want filled, then click **Apply Selected** to commit — or **Cancel** to discard. Nothing is written to the form until you click Apply.
+- **Contact details and links** from your default resume in the web app (or your active resume slot, until you've added one).
+- **Current employer and title, school, degree and years of experience** from your **confirmed** facts only.
+- **Sensitive questions** — work authorization, sponsorship, salary, relocation, criminal history, and EEO/demographic questions — only from **Preferences → Sensitive answers**. Demographic questions default to "Decline to self-identify". If you haven't answered one, or the form doesn't offer your answer, the field is left for you. These questions never go to the AI, and the Q&A bank is not used for them.
+- **Your Q&A answers** for other questions you've answered before.
+
+Only the remaining ordinary questions go to your AI provider. Uploads, consent checkboxes and signatures are always left for you.
+
+A **Review before fill** panel then lists every proposed answer with where it came from (Profile, Preferences, Q&A or AI) and a checkbox, plus the fields that need you and why. Uncheck anything you don't want filled, then click **Apply Selected** to commit — or **Cancel** to discard. Nothing is written to the form until you click Apply. Forms in cross-origin frames are filled from your own data only, and frames the extension can't reach are reported.
 
 <p align="center">
   <img src="screenshots/autofill-form.png" alt="AutoFill in action on a Greenhouse form — panel showing score and action buttons, form fields completed with teal badges" width="900">
@@ -149,7 +156,7 @@ A full-tab page (right-click the toolbar icon → **Options**, or **Open the new
 - **Sensitive answers.** Work authorization, sponsorship, relocation, criminal history and EEO questions. Only you fill these in: they're never guessed or sent to an AI, and EEO answers start at "Decline to self-identify".
 - **Profile coach.** Questions that make thin facts stronger ("What changed because of this work?") and a check-in every 2–4 weeks on your salary target, titles and new achievements. Answers become facts for you to review; nothing changes your preferences without you. With **skill suggestions** on (a 0–100% slider, default 50%), the AI suggests skills your confirmed facts imply, each with how sure it is and which facts it rests on. Say yes and it joins your profile; say no and it's never suggested again. Suggestions never cover employers, titles, dates, degrees, certifications, clearances or numbers.
 
-The panel's match score uses these facts and preferences. Its advice, autofill, cover letters and tailoring still read the three classic resume slots and the Q&A bank below; moving them onto confirmed facts is planned (`PROJECT_PLAN.md`, Phases 4 and 5). Skill suggestions and the coach's check-in run when you open the coach, after onboarding, at browser startup, and once a day while Chrome is open.
+The panel's match score and AutoFill use these facts and preferences. Its advice, cover letters and tailoring still read the three classic resume slots; moving them onto confirmed facts is planned (`PROJECT_PLAN.md`, Phase 5). Skill suggestions and the coach's check-in run when you open the coach, after onboarding, at browser startup, and once a day while Chrome is open.
 
 ### Job Boards and Scored Jobs
 
@@ -190,7 +197,7 @@ If LinkedIn shows a sign-in or security check, the import stops and asks you to 
 
 ### Common Q&A Answers
 
-Pre-fill answers to hundreds of standard application questions so AutoFill can complete them instantly. Covers work authorization, availability, salary expectations, notice period, sponsorship requirements, EEO and demographic fields, and more. Filter by category to quickly find and update any answer.
+Pre-fill answers to hundreds of standard application questions so AutoFill can complete them instantly. Covers availability, notice period, how you heard about the job, and more. Filter by category to quickly find and update any answer. AutoFill answers work authorization, sponsorship, salary, relocation, criminal-history and EEO questions from **Preferences → Sensitive answers** in the web app, not from this list.
 
 <p align="center">
   <img src="screenshots/qa-answers.png" alt="Q&A Answers tab with category filters and pre-filled answers" width="900">
@@ -362,7 +369,7 @@ Navigate to any job posting, click the **toolbar icon** to open the panel, and c
 
 ### 6. Apply
 
-- Use **AutoFill Application** to complete the form with your resume and Q&A answers
+- Use **AutoFill Application** to complete the form from your profile, sensitive answers and Q&A answers
 - Generate a **Cover Letter** tailored to the role
 - **Improve Resume Bullets** and download a **Tailored Resume** with missing skills added
 - Click **Mark as Applied** to log the application
@@ -414,16 +421,15 @@ AutoJobMatch/
 ├── wxt.config.ts            # Build config; generates the MV3 manifest
 ├── src/
 │   ├── entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker; app/ is the web app page)
-│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import, profile, preferences, coach, discovery and scoring services
-│   ├── core/                # Pure logic: LLM tasks, prompts, schemas, wire formats, pricing, Ollama; profile facts, merge and skill inference; preferences; interview questions; Q&A suggestions; job-site and source policy; job connectors, dedupe and pacing; filters and the scoring rubric; HTML-to-text
+│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import, profile, preferences, coach, discovery, scoring and fill-plan services
+│   ├── content/             # Page-side fill engine (built as fill.js): field detection, labels, value setters
+│   ├── core/                # Pure logic: LLM tasks, prompts, schemas, wire formats, pricing, Ollama; profile facts, merge and skill inference; preferences; interview questions; Q&A suggestions; job-site and source policy; job connectors, dedupe and pacing; filters and the scoring rubric; the field dictionary and fill resolver; HTML-to-text
 │   ├── ui/                  # The web app (Preact): shell, routes, Profile, Preferences, Onboarding, Profile coach, Jobs; design tokens
 │   ├── storage/             # IndexedDB wrapper, versioned records, repos, migrations from chrome.storage.local
 │   └── shared/              # Message schemas, logger and redaction shared across contexts
 ├── background.js            # Legacy service worker: message handlers, caching
-├── content.js               # Side panel UI, job scraping, autofill, notes, badges
+├── content.js               # Side panel UI, job scraping, autofill review, notes, badges
 ├── aiService.js             # AI providers (11, incl. Ollama), prompts, model listing
-├── deterministicMatcher.js  # Rule-based dropdown matching (no AI)
-├── directFill.js            # Low-level field filling helpers
 ├── lib/                     # Small helpers shared by the content scripts and tests
 ├── profile.html / profile.js # Classic profile page: resume slots, Q&A, Applied Jobs, Stats, AI Settings
 ├── styles.css               # Content script base styles
