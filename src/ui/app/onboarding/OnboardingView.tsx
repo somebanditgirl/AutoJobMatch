@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ProfileView as ProfileData } from '../../../background/profile/profileService';
 import { ONBOARDING_STEPS, type Onboarding, type OnboardingStep } from '../../../core/preferences/schema';
 import { send } from '../api';
+import { SkillSuggestionsCard } from '../coach/CoachView';
 import { PreferencesEditor } from '../preferences/PreferencesView';
 import { errorText } from '../profile/act';
 import { ProfileView } from '../profile/ProfileView';
@@ -74,6 +75,9 @@ function Finished() {
     <section class="card">
       <h3>You're set up</h3>
       <p>Your profile and preferences are saved. You can change any of it from Profile and Preferences.</p>
+      <p>
+        The <a href={hrefFor('coach')}>Profile coach</a> will ask follow-up questions over time, and suggest skills you may have left off your resumes for you to confirm.
+      </p>
       <p class="muted">
         Next in AutoJobMatch's roadmap: choosing job boards and companies to watch, and finding and scoring jobs for you in the background. Until then, open a job posting and click the toolbar icon to analyze it and fill the application.
       </p>
@@ -174,6 +178,7 @@ export function OnboardingView() {
 
           {step === 'preferences' && (
             <>
+              <SkillSuggestionsCard />
               <PreferencesEditor sections={['target', 'benefits', 'companies']} saveLabel="Save and continue" onSaved={() => { complete('preferences'); }} />
               {prev && <button class="btn btn-secondary step-nav" type="button" onClick={() => { goTo(prev); }}>Back</button>}
             </>

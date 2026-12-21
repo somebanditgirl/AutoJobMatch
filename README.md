@@ -1,6 +1,6 @@
 # AutoJobMatch
 
-> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, plus the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget).
+> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget), and Phase 2's [web app](#the-web-app-profile-preferences-and-onboarding): a setup wizard, your resumes as facts you confirm, job preferences and sensitive answers, and a profile coach. Finding jobs in the background and applying on your behalf are not built yet.
 
 **Smart Chrome Extension for Job Seekers** — Analyze any job posting against your resume, check H1B / PERM sponsorship history for the employer, get a match score and skill gap analysis, auto-fill applications, generate cover letters (with `.docx` / `.pdf` export), rewrite and tailor resume bullets, and track every job you apply to.
 
@@ -136,6 +136,20 @@ Every job has a **Notes** section at the bottom of the panel — a free-text are
   <img src="screenshots/notes.png" alt="Notes section at the bottom of the side panel with free-text notes for the current job" width="900">
 </p>
 <p align="center"><em>Notes section — auto-saved per job URL. Visible at the bottom of the panel on every job page you've visited.</em></p>
+
+---
+
+### The Web App: Profile, Preferences and Onboarding
+
+A full-tab page (right-click the toolbar icon → **Options**, or **Open the new web app** at the top of the classic profile page). A fresh install opens it at **Onboarding**.
+
+- **Onboarding.** Resumes → confirm facts → preferences → sensitive answers → AI budget. Stop at any step; it picks up where you left off.
+- **Profile.** Add as many resumes as you like, each with a label and role tracks ("Backend", "Eng Manager"), and pick a default. Each resume is broken into facts (jobs, achievements, education, certifications, skills, projects) that start as *To review*: you confirm, reject or edit each one. A fact found in several resumes is listed once, with every source. When two resumes disagree about a job's dates or title, the page asks which is right instead of picking one. Uploading a new version of a resume shows what's new, changed and removed before anything is applied. Resumes from the three classic slots are imported once, automatically.
+- **Preferences.** Target titles (suggested from your confirmed jobs), seniority, locations and remote policy, salary floor and target, must-have and nice-to-have benefits, companies and industries to prefer or skip, and dealbreakers.
+- **Sensitive answers.** Work authorization, sponsorship, relocation, criminal history and EEO questions. Only you fill these in: they're never guessed or sent to an AI, and EEO answers start at "Decline to self-identify".
+- **Profile coach.** Questions that make thin facts stronger ("What changed because of this work?") and a check-in every 2–4 weeks on your salary target, titles and new achievements. Answers become facts for you to review; nothing changes your preferences without you. With **skill suggestions** on (a 0–100% slider, default 50%), the AI suggests skills your confirmed facts imply, each with how sure it is and which facts it rests on. Say yes and it joins your profile; say no and it's never suggested again. Suggestions never cover employers, titles, dates, degrees, certifications, clearances or numbers.
+
+The panel on job pages (analyze, autofill, cover letter, tailoring) still reads the three classic resume slots and the Q&A bank below; moving it onto confirmed facts and these preferences is planned (`PROJECT_PLAN.md`, Phases 4 and 5). Skill suggestions and the coach's check-in run when you open the coach, when Chrome starts, and after onboarding; they don't run on a timer yet.
 
 ---
 
@@ -314,7 +328,7 @@ The same flow applies to every provider: sign up → find API Keys → create �
 
 ### 1. Install and Open
 
-Build and load the extension from source (see [Installation](#installation-developer--local-build)), then click the toolbar icon on any job page to open the panel.
+Build and load the extension from source (see [Installation](#installation-developer--local-build)). The web app opens at **Onboarding**; follow it to add your resumes, confirm facts and set preferences. On any job page, click the toolbar icon to open the panel.
 
 ### 2. Configure AI
 
@@ -322,7 +336,7 @@ Go to **AI Settings**, select a provider, paste your API key, pick a model, and 
 
 ### 3. Upload Your Resume
 
-Go to **Profile**, select a slot (Resume 1, 2, or 3), and drag & drop your PDF or DOCX. The AI parses it into a structured profile — name, contact info, summary, skills, experience, education, projects, and certifications — all editable. The profile autosaves as you type.
+The panel's features read the classic resume slots. Go to **Profile** on the classic profile page, select a slot (Resume 1, 2, or 3), and drag & drop your PDF or DOCX. The AI parses it into a structured profile — name, contact info, summary, skills, experience, education, projects, and certifications — all editable. The profile autosaves as you type.
 
 ### 4. Pre-fill Q&A (Optional but Recommended)
 
@@ -345,6 +359,7 @@ Navigate to any job posting, click the **toolbar icon** to open the panel, and c
 
 - Your resume, answers, job history and API keys are stored **locally** in the extension's IndexedDB databases. Web pages and the scripts the extension runs on job pages can't read them. Nothing is sent to any server other than the AI provider you configured.
 - All AI analysis happens via direct API calls from your browser to your chosen provider. That includes your LinkedIn profile text, if you import it. With Ollama, AI calls go to `localhost` and nothing leaves your computer.
+- Parsing a resume sends its text to your AI provider. Skill suggestions send your confirmed facts (job titles and dates but not employers, achievements, skills, projects, degrees, certifications) and the skills you said no to. An achievement is sent as written, so a company it names goes too. Coach questions send the facts being asked about. Sensitive answers and preferences are never sent to an AI.
 - AI usage records (token counts and estimated cost per action and per job page) and the debug log stay on your device.
 - The H1B / PERM lookup sends only the employer's name to a lookup service run by the upstream JobMatchAI project. Nothing about you is sent.
 - No analytics, no tracking, no data collection of any kind.
@@ -383,9 +398,10 @@ AutoJobMatch/
 ├── PROJECT_PLAN.md          # Roadmap and phases
 ├── wxt.config.ts            # Build config; generates the MV3 manifest
 ├── src/
-│   ├── entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker)
-│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import
-│   ├── core/                # Pure logic: LLM tasks, schemas, wire formats, pricing, Ollama; Q&A suggestions; job-site rules
+│   ├── entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker; app/ is the web app page)
+│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import, profile, preferences and coach services
+│   ├── core/                # Pure logic: LLM tasks, prompts, schemas, wire formats, pricing, Ollama; profile facts, merge and skill inference; preferences; interview questions; Q&A suggestions; job-site rules
+│   ├── ui/                  # The web app (Preact): shell, routes, Profile, Preferences, Onboarding, Profile coach; design tokens
 │   ├── storage/             # IndexedDB wrapper, versioned records, repos, migrations from chrome.storage.local
 │   └── shared/              # Message schemas, logger and redaction shared across contexts
 ├── background.js            # Legacy service worker: message handlers, caching
@@ -394,7 +410,7 @@ AutoJobMatch/
 ├── deterministicMatcher.js  # Rule-based dropdown matching (no AI)
 ├── directFill.js            # Low-level field filling helpers
 ├── lib/                     # Small helpers shared by the content scripts and tests
-├── profile.html / profile.js # Profile, Q&A, Applied Jobs, Stats, AI Settings
+├── profile.html / profile.js # Classic profile page: resume slots, Q&A, Applied Jobs, Stats, AI Settings
 ├── styles.css               # Content script base styles
 ├── icons/                   # Extension icons (16, 48, 128px)
 ├── libs/                    # Vendored pdf.js, mammoth.js, JSZip, jsPDF

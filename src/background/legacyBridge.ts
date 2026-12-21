@@ -139,3 +139,24 @@ import { preferencesService, type PreferencesService } from './preferences/prefe
 export function createPreferencesService(): PreferencesService {
   return preferencesService({ db: dataDb(), profile: profileStore(dataDb()), now: () => Date.now() });
 }
+
+// ── Profile coach (P2.5, P2.6) ────────────────────────────────────────────
+// Interview questions and inferred skills. background.js supplies the model
+// calls (its askAI) and whether a provider key is set.
+import { coachService, type CoachAi, type CoachService } from './profile/coachService';
+import { questionStore } from '../storage/questionStore';
+
+export function createCoachService(ai: CoachAi): CoachService {
+  const prefs = createPreferencesService();
+  return coachService({
+    db: dataDb(),
+    profile: profileStore(dataDb()),
+    questions: questionStore(dataDb()),
+    preferences: () => prefs.getPreferences(),
+    onboarded: async () => (await prefs.onboarding.get()).finishedAt !== null,
+    ai,
+    now: () => Date.now(),
+    newId: () => crypto.randomUUID(),
+    log,
+  });
+}

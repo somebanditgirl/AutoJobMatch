@@ -9,6 +9,7 @@
 export type RouteId =
   | 'onboarding'
   | 'profile'
+  | 'coach'
   | 'preferences'
   | 'sources'
   | 'pipeline'
@@ -48,9 +49,15 @@ export const ROUTES: readonly Route[] = [
   {
     id: 'profile',
     label: 'Profile',
-    purpose: 'Your resumes, the facts drawn from them, your Q&A bank and the profile coach.',
+    purpose: 'Your resumes and the facts drawn from them.',
     plannedIn: 'P2.2',
     legacy: { tab: 'profile', label: 'Edit your profile and resumes' },
+  },
+  {
+    id: 'coach',
+    label: 'Profile coach',
+    purpose: 'Follow-up questions that strengthen your facts, and skills you may have left off your resumes.',
+    plannedIn: 'P2.5',
   },
   {
     id: 'preferences',

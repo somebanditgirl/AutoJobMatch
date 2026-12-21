@@ -7,6 +7,7 @@
 // so two pages adding resumes at once can't lose or duplicate claims.
 import { claimSchema, conflictSchema, resumeSchema, type Claim, type ClaimConflict, type ClaimData, type ClaimStatus, type Resume } from '../core/profile/claims';
 import { planRemove, planReplace, type ReplaceDiff } from '../core/profile/replace';
+import { planInference, pruneInferred, type InferenceCandidate } from '../core/profile/inference';
 import type { Extracted } from '../core/profile/extract';
 import { mergeResume, type MergeResult } from '../core/profile/merge';
 import { promisify, StorageError, type Database } from './db';
@@ -183,6 +184,49 @@ export function profileStore(db: Database, newId: () => string = () => crypto.ra
         await claims.put(claim);
         return claim;
       },
+      /**
+       * An interview answer (P2.5): a `proposed` achievement under a confirmed
+       * role, source `interview`, for the user to confirm on Profile.
+       */
+      addFromInterview: (roleId: string, text: string, now = Date.now()): Promise<Claim> =>
+        db.transaction(CLAIMS_STORE, 'readwrite', async (tx) => {
+          const cs = tx.objectStore(CLAIMS_STORE);
+          const role = unwrapRecord(PROFILE_RECORDS.claim, await promisify(cs.get(roleId)), ctx(CLAIMS_STORE));
+          if (role?.data.kind !== 'role') throw new StorageError('No such role', { ...ctx(CLAIMS_STORE), op: 'addFromInterview' });
+          const claim: Claim = {
+            id: newId(),
+            status: 'proposed',
+            source: 'interview',
+            sourceResumeIds: [],
+            data: { kind: 'achievement', roleId, text },
+            createdAt: now,
+            updatedAt: now,
+          };
+          await put(cs, PROFILE_RECORDS.claim, claim, claim.id);
+          return claim;
+        }),
+      /**
+       * Stores an inference run (P2.6) in one transaction, planned against the
+       * claims as they are now: a skill the user confirmed or rejected while
+       * the model was working is left alone. Inferred claims the run no longer
+       * supports are deleted.
+       */
+      applyInference: (accepted: readonly InferenceCandidate[], opts: { now: number; promptVersion: number }): Promise<Claim[]> =>
+        db.transaction(CLAIMS_STORE, 'readwrite', async (tx) => {
+          const cs = tx.objectStore(CLAIMS_STORE);
+          const plan = planInference(await readAll(cs, PROFILE_RECORDS.claim), accepted, { ...opts, newId });
+          for (const cid of plan.deleteIds) await promisify(cs.delete(cid));
+          for (const c of plan.upserts) await put(cs, PROFILE_RECORDS.claim, c, c.id);
+          return plan.upserts;
+        }),
+      /** Deletes inferred claims the slider or their evidence no longer allows; resolves with their ids. */
+      pruneInferred: (promiscuity: number): Promise<string[]> =>
+        db.transaction(CLAIMS_STORE, 'readwrite', async (tx) => {
+          const cs = tx.objectStore(CLAIMS_STORE);
+          const ids = pruneInferred(await readAll(cs, PROFILE_RECORDS.claim), promiscuity);
+          for (const cid of ids) await promisify(cs.delete(cid));
+          return ids;
+        }),
       /** The user confirms, rejects, or sends a claim back to proposed. */
       setStatus: (id: string, status: UserClaimStatus, now = Date.now()): Promise<Claim> =>
         db.transaction(CLAIMS_STORE, 'readwrite', async (tx) => {

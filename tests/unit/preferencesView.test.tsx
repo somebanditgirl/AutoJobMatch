@@ -147,6 +147,26 @@ describe('OnboardingView', () => {
     expect(sent('ONBOARDING_COMPLETE_STEP')).toEqual([{ type: 'ONBOARDING_COMPLETE_STEP', step: 'resumes' }]);
   });
 
+  it('the preferences step offers the skill-suggestion slider beside the preferences form', async () => {
+    replies.COACH_GET = { settings: { promiscuity: 50, autonomousInferenceFloor: 0.65, interviewEveryDays: 21, updatedAt: 0 } };
+    replies.COACH_SAVE_SETTINGS = replies.COACH_GET;
+    withState({ ...newOnboarding(1), current: 'preferences' });
+    await mount(<OnboardingView />);
+    const range = root.querySelector<HTMLInputElement>('input[type="range"]');
+    expect(range?.value).toBe('50');
+    await typeInto(range, '30');
+    await act(() => {
+      byText('button', 'Save this setting')?.click();
+    });
+    await flush();
+    expect(sent('COACH_SAVE_SETTINGS')).toEqual([{ type: 'COACH_SAVE_SETTINGS', promiscuity: 30, interviewEveryDays: 21 }]);
+    await act(() => {
+      byText('button', 'Save and continue')?.click();
+    });
+    await flush();
+    expect(sent('ONBOARDING_COMPLETE_STEP')).toEqual([{ type: 'ONBOARDING_COMPLETE_STEP', step: 'preferences' }]);
+  });
+
   it('the sensitive step saves and completes', async () => {
     withState({ ...newOnboarding(1), current: 'sensitive' });
     await mount(<OnboardingView />);

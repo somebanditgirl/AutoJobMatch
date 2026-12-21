@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { ONBOARDING_STEPS, preferencesSchema } from '../core/preferences/schema';
 import { claimAddSchema, claimEditSchema } from '../core/profile/edits';
+import { MAX_INTERVIEW_EVERY_DAYS, MIN_INTERVIEW_EVERY_DAYS } from '../core/interview/periodic';
 
 // Caps for text that can originate in a web page. Generous enough for real
 // job descriptions and forms; small enough to stop a page from pushing
@@ -147,6 +148,20 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ONBOARDING_GET') }),
   z.object({ type: z.literal('ONBOARDING_COMPLETE_STEP'), step: z.enum(ONBOARDING_STEPS) }),
   z.object({ type: z.literal('ONBOARDING_GO_TO'), step: z.enum(ONBOARDING_STEPS) }),
+
+  // ── Profile coach: interview questions, inferred skills (P2.5, P2.6) ───
+  // Pages only. Inferred skills are confirmed or rejected with
+  // PROFILE_SET_CLAIM_STATUS, like any other fact.
+  z.object({ type: z.literal('COACH_GET') }),
+  z.object({
+    type: z.literal('COACH_SAVE_SETTINGS'),
+    promiscuity: z.number().int().min(0).max(100),
+    interviewEveryDays: z.number().int().min(MIN_INTERVIEW_EVERY_DAYS).max(MAX_INTERVIEW_EVERY_DAYS),
+  }),
+  z.object({ type: z.literal('COACH_ASK_MORE') }),
+  z.object({ type: z.literal('COACH_ANSWER'), id: recordId, answer: z.string().max(2_000) }),
+  z.object({ type: z.literal('COACH_DISMISS'), id: recordId }),
+  z.object({ type: z.literal('COACH_FIND_SKILLS') }),
 
   // ── Job analysis and tracking ──────────────────────────────────────────
   z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),

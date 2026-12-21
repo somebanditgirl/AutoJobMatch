@@ -79,6 +79,22 @@ describe('admitMessage', () => {
     expect(admit({ type: 'PROFILE_GET' }, page).ok).toBe(true);
   });
 
+  it('keeps every COACH_* message page-only and validates its payload', () => {
+    const coachTypes = ALL_TYPES.filter((t) => t.startsWith('COACH_'));
+    expect(coachTypes.length).toBe(6);
+    for (const t of coachTypes) expect(CONTENT_SCRIPT_ALLOWED.has(t)).toBe(false);
+    expect(admit({ type: 'COACH_GET' }, content)).toEqual({ ok: false, reason: 'forbidden', type: 'COACH_GET' });
+    expect(admit({ type: 'COACH_SAVE_SETTINGS', promiscuity: 50, interviewEveryDays: 21 }, page).ok).toBe(true);
+    expect(admit({ type: 'COACH_SAVE_SETTINGS', promiscuity: 101, interviewEveryDays: 21 }, page).ok).toBe(false);
+    expect(admit({ type: 'COACH_SAVE_SETTINGS', promiscuity: 50.5, interviewEveryDays: 21 }, page).ok).toBe(false);
+    expect(admit({ type: 'COACH_SAVE_SETTINGS', promiscuity: 50, interviewEveryDays: 7 }, page).ok).toBe(false);
+    // The autonomous floor isn't settable from a page message.
+    const extra = admit({ type: 'COACH_SAVE_SETTINGS', promiscuity: 50, interviewEveryDays: 21, autonomousInferenceFloor: 0.1 }, page);
+    expect(extra.ok && extra.message).toEqual({ type: 'COACH_SAVE_SETTINGS', promiscuity: 50, interviewEveryDays: 21 });
+    expect(admit({ type: 'COACH_ANSWER', id: 'q1', answer: 'x'.repeat(2_001) }, page).ok).toBe(false);
+    expect(admit({ type: 'COACH_DISMISS', id: '' }, page).ok).toBe(false);
+  });
+
   it('validates PROFILE_* payloads', () => {
     const add = { type: 'PROFILE_ADD_RESUME', label: 'Backend', fileName: 'cv.pdf', fileType: 'pdf', text: 'x'.repeat(40) };
     const ok = admit(add, page);

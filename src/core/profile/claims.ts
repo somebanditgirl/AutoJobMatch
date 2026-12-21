@@ -52,12 +52,33 @@ export const claimDataSchema = z.discriminatedUnion('kind', [
 ]);
 export type ClaimData = z.infer<typeof claimDataSchema>;
 
+/** How far an inferred skill reaches beyond what the user listed (PROJECT_PLAN §4.1, P2.6). */
+export const INFERENCE_TIERS = ['entailed', 'adjacent', 'role_typical'] as const;
+export type InferenceTier = (typeof INFERENCE_TIERS)[number];
+
+/** Why a skill was inferred. Present on claims made by the inference job (source `inference`). */
+export const inferenceSchema = z.object({
+  tier: z.enum(INFERENCE_TIERS),
+  confidence: z.number().min(0).max(1),
+  /** Confirmed claims the inference rests on. Never empty. */
+  evidenceClaimIds: z.array(id).min(1).max(20),
+  rationale: z.string().max(SHORT),
+  promptVersion: z.number().int().min(1),
+  inferredAt: z.number(),
+});
+export type Inference = z.infer<typeof inferenceSchema>;
+
 export const claimSchema = z.object({
   id,
   status: z.enum(CLAIM_STATUSES),
   source: z.enum(CLAIM_SOURCES),
   sourceResumeIds: z.array(id).max(500),
   data: claimDataSchema,
+  /**
+   * Added in P2.6 as an optional field: claims stored before it read
+   * unchanged, so the record stays at version 1.
+   */
+  inference: inferenceSchema.optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });

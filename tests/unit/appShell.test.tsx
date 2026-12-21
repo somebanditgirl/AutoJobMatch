@@ -72,7 +72,7 @@ describe('web app shell', () => {
     await mount();
     const links = [...root.querySelectorAll<HTMLAnchorElement>('nav a')];
     expect(links.map((a) => a.textContent)).toContain('Needs you');
-    expect(links).toHaveLength(11);
+    expect(links).toHaveLength(12);
     const current = root.querySelectorAll('nav a[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0]?.textContent).toBe('Profile');

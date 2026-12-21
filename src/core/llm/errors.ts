@@ -39,6 +39,11 @@ const MESSAGES: Record<LlmErrorKind, string> = {
   budget: 'Daily AI budget reached. AI features pause until midnight, or you can raise the limit in AI Settings.',
 };
 
+/** The user-facing message for a kind, without the provider's detail. */
+export function llmErrorMessage(kind: LlmErrorKind): string {
+  return MESSAGES[kind];
+}
+
 export class LlmError extends Error {
   readonly kind: LlmErrorKind;
   readonly status: number | undefined;
