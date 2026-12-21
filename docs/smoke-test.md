@@ -135,16 +135,16 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     resume has no .docx file. Load the LinkedIn import into Resume 2: it
     asks for a .docx too.
 29. **Web app shell** — right-click the toolbar icon → **Options**: the web
-    app opens in a full tab at Profile, with eleven sections in the sidebar
-    (Onboarding … Settings). Click a few: the heading, the highlighted nav
-    item and the tab title follow, and Back/Forward move between them.
-    Each page except Profile says which plan task builds it; Preferences,
-    Sources, Records, Analytics and Settings link to the matching tab of
-    the classic profile page, and those links work. Type `#/nope` in the
-    address bar: "Page not found". Switch the theme to Dark, then open
-    the classic profile page (its header also links to the web app): it is
-    Dark too. Change it there and the web app tab follows without a
-    reload. Keyboard: Tab from the top reaches "Skip to content" first.
+    app opens in a full tab at Profile. The sidebar lists six sections
+    (Onboarding, Profile, Profile coach, Preferences, Jobs, Review) and,
+    below them, a **Classic profile page** link that opens `profile.html`.
+    Click a few: the heading, the highlighted nav item and the tab title
+    follow, and Back/Forward move between them. Jobs and Review say which
+    plan task builds them. Type `#/nope` or `#/inbox` in the address bar:
+    "Page not found". Switch the theme to Dark, then open the classic
+    profile page (its header also links to the web app): it is Dark too.
+    Change it there and the web app tab follows without a reload.
+    Keyboard: Tab from the top reaches "Skip to content" first.
 30. **Profile import (P2.2)** — with resumes in two or more classic slots,
     reload the extension. In DevTools for the service worker → Application
     → IndexedDB → `autojobmatch-data`: `resumes` has one `legacy-slot-N`
