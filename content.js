@@ -3241,7 +3241,7 @@
     personal: 'Personal question: answer it yourself.',
     consent: 'Read this and tick it yourself.',
   };
-  const SOURCE_TEXT = { profile: 'Profile', preferences: 'Preferences', qa: 'Your Q&A', ai: 'AI suggestion' };
+  const SOURCE_TEXT = { profile: 'Profile', preferences: 'Preferences', qa: 'Your Q&A', ai: 'AI, checked against your confirmed facts' };
 
   /** The legacy autofill prompt's field types. */
   function promptFieldType(kind) {
@@ -3303,13 +3303,17 @@
         .filter((r) => r.status === 'unresolved')
         .map((r) => byId.get(r.id))
         .filter(Boolean)
-        .map((f) => ({ question_id: f.id, question_text: f.label, field_type: promptFieldType(f.kind), required: f.required, available_options: f.options }));
+        .map((f) => ({ question_id: f.id, question_text: f.label, field_type: promptFieldType(f.kind), required: f.required, available_options: f.options, max_length: f.maxLength }));
+      // The job analyzed on this tab, if any, as context for open questions.
+      const jobContext = currentAnalysis
+        ? { title: String(currentAnalysis.title || '').slice(0, 300), company: String(currentAnalysis.company || '').slice(0, 300), requirements: [...(currentAnalysis.matchingSkills || []), ...(currentAnalysis.missingSkills || [])].map((s) => String(s).slice(0, 200)).slice(0, 60) }
+        : null;
       let aiAnswers = [];
       let aiError = null;
       if (forModel.length > 0) {
         setStatus(`${plan.counts.filled} from your profile. Asking AI about ${forModel.length} more...`, 'info');
         try {
-          const response = await sendMessage({ type: 'GENERATE_AUTOFILL', formFields: forModel });
+          const response = await sendMessage({ type: 'GENERATE_AUTOFILL', formFields: forModel, job: jobContext });
           aiAnswers = Array.isArray(response) ? response : (response && response.answers) || [];
         } catch (err) {
           aiError = err.message;
@@ -3357,8 +3361,9 @@
         source = r.source;
         if (r.confidence < 0.8) note = `${Math.round(r.confidence * 100)}% sure this is the right answer`;
       } else if (r.status === 'unresolved') {
-        value = aiValue(field, aiById.get(r.id));
-        source = value === null ? null : 'ai';
+        const ans = aiById.get(r.id);
+        value = aiValue(field, ans);
+        source = value === null ? null : (ans && ans.source === 'profile' ? 'profile' : 'ai');
       } else {
         note = NEEDS_TEXT[r.reason] || 'Answer this yourself.';
       }

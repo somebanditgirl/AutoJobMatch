@@ -201,15 +201,48 @@ export function createJobServices(ai: ScoringAi): { discovery: DiscoveryService;
 // Form values from the user's own data. background.js supplies the legacy
 // active slot (contact fallback) and the Q&A bank.
 import { fillService, type FillService } from './fill/fillService';
-import { isSensitiveField } from '../core/fill/dictionary';
 
 export function createFillService(legacy: { legacyProfile: () => Promise<unknown>; qa: () => Promise<unknown> }): FillService {
   const prefs = createPreferencesService();
   return fillService({ profile: profileStore(dataDb()), preferences: () => prefs.getPreferences(), legacyProfile: legacy.legacyProfile, qa: legacy.qa, now: () => Date.now() });
 }
 
-/** Hard Rule 3: true when a question (label and field name) looks sensitive. Such questions never go to a model. */
-export function isSensitiveQuestion(label: unknown, name: unknown): boolean {
-  const s = (v: unknown) => (typeof v === 'string' ? v : '');
-  return isSensitiveField({ label: s(label), hints: { name: s(name), id: '', autocomplete: '', automationId: '', placeholder: '', accept: '' } });
+
+// ── Tailoring and screening answers (P5.1, P5.2) ──────────────────────────
+// Built only from confirmed claims; every generated line is verified.
+// background.js supplies the model calls (its askAI) and whether a key is set.
+import { tailorService, type TailorAi, type TailorService } from './tailor/tailorService';
+import { answerService, type AnswerAi, type AnswerService } from './tailor/answerService';
+import { artifactStore } from '../storage/artifactStore';
+import { COACH_RECORDS, COACH_SETTINGS_KEY } from './profile/coachService';
+import { kvRecord } from '../storage/repos/kv';
+import { KV_STORE } from '../storage/dataDb';
+import { DEFAULT_PROMISCUITY } from '../core/profile/inference';
+import type { Contact } from '../core/profile/claims';
+
+export { TailorError } from './tailor/tailorService';
+
+async function defaultContact(): Promise<Contact> {
+  const resumes = await profileStore(dataDb()).resumes.list();
+  const main = resumes.find((r) => r.isDefault) ?? resumes[0];
+  return main?.contact ?? { name: '', email: '', phone: '', location: '', linkedin: '', website: '' };
+}
+
+export function createTailorServices(ai: TailorAi & AnswerAi): { tailor: TailorService; answers: AnswerService } {
+  const profile = profileStore(dataDb());
+  const jobs = jobStore(dataDb());
+  const coachSettings = kvRecord(dataDb(), KV_STORE, COACH_SETTINGS_KEY, COACH_RECORDS.settings);
+  const tailor = tailorService({
+    job: (id) => jobs.jobs.get(id),
+    extraction: async (id) => (await jobs.extractions.get(id))?.extraction ?? null,
+    claims: () => profile.claims.list(),
+    contact: defaultContact,
+    promiscuity: async () => (await coachSettings.get())?.promiscuity ?? DEFAULT_PROMISCUITY,
+    artifacts: artifactStore(dataDb()),
+    ai,
+    now: () => Date.now(),
+    log,
+  });
+  const answers = answerService({ claims: () => profile.claims.list(), contact: defaultContact, ai, now: () => Date.now() });
+  return { tailor, answers };
 }

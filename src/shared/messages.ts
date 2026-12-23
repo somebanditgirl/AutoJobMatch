@@ -173,6 +173,10 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('JOB_SOURCE_SET_ENABLED'), id: z.string().min(1).max(200), enabled: z.boolean() }),
   z.object({ type: z.literal('JOB_SOURCE_REMOVE'), id: z.string().min(1).max(200) }),
 
+  // ── Tailoring (P5.1): pages only ───────────────────────────────────────
+  z.object({ type: z.literal('TAILOR_RESUME'), jobId: z.string().min(1).max(600) }),
+  z.object({ type: z.literal('TAILOR_GET'), jobId: z.string().min(1).max(600) }),
+
   // ── Job analysis and tracking ──────────────────────────────────────────
   z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),
   z.object({ type: z.literal('H1B_LOOKUP'), company: short }),
@@ -184,7 +188,27 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('DELETE_APPLIED_JOB'), jobId: short }),
 
   // ── Autofill ───────────────────────────────────────────────────────────
-  z.object({ type: z.literal('GENERATE_AUTOFILL'), formFields: z.array(blob).max(LIST_MAX) }),
+  // Open questions the fill plan couldn't answer (P5.2). Page text: capped, and the worker drops sensitive ones.
+  z.object({
+    type: z.literal('GENERATE_AUTOFILL'),
+    formFields: z
+      .array(
+        z.object({
+          question_id: z.string().min(1).max(200),
+          question_text: z.string().max(1_000).default(''),
+          field_type: z.enum(['text', 'textarea', 'dropdown', 'radio', 'checkbox']).default('text'),
+          required: z.boolean().default(false),
+          available_options: z.array(z.string().max(300)).max(300).default([]),
+          max_length: z.number().int().min(1).max(100_000).nullable().default(null),
+        }),
+      )
+      .max(MAX_FIELDS),
+    /** The job the panel analyzed on this tab, if any: page data, used as untrusted context. */
+    job: z
+      .object({ title: z.string().max(300).default(''), company: z.string().max(300).default(''), requirements: z.array(z.string().max(200)).max(60).default([]) })
+      .nullable()
+      .default(null),
+  }),
   // The fill plan (P4.2): the fields a content script found; values come back for those only.
   z.object({ type: z.literal('FILL_PLAN'), fields: z.array(fieldDescriptorSchema).max(MAX_FIELDS) }),
   z.object({ type: z.literal('AUTOFILL_IN_FRAMES') }),

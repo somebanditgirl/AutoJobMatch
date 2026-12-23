@@ -212,7 +212,7 @@ describe('data database v7', () => {
     const v6 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 6 });
     await promisify(v6.transaction(JOBS_STORE, 'readwrite').objectStore(JOBS_STORE).put({ schemaVersion: 1, value: { id: 'j', sourceId: 's', firstSeenAt: 1 } }, 'j'));
     v6.close();
-    const v7 = await openDatabase(idb, DATA_DB_SPEC);
+    const v7 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 7 });
     expect(v7.version).toBe(7);
     expect([...v7.objectStoreNames]).toContain(JOB_EXTRACTIONS_STORE);
     expect(await promisify(v7.transaction(JOBS_STORE).objectStore(JOBS_STORE).count())).toBe(1);

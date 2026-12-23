@@ -70,7 +70,12 @@ Click **AutoFill Application** and the extension scans every field on the page, 
 - **Sensitive questions** — work authorization, sponsorship, salary, relocation, criminal history, and EEO/demographic questions — only from **Preferences → Sensitive answers**. Demographic questions default to "Decline to self-identify". If you haven't answered one, or the form doesn't offer your answer, the field is left for you. These questions never go to the AI, and the Q&A bank is not used for them.
 - **Your Q&A answers** for other questions you've answered before.
 
-Only the remaining ordinary questions go to your AI provider. Uploads, consent checkboxes and signatures are always left for you.
+For the questions left over:
+
+- **Factual questions are computed, not generated.** "How many years of experience do you have with Python?" is worked out from the dates of your confirmed roles that mention Python; "Do you have experience with Kafka?" or "Do you have a bachelor's degree?" gets a Yes only when a confirmed fact says so. A missing fact is never answered "No": the question is left for you.
+- **Open questions go to your AI provider with your confirmed facts only**: no contact details, no Q&A bank, no sensitive answers, and nothing you haven't confirmed. Each answer must cite the facts it uses, and is checked before you see it: every number, technology, employer, degree or certification it mentions has to appear in those facts, it has to fit the form's options and length limit, and it can't use stock phrases like "thrilled to apply". An answer that fails is not shown; the question is left for you.
+
+Uploads, consent checkboxes and signatures are always left for you.
 
 On **Greenhouse, Lever and Ashby** forms (including Greenhouse and Ashby forms embedded on a company's site), AutoFill reads only the application form, not search boxes elsewhere on the page, and skips widgets it shouldn't guess, such as Greenhouse's phone-country picker. On every form, after **Apply Selected** it shows any errors the form reports (a field marked invalid, an error message) so you can fix them.
 

@@ -7,6 +7,8 @@ import type { LlmTask } from './types';
 import { deepenReplySchema, DEEPEN_PROMPT_VERSION } from '../interview/deepen';
 import { inferSkillsReplySchema, INFER_SKILLS_PROMPT_VERSION } from './prompts/inferSkills';
 import { jobExtractionSchema, EXTRACT_JOB_PROMPT_VERSION } from '../jobs/extraction';
+import { tailorReplySchema, TAILOR_RESUME_PROMPT_VERSION } from '../tailor/resume';
+import { screeningReplySchema, SCREENING_PROMPT_VERSION } from '../answers/screening';
 
 const text = z.string().nullable().default('');
 const list = z.array(z.string()).max(300).default([]);
@@ -35,12 +37,6 @@ export const analysisSchema = z.object({
   job: jobExtractionSchema,
   recommendations: list,
   insights: z.object({ strengths: text, gaps: text, keywords: list }),
-});
-
-export const autofillSchema = z.object({
-  answers: z
-    .array(z.object({ question_id: z.string().min(1), selected_option: text, generated_text: text }))
-    .max(500),
 });
 
 export const coverLetterSchema = z.object({ coverLetter: z.string().trim().min(1).max(6_000) });
@@ -74,7 +70,9 @@ export const TASKS = {
   parseResume: task({ id: 'parse_resume', promptVersion: 2, tier: 'fast', schema: resumeSchema, maxTokens: 8_192, temperature: 0.1 }),
   analyzeJob: task({ id: 'analyze_job', promptVersion: 2, tier: 'fast', schema: analysisSchema, maxTokens: 4_096, temperature: 0 }),
   extractJob: task({ id: 'extract_job', promptVersion: EXTRACT_JOB_PROMPT_VERSION, tier: 'fast', schema: jobExtractionSchema, maxTokens: 2_048, temperature: 0 }),
-  autofill: task({ id: 'autofill', promptVersion: 1, tier: 'fast', schema: autofillSchema, maxTokens: 4_096, temperature: 0 }),
+  // AutoFill's open questions (P5.2): confirmed claims only, verified; replaces the v1 `autofill` task.
+  screeningAnswers: task({ id: 'screening_answers', promptVersion: SCREENING_PROMPT_VERSION, tier: 'reasoning', schema: screeningReplySchema, maxTokens: 4_096, temperature: 0.2 }),
+  tailorResume: task({ id: 'tailor_resume', promptVersion: TAILOR_RESUME_PROMPT_VERSION, tier: 'reasoning', schema: tailorReplySchema, maxTokens: 6_000, temperature: 0.2 }),
   coverLetter: task({ id: 'cover_letter', promptVersion: 1, tier: 'reasoning', schema: coverLetterSchema, maxTokens: 1_500, temperature: 0.4 }),
   rewriteBullets: task({ id: 'rewrite_bullets', promptVersion: 1, tier: 'reasoning', schema: bulletRewriteSchema, maxTokens: 4_096, temperature: 0.2 }),
   rewriteBullet: task({ id: 'rewrite_bullet', promptVersion: 1, tier: 'reasoning', schema: bulletSchema, maxTokens: 512, temperature: 0.4 }),

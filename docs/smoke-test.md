@@ -35,7 +35,10 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
    With the service worker console open, no sensitive question appears in
    the AutoFill AI request. Apply: fields fill, including React-Select
    dropdowns. No answer text (gender / salary / etc.) leaks into DevTools
-   console.
+   console. Open questions answered by AI are tagged "AI, checked against
+   your confirmed facts"; a "How many years of experience with X?" question
+   is tagged "Profile" and matches the dates of your confirmed roles that
+   mention X. In AI Settings → usage, the call shows as "AutoFill answers".
 10. **Mark Applied** — click. Open Profile → Applied tab. Job appears.
 11. **SPA navigation** — on LinkedIn, click another job posting in the list.
     Panel resets. New job's title/company/location render. Click Analyze.

@@ -512,7 +512,7 @@
       <div class="step-body">
         <h3><span class="step-icon">⚡</span> AutoFill the application form</h3>
         <p>When you're on the actual application form (sometimes a separate page or an embedded iframe), click <strong>AutoFill Application</strong> in the panel.</p>
-        <p>The extension scans every field — including fields inside iframes — fills what it can directly from your profile, your sensitive answers and your Q&amp;A answers, then uses AI for the remaining ordinary fields. Sensitive questions never go to the AI.</p>
+        <p>The extension scans every field — including fields inside iframes — fills what it can directly from your profile, your sensitive answers and your Q&amp;A answers, then uses AI for the remaining ordinary fields, with only the facts you confirmed. Every AI answer is checked against those facts before you see it. Sensitive questions never go to the AI.</p>
         <div class="step-warn">⚠️ Always review every autofilled field before submitting. A warning reminder appears in the panel after each autofill. AI answers may not always be correct.</div>
       </div>
     </div>
@@ -654,7 +654,7 @@
     <ul>
       <li><strong>Analyze Job</strong> — sends the job description and relevant resume sections. The AI lists what the posting asks for and gives advice; the match score is then worked out on your device from your profile and preferences.</li>
       <li><strong>Reading job postings</strong> (web app, Jobs) — for jobs found on the boards you watch, or saved from the panel, that pass your filters, sends the posting's title, company, location and text to list its requirements, seniority, industry, benefits and visa sponsorship. Nothing about you is sent. Up to 30 postings are read per check, within your daily AI budget; jobs your filters remove are never sent. Scores are then worked out on your device. Without an AI provider, nothing is sent and scores leave out skills.</li>
-      <li><strong>AutoFill Application</strong> — sends the labels of the form fields it couldn't fill from your own data, with your resume profile and your non-sensitive Q&amp;A answers, to generate answers. Sensitive questions (work authorization, sponsorship, salary, relocation, criminal history, demographics) and your answers to them are never sent.</li>
+      <li><strong>AutoFill Application</strong> — sends the open questions it couldn't fill or compute from your own data, with the facts you confirmed on your Profile (roles, achievements, education, credentials, skills) and the job's title, company and requirements, to generate answers. Your contact details, your Q&amp;A bank, unconfirmed facts, and sensitive questions (work authorization, sponsorship, salary, relocation, criminal history, demographics) with your answers to them are never sent.</li>
       <li><strong>Generate Cover Letter</strong> — sends the job description and your resume profile to generate a tailored cover letter.</li>
       <li><strong>Improve Resume Bullets</strong> — sends individual resume bullet points, the job description, and your skill inclusion/exclusion preferences so the AI respects which skills to reference or avoid.</li>
       <li><strong>Generate Tailored Resume</strong> — uses locally stored bullet improvements to edit your DOCX file. No additional AI call is made at download time.</li>
