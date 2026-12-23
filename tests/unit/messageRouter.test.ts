@@ -139,6 +139,17 @@ describe('admitMessage', () => {
     expect(admit({ type: 'GET_QA_LIST' }, content)).toMatchObject({ ok: false, reason: 'forbidden' });
   });
 
+  it('keeps tailoring page-only and validates the open questions a content script sends', () => {
+    expect(admit({ type: 'TAILOR_RESUME', jobId: 'lever:acme:1' }, content)).toMatchObject({ ok: false, reason: 'forbidden' });
+    expect(admit({ type: 'TAILOR_GET', jobId: 'lever:acme:1' }, page).ok).toBe(true);
+    const q = { question_id: 'q1', question_text: 'Why us?', field_type: 'textarea' };
+    const r = admit({ type: 'GENERATE_AUTOFILL', formFields: [q] }, content);
+    expect(r.ok && r.message).toMatchObject({ formFields: [{ ...q, required: false, available_options: [], max_length: null }], job: null });
+    expect(admit({ type: 'GENERATE_AUTOFILL', formFields: [{ ...q, field_type: 'script' }] }, content).ok).toBe(false);
+    expect(admit({ type: 'GENERATE_AUTOFILL', formFields: [{ ...q, question_text: 'x'.repeat(1_001) }] }, content).ok).toBe(false);
+    expect(admit({ type: 'GENERATE_AUTOFILL', formFields: [], job: { title: 'T', requirements: Array(61).fill('x') } }, content).ok).toBe(false);
+  });
+
   it('rejects unknown types without echoing them', () => {
     const r = admit({ type: 'DROP_TABLES' }, page);
     expect(r).toEqual({ ok: false, reason: 'invalid_message', type: null });

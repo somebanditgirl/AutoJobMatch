@@ -51,7 +51,6 @@ import { jsPDF } from './libs/jspdf.es.min.js';
 import {
   PROVIDERS,        // Array of supported provider descriptors (id, name, models, …)
   buildJobAnalysisPrompt,   // Builds the prompt that scores/analyses a JD against the user's profile
-  buildAutofillPrompt,      // Builds the prompt that maps form fields to profile data
   buildCoverLetterPrompt,   // Builds the prompt that writes a tailored cover letter
   buildBulletRewritePrompt, // Builds the prompt that rewrites resume bullets to target a specific JD
   buildSingleBulletRewritePrompt, // Builds the prompt to regenerate a single bullet
@@ -132,7 +131,8 @@ import {
   TASKS,
   nullsToEmpty,
   createFillService,
-  isSensitiveQuestion,
+  createTailorServices,
+  TailorError,
 } from './src/background/legacyBridge';
 
 
@@ -190,6 +190,15 @@ async function askAI(task, messages, settings, job) {
   if (!config) throw new Error(`Unknown provider: ${s.provider}`);
   const result = await runLlm({ task, messages, settings: s, config, job });
   return result.data;
+}
+
+/** askAI, keeping the provider, model, prompt version and cost (artifacts record them, AGENTS §5.4). */
+async function askAIFull(task, messages, job) {
+  const s = await getSettings();
+  if (!hasAICredentials(s)) throw new Error('No API key configured. Go to Profile → AI Settings.');
+  const config = PROVIDERS[s.provider];
+  if (!config) throw new Error(`Unknown provider: ${s.provider}`);
+  return runLlm({ task, messages, settings: s, config, job });
 }
 
 // A saved model the API has retired would 404 on every call. Swap in the
@@ -351,6 +360,16 @@ const { discovery, scoring } = createJobServices({
 /** The fill plan (P4.2): form values from the user's own data, no model. */
 const fill = createFillService({ legacyProfile: () => getProfile(), qa: () => getQAList() });
 
+/** Tailored resumes and AutoFill's open questions (P5.1, P5.2): confirmed claims only, verified. */
+const { tailor, answers } = createTailorServices({
+  available: async () => hasAICredentials(await getSettings()),
+  tailor: async (messages, jobId) => {
+    const r = await askAIFull(TASKS.tailorResume, messages, jobId);
+    return { data: r.data, promptVersion: r.promptVersion, provider: r.provider, model: r.model, usd: r.usd };
+  },
+  answer: (messages, job) => askAI(TASKS.screeningAnswers, messages, undefined, job),
+});
+
 /** Reads newly found postings for scoring, without holding up the reply. */
 function readSoon() {
   discovery.readNow().catch((e) => log.warn('reading postings failed', { error: e }));
@@ -510,23 +529,28 @@ async function handleAnalyzeJob(jobDescription, jobTitle, company, job) {
  * @throws {Error} If no API key is configured or no profile has been uploaded.
  * @returns {Promise<Object>} Map of field identifiers to suggested fill values.
  */
-async function handleGenerateAutofill(formFields, job) {
-  const settings = await getSettings();
-  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Profile → AI Settings.');
-
-  const profile = await getProfile();
-  if (!profile) throw new Error('No resume profile found. Upload your resume first.');
-
-  // Hard Rule 3: sensitive questions are never sent to a model, and the
-  // user's answers to them aren't sent as hints. The content script already
-  // leaves them out (FILL_PLAN); this is the worker's own check.
-  const fields = formFields.filter((f) => !isSensitiveQuestion(f.question_text, f.question_id));
-  if (fields.length === 0) return [];
-  const qaList = (await getQAList()).filter((qa) => !isSensitiveQuestion(qa.question, ''));
-  const messages = buildAutofillPrompt(profile, qaList, fields);
-  const { answers } = await askAI(TASKS.autofill, messages, settings, job);
-  const asked = new Set(fields.map((f) => String(f.question_id)));
-  return nullsToEmpty(answers).filter((a) => asked.has(String(a.question_id)));
+/**
+ * AutoFill's open questions (P5.2): the fields the fill plan couldn't answer
+ * from the user's own data. Factual questions are computed from confirmed
+ * claims; the rest go to the model with confirmed claims only, and every
+ * answer is verified. Sensitive questions are dropped by the service (Hard
+ * Rule 3). Replies use the panel's answer shape plus `source`.
+ */
+async function handleGenerateAutofill(formFields, jobContext, jobKey) {
+  const KIND = { dropdown: 'select', radio: 'radio', checkbox: 'checkbox', textarea: 'textarea', text: 'text' };
+  const questions = formFields.map((f) => ({
+    id: f.question_id,
+    text: f.question_text,
+    kind: KIND[f.field_type] || 'text',
+    options: f.available_options,
+    maxLength: f.max_length,
+  }));
+  const result = await answers.answer(questions, jobContext, jobKey);
+  return result.answers.map((a) => {
+    const q = questions.find((x) => x.id === a.id);
+    const choice = q && q.options.length > 0;
+    return { question_id: a.id, selected_option: choice ? a.value : '', generated_text: choice ? '' : a.value, source: a.source };
+  });
 }
 
 /**
@@ -1256,6 +1280,17 @@ const handlers = {
   'JOB_SOURCE_SET_ENABLED': (msg) => discovery.setEnabled(msg.id, msg.enabled),
   'JOB_SOURCE_REMOVE': (msg) => discovery.removeSource(msg.id),
 
+  // ── Tailoring (P5.1): pages only ───────────────────────────────────────
+  'TAILOR_RESUME': async (msg) => {
+    try {
+      return { ok: true, artifact: await tailor.tailor(msg.jobId) };
+    } catch (err) {
+      if (err instanceof TailorError) return { ok: false, error: err.message };
+      throw err;
+    }
+  },
+  'TAILOR_GET': async (msg) => ({ latest: (await tailor.latest(msg.jobId)) ?? null }),
+
   // ── Profile coach (P2.5, P2.6): pages only ─────────────────────────────
   'COACH_GET': async () => {
     await coach.runPeriodic();
@@ -1276,7 +1311,7 @@ const handlers = {
 
   'ANALYZE_JOB': (msg, sender) => handleAnalyzeJob(msg.jobDescription, msg.jobTitle, msg.company, jobKeyOf(sender)),
 
-  'GENERATE_AUTOFILL': (msg, sender) => handleGenerateAutofill(msg.formFields, jobKeyOf(sender)),
+  'GENERATE_AUTOFILL': (msg, sender) => handleGenerateAutofill(msg.formFields, msg.job, jobKeyOf(sender)),
 
   // The fill plan (P4.2): values from the user's own data for the fields a
   // content script found; only the values for those fields go back.

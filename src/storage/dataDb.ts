@@ -41,6 +41,10 @@ export const BY_JOB_SOURCE = 'bySource';
 export const BY_FIRST_SEEN = 'byFirstSeen';
 /** Scoring (P3.4): what the model read out of each job, keyed by job id. */
 export const JOB_EXTRACTIONS_STORE = 'jobExtractions';
+/** Tailoring (P5.1): generated artifacts (tailored resumes, …), every version kept. */
+export const ARTIFACTS_STORE = 'artifacts';
+/** artifacts: by job, to list a job's versions. */
+export const BY_ARTIFACT_JOB = 'byJob';
 
 const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
   // v1 (shipped with the LinkedIn import): the key-value store.
@@ -89,9 +93,12 @@ const DATA_DB_UPGRADES: Record<number, UpgradeStep> = {
   7: (db) => {
     if (!db.objectStoreNames.contains(JOB_EXTRACTIONS_STORE)) db.createObjectStore(JOB_EXTRACTIONS_STORE);
   },
+  8: (db) => {
+    if (!db.objectStoreNames.contains(ARTIFACTS_STORE)) db.createObjectStore(ARTIFACTS_STORE).createIndex(BY_ARTIFACT_JOB, 'value.jobId');
+  },
 };
 
-export const DATA_DB_VERSION = 7;
+export const DATA_DB_VERSION = 8;
 
 export const DATA_DB_SPEC: DatabaseSpec = {
   name: DATA_DB_NAME,
