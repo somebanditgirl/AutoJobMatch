@@ -216,6 +216,8 @@ Pre-fill answers to hundreds of standard application questions so AutoFill can c
 
 **Suggest answers from my data** fills empty answers from your resumes (and your LinkedIn import, if you turn that on). Contact details, links, your current title and employer, education and certifications are matched by rules; open-ended questions go to your AI provider. Every suggestion shows where it came from and stays a suggestion until you accept it, one by one or with **Accept all suggestions**. AutoFill ignores suggestions you haven't accepted.
 
+**Learning from your applications.** When you submit an application you filled in yourself, or click **Mark applied** in the panel, the answers you typed on that page become Q&A suggestions ("You answered this way in your application on jobs.lever.co"). A question already in your list gets the suggestion next to your saved answer, so you can keep it or **Use this instead**; a new question is added under **Learned**. Answers the tool filled and you left unchanged, uploads, checkboxes (consent boxes should be read each time), contact details and sensitive questions are never learned. Learned answers stay on your device. Turn it off with **Learn from applications I fill in myself** on the Q&A tab.
+
 Work authorization, sponsorship, salary, EEO and demographic, disability, veteran, criminal-history and relocation questions are never suggested and never sent to the AI. Only you answer those.
 
 ---

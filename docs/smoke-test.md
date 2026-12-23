@@ -261,6 +261,18 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     form with a required sponsorship question shows "⛔ Needs you" naming
     it. Nothing on the page (CAPTCHA, sign-in) is clicked or changed by
     the probes.
+38. **Learning from applications** — on a Greenhouse or Lever application
+    test page (or any form where the panel is open), type an answer to an
+    open question (e.g. "How did you hear about us?"), a salary and a
+    consent checkbox, then click **Mark applied** (don't submit a real
+    application). Open Q&A: the open question shows "You answered this way
+    in your application on …" under a new **Learned** entry; salary and the
+    checkbox are not there. AutoFill doesn't use it until you accept and
+    save. Change an answer AutoFill filled from Q&A and click Mark applied
+    again: the existing entry offers **Use this instead**. With the Q&A tab
+    open in another tab and no unsaved edits, switch back: the suggestion
+    shows without reloading. Untick **Learn from applications I fill in
+    myself** and repeat: nothing is added.
 
 ## Per-site sanity checks (do at least one of each per batch)
 
