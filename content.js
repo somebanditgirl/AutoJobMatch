@@ -3184,6 +3184,9 @@
     if (!currentAnalysis) return;
     const btn = shadowRoot.getElementById('jmMarkApplied');
     btn.disabled = true;
+    // Answers the user typed into this page's form become Q&A suggestions
+    // (src/content/fill/learn.ts). Also happens on submit; sends only what's new.
+    try { globalThis.__ajmFill?.learn(); } catch (_) { /* learning is best effort */ }
     try {
       await sendMessage({
         type: 'MARK_APPLIED',

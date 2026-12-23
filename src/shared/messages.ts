@@ -87,6 +87,12 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('GET_RAW_RESUME') }),
   z.object({ type: z.literal('GET_QA_LIST') }),
   z.object({ type: z.literal('SAVE_QA_LIST'), qaList: z.array(blob).max(200) }),
+  // Content scripts: answers the user typed into an application form, to
+  // become Q&A suggestions (src/background/qa/learnService.ts).
+  z.object({
+    type: z.literal('QA_LEARN'),
+    fields: z.array(z.object({ field: fieldDescriptorSchema, value: z.string().max(4_000) })).min(1).max(100),
+  }),
   z.object({ type: z.literal('IMPORT_LINKEDIN_PROFILE') }),
   z.object({ type: z.literal('GET_LINKEDIN_PROFILE') }),
   z.object({ type: z.literal('DELETE_LINKEDIN_PROFILE') }),
@@ -308,6 +314,7 @@ export const CONTENT_SCRIPT_ALLOWED: ReadonlySet<MessageType> = new Set<MessageT
   'INCREMENT_RESUME_COUNTER',
   'MARK_APPLIED',
   'OPEN_PROFILE_TAB',
+  'QA_LEARN',
   'REWRITE_BULLETS',
   'REWRITE_SINGLE_BULLET',
   'SAVE_JOB',

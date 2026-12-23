@@ -469,6 +469,9 @@
     .qa-cat-demographics { background: #fef9c3; color: #854d0e; }
     .qa-cat-general { background: #e2e8f0; color: #475569; }
     .qa-cat-custom { background: #f1f5f9; color: #64748b; }
+    .qa-cat-learned { background: #ede9fe; color: #6d28d9; }
+    .qa-learn-toggle { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: normal; margin: 0 0 16px; }
+    .qa-learn-toggle input { margin-top: 3px; }
 
     .badge-free {
       display: inline-block;
@@ -811,6 +814,14 @@
           </p>
           <div class="qa-suggest-status" id="qaSuggestStatus" aria-live="polite"></div>
         </div>
+        <label class="qa-learn-toggle">
+          <input type="checkbox" id="qaLearnToggle" checked>
+          <span>
+            Learn from applications I fill in myself. When you submit an application (or click Mark applied),
+            the answers you typed are added here as suggestions to accept or dismiss. They stay on this device.
+            Uploads, checkboxes, contact details and sensitive questions are never learned.
+          </span>
+        </label>
         <div id="qaCategoryFilter" style="display:none;margin-bottom:16px;">
           <label style="margin-bottom:6px;">Filter by category:</label>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -824,6 +835,7 @@
             <button class="btn btn-sm qa-filter-btn" data-cat="referral">Referral & Links</button>
             <button class="btn btn-sm qa-filter-btn" data-cat="demographics">Demographics / EEO</button>
             <button class="btn btn-sm qa-filter-btn" data-cat="general">General</button>
+            <button class="btn btn-sm qa-filter-btn" data-cat="learned">Learned</button>
             <button class="btn btn-sm qa-filter-btn" data-cat="custom">Custom</button>
           </div>
         </div>

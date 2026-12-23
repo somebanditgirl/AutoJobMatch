@@ -817,6 +817,7 @@ function renderQA() {
     'referral':     'Referral',
     'demographics': 'Demographics',
     'general':      'General',
+    'learned':      'Learned',
     'custom':       'Custom'
   };
 
@@ -875,9 +876,13 @@ function renderQA() {
       );
     }
 
-    // A pending suggestion (from "Suggest answers") shows under the field until
-    // the user accepts or dismisses it. It's dropped once they type an answer.
-    if (qa.suggestion && String(qa.answer || '').trim()) delete qa.suggestion;
+    // A pending suggestion shows under the field until the user accepts or
+    // dismisses it. One from "Suggest answers" is dropped once they type an
+    // answer; one learned from an application stays (it may differ from the
+    // saved answer) unless it says the same thing.
+    const answerText = String(qa.answer || '').trim();
+    if (qa.suggestion && answerText && (qa.suggestion.method !== 'learned'
+      || answerText.toLowerCase() === String(qa.suggestion.value || '').trim().toLowerCase())) delete qa.suggestion;
     if (qa.suggestion) div.appendChild(suggestionRow(i, qa.suggestion));
 
     // Remove: splice from qaList and re-render (all indices above i shift down by 1)
@@ -920,8 +925,11 @@ function renderQA() {
 function suggestionRow(i, s) {
   const label = s.method === 'ai'
     ? (s.source && s.source !== 'AI' ? `AI suggestion from ${s.source}:` : 'AI suggestion:')
-    : `From ${s.source}:`;
-  const accept = h('button', { className: 'btn btn-primary btn-sm' }, 'Accept');
+    : s.method === 'learned'
+      ? `You answered this way in ${s.source}:`
+      : `From ${s.source}:`;
+  const replacing = String(qaList[i].answer || '').trim() !== '';
+  const accept = h('button', { className: 'btn btn-primary btn-sm' }, replacing ? 'Use this instead' : 'Accept');
   const dismiss = h('button', { className: 'btn btn-secondary btn-sm' }, 'Dismiss');
   accept.addEventListener('click', () => {
     qaList[i].answer = s.value;
@@ -939,11 +947,19 @@ function suggestionRow(i, s) {
     accept, dismiss);
 }
 
+/**
+ * True when "Accept all" may take this entry's suggestion: one that would
+ * replace an answer the user already saved is decided one at a time.
+ */
+function acceptAllTakes(qa) {
+  return !!qa.suggestion && !String(qa.answer || '').trim();
+}
+
 /** Shows "Accept all suggestions (N)" while any suggestion is pending. */
 function updateAcceptAllButton() {
   const btn = document.getElementById('acceptAllQABtn');
   if (!btn) return;
-  const n = qaList.filter(qa => qa.suggestion).length;
+  const n = qaList.filter(acceptAllTakes).length;
   btn.hidden = n === 0;
   btn.textContent = `Accept all suggestions (${n})`;
 }
@@ -1002,7 +1018,7 @@ document.getElementById('suggestQABtn').addEventListener('click', async () => {
 document.getElementById('acceptAllQABtn').addEventListener('click', () => {
   let n = 0;
   qaList.forEach(qa => {
-    if (!qa.suggestion) return;
+    if (!acceptAllTakes(qa)) return;
     qa.answer = qa.suggestion.value;
     delete qa.suggestion;
     n++;
@@ -1010,6 +1026,38 @@ document.getElementById('acceptAllQABtn').addEventListener('click', () => {
   renderQA();
   showToast(`Accepted ${n} suggestion${n === 1 ? '' : 's'}. Click "Save Q&A Answers" to keep them.`);
 });
+
+// ─── Learning from applications ───────────────────────────────────────────────
+// Answers the user types into application forms arrive as learned suggestions
+// (src/core/qa/learn.ts) while this page may be open. When the user comes back
+// to the tab with no unsaved Q&A edits, reload the list so they show up, and
+// so a later save doesn't overwrite them.
+
+/** The Q&A list as last loaded or saved; differs from qaList while there are unsaved edits. */
+let qaSavedJson = '[]';
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || JSON.stringify(qaList) !== qaSavedJson) return;
+  try {
+    const fresh = await sendMessage({ type: 'GET_QA_LIST' });
+    if (!Array.isArray(fresh) || JSON.stringify(qaList) !== qaSavedJson) return;
+    qaList = fresh;
+    renderQA();
+    qaSavedJson = JSON.stringify(qaList);
+  } catch (_) { /* keep what's shown */ }
+});
+
+// A feature toggle in chrome.storage.local (not personal data). The worker
+// reads it too and ignores learned fields while it's off.
+const QA_LEARN_KEY = 'qaLearnEnabled';
+const qaLearnToggle = document.getElementById('qaLearnToggle');
+if (qaLearnToggle) {
+  chrome.storage.local.get(QA_LEARN_KEY).then((r) => { qaLearnToggle.checked = r[QA_LEARN_KEY] !== false; });
+  qaLearnToggle.addEventListener('change', () => {
+    chrome.storage.local.set({ [QA_LEARN_KEY]: qaLearnToggle.checked });
+    showToast(qaLearnToggle.checked ? 'Learning from your applications is on.' : 'Learning from your applications is off.');
+  });
+}
 
 // ─── DEFAULT_QA_QUESTIONS categories ─────────────────────────────────────────
 // The US states list is used by the 'State / Province' dropdown option set.
@@ -1278,6 +1326,7 @@ document.getElementById('addQABtn').addEventListener('click', () => {
 document.getElementById('saveQABtn').addEventListener('click', async () => {
   try {
     await sendMessage({ type: 'SAVE_QA_LIST', qaList });
+    qaSavedJson = JSON.stringify(qaList);
     showToast('Q&A answers saved!');
   } catch (err) {
     showToast('Error: ' + err.message);
@@ -1897,6 +1946,8 @@ async function init() {
       // Run migration before displaying — fixes any stale type/options from old saves
       qaList = migrateQAList(qa);
       renderQA();
+      // After rendering, which tidies stale suggestions in place.
+      qaSavedJson = JSON.stringify(qaList);
     }
 
     if (settings) {

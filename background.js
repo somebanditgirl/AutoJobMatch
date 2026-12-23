@@ -83,6 +83,7 @@ import { populateCoverLetterPdf } from './lib/coverLetterPdf.mjs';
 import { normalizeAnthropicModel } from './src/core/llm/anthropicModels';
 import { normalizeGeminiModel } from './src/core/llm/geminiModels';
 import { suggestQaAnswers } from './src/core/qa/suggest';
+import { learnFromForm, QA_LEARN_KEY } from './src/background/qa/learnService';
 import { buildResumeParsePrompt } from './src/core/llm/prompts/parseResume';
 import { chromeImportDeps, importLinkedInProfile } from './src/background/linkedin/importProfile';
 import {
@@ -1411,6 +1412,15 @@ const handlers = {
 
   // Extension pages only: suggest Q&A answers from the user's resumes.
   'SUGGEST_QA_ANSWERS': (msg) => handleSuggestQaAnswers(msg.questions),
+
+  // Content scripts: answers the user typed into an application form become
+  // Q&A suggestions (never answers) unless learning is off. The source label
+  // comes from sender.url, which Chrome fills in.
+  'QA_LEARN': async (msg, sender) => learnFromForm({
+    enabled: async () => (await chrome.storage.local.get(QA_LEARN_KEY))[QA_LEARN_KEY] !== false,
+    update: async (fn) => (await store()).qaList.update(fn),
+    now: () => Date.now(),
+  }, msg.fields, sender && sender.url),
 
   // ── LinkedIn profile import (extension pages only) ─────────────────────
   'IMPORT_LINKEDIN_PROFILE': () => handleImportLinkedIn(),
