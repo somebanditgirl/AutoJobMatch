@@ -181,7 +181,21 @@ export const messageSchema = z.discriminatedUnion('type', [
 
   // ── Tailoring (P5.1): pages only ───────────────────────────────────────
   z.object({ type: z.literal('TAILOR_RESUME'), jobId: z.string().min(1).max(600) }),
-  z.object({ type: z.literal('TAILOR_GET'), jobId: z.string().min(1).max(600) }),
+  // Review (P5.3, P5.5): pages only.
+  z.object({ type: z.literal('TAILOR_COVER_LETTER'), jobId: z.string().min(1).max(600) }),
+  z.object({ type: z.literal('REVIEW_LIST') }),
+  z.object({ type: z.literal('REVIEW_GET'), jobId: z.string().min(1).max(600) }),
+  z.object({ type: z.literal('REVIEW_SET_SKILLS'), jobId: z.string().min(1).max(600), approvedSkillIds: z.array(recordId).max(60) }),
+  z.object({ type: z.literal('REVIEW_MARK_APPLIED'), jobId: z.string().min(1).max(600) }),
+  z.object({ type: z.literal('REVIEW_OPEN_AND_FILL'), jobId: z.string().min(1).max(600) }),
+  z.object({
+    type: z.literal('TAILOR_BUILD_FILE'),
+    jobId: z.string().min(1).max(600),
+    kind: z.enum(['resume', 'cover_letter']),
+    format: z.enum(['docx', 'pdf']),
+    /** The date line for a cover letter, as the page formats it. */
+    today: z.string().max(100).default(''),
+  }),
 
   // ── Job analysis and tracking ──────────────────────────────────────────
   z.object({ type: z.literal('ANALYZE_JOB'), jobDescription: jd, jobTitle: optionalShort, company: optionalShort }),
@@ -189,7 +203,12 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('SAVE_JOB'), jobData: jobRecord }),
   z.object({ type: z.literal('DELETE_JOB'), jobId: short }),
   z.object({ type: z.literal('GET_SAVED_JOBS') }),
-  z.object({ type: z.literal('MARK_APPLIED'), jobData: jobRecord }),
+  z.object({
+    type: z.literal('MARK_APPLIED'),
+    jobData: jobRecord,
+    // The application form's values as the user submitted them (P5.5), from the panel.
+    submitted: z.array(z.object({ label: short, value: z.string().max(4_000) })).max(300).optional(),
+  }),
   z.object({ type: z.literal('GET_APPLIED_JOBS') }),
   z.object({ type: z.literal('DELETE_APPLIED_JOB'), jobId: short }),
 

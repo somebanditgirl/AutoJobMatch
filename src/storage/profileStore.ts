@@ -227,6 +227,23 @@ export function profileStore(db: Database, newId: () => string = () => crypto.ra
           for (const cid of ids) await promisify(cs.delete(cid));
           return ids;
         }),
+      /**
+       * Inferred skills the user ticked in Review and then applied with
+       * (P5.5, AGENTS §7.1): they become confirmed, source review_approval.
+       * Only claims still inferred skills change; resolves with the ids that did.
+       */
+      approveInferred: (ids: readonly string[], now = Date.now()): Promise<string[]> =>
+        db.transaction(CLAIMS_STORE, 'readwrite', async (tx) => {
+          const cs = tx.objectStore(CLAIMS_STORE);
+          const done: string[] = [];
+          for (const cid of ids) {
+            const current = unwrapRecord(PROFILE_RECORDS.claim, await promisify(cs.get(cid)), ctx(CLAIMS_STORE));
+            if (current?.status !== 'inferred' || current.data.kind !== 'skill') continue;
+            await put(cs, PROFILE_RECORDS.claim, { ...current, status: 'confirmed', source: 'review_approval', updatedAt: now }, cid);
+            done.push(cid);
+          }
+          return done;
+        }),
       /** The user confirms, rejects, or sends a claim back to proposed. */
       setStatus: (id: string, status: UserClaimStatus, now = Date.now()): Promise<Claim> =>
         db.transaction(CLAIMS_STORE, 'readwrite', async (tx) => {

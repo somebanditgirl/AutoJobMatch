@@ -4,7 +4,7 @@
 import { CONTENT_CSS, CONTENT_JS } from '../../shared/contentScripts';
 
 /** True if the content scripts are already running in the tab's top frame. */
-async function isInjected(tabId: number): Promise<boolean> {
+export async function isInjected(tabId: number): Promise<boolean> {
   const [probe] = await chrome.scripting.executeScript({
     target: { tabId, frameIds: [0] },
     // Runs in the extension's isolated world, where content.js sets this flag.
@@ -13,7 +13,7 @@ async function isInjected(tabId: number): Promise<boolean> {
   return probe?.result === true;
 }
 
-async function inject(tabId: number): Promise<void> {
+export async function inject(tabId: number): Promise<void> {
   // Frames the extension may access: the top frame and same-origin frames via
   // activeTab, plus any opted-in ATS frames. Others are skipped by Chrome.
   // content.js ignores a second injection, so frames that already have it

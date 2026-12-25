@@ -123,6 +123,7 @@ function tailorSetup(replies: TailorCall['data'][], opts: { available?: boolean;
       const data = replies[Math.min(i++, replies.length - 1)] ?? { summary: null, bullets: [], skillIds: [] };
       return Promise.resolve<TailorCall>({ data, promptVersion: 1, provider: 'anthropic', model: 'test-model', usd: 0.01 });
     }),
+    letter: vi.fn(() => Promise.reject(new Error('not used'))),
   };
   const svc = tailorService({
     job: (id) => Promise.resolve(id === JOB.id ? JOB : undefined),
@@ -187,7 +188,7 @@ describe('data database v8', () => {
     const v7 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 7 });
     await promisify(v7.transaction(JOBS_STORE, 'readwrite').objectStore(JOBS_STORE).put({ schemaVersion: 1, value: { id: 'j', sourceId: 's', firstSeenAt: 1 } }, 'j'));
     v7.close();
-    const v8 = await openDatabase(idb, DATA_DB_SPEC);
+    const v8 = await openDatabase(idb, { ...DATA_DB_SPEC, version: 8 });
     expect(v8.version).toBe(8);
     expect([...v8.objectStoreNames]).toContain(ARTIFACTS_STORE);
     expect(await promisify(v8.transaction(JOBS_STORE).objectStore(JOBS_STORE).count())).toBe(1);

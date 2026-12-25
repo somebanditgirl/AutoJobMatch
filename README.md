@@ -185,6 +185,17 @@ The web app's **Jobs** page.
 
 Jobs that close on their board are marked closed and removed after 30 days. Removing a board removes the jobs only it found.
 
+### Review: Tailored Resumes and Cover Letters
+
+Click **Review** on a job in **Jobs** to open it in the web app's **Review** page.
+
+- **Tailor resume.** Employers, titles, dates and education come straight from the facts you confirmed on your Profile, with one date format throughout. The AI only rewords your bullets for the job, writes an optional summary and orders your skills. Every line lists the facts it rests on (open **Sources** under it) and is checked against them: a number, technology, employer, degree or certification that isn't in those facts fails the line. A failing line gets one rewrite, then it's left out, and the page lists what was left out and why. A role left with no bullets keeps your own confirmed wording. Without an AI provider, the resume uses your confirmed wording as written.
+- **Skill suggestions.** Skills the AI thinks you probably have appear only in the skills section, unticked. Tick the ones you want in the files. When you mark the job applied, the ticked ones become confirmed on your Profile.
+- **Write cover letter.** Two to four paragraphs from your confirmed facts, each checked the same way. A letter with fewer than two paragraphs that pass isn't saved.
+- **Downloads.** DOCX or PDF, one column with standard headings and contact details in the body (no tables, columns or images). Each file's text is read back before you get it, the way an applicant-tracking system would; if your name, contact details, a title, an employer, a date or a bullet doesn't come through in order, that file isn't offered and the page says what failed. For example, a name in letters the PDF's built-in font can't show fails the PDF; the DOCX still works.
+- **Open and fill.** Opens the job's application page and starts AutoFill there. You check the values, attach the files and submit. On LinkedIn, Indeed and sites AutoJobMatch can't run on, it only opens the page.
+- **Mark applied.** Records which resume and cover-letter versions you used. Mark applied in the panel on the application page also records what you entered in the form. Everything stays on your device. Up to 10 versions of each job's resume and letter are kept.
+
 ---
 
 ### Three Resume Slots

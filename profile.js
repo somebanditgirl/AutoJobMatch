@@ -1714,7 +1714,7 @@ const TASK_LABELS = {
   analyze_job: 'Job analysis', autofill: 'AutoFill', match_dropdown: 'Dropdown matching',
   cover_letter: 'Cover letters', rewrite_bullets: 'Bullet rewrites', rewrite_bullet: 'Single bullet rewrites',
   custom_bullet: 'Custom bullets', parse_resume: 'Resume parsing', qa_suggest: 'Q&A suggestions',
-  test_connection: 'Connection tests', screening_answers: 'AutoFill answers', tailor_resume: 'Resume tailoring',
+  test_connection: 'Connection tests', screening_answers: 'AutoFill answers', tailor_resume: 'Resume tailoring', tailor_cover_letter: 'Cover letters (Review)',
   extract_job: 'Posting reads', infer_skills: 'Skill suggestions', deepen_questions: 'Coach questions',
 };
 const usd = (n) => '$' + (n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2));
