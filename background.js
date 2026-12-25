@@ -134,6 +134,8 @@ import {
   createFillService,
   createTailorServices,
   TailorError,
+  ReviewError,
+  openAndFill,
 } from './src/background/legacyBridge';
 
 
@@ -362,14 +364,69 @@ const { discovery, scoring } = createJobServices({
 const fill = createFillService({ legacyProfile: () => getProfile(), qa: () => getQAList() });
 
 /** Tailored resumes and AutoFill's open questions (P5.1, P5.2): confirmed claims only, verified. */
-const { tailor, answers } = createTailorServices({
+// Cover letters and files (P5.3); Review and Mark applied (P5.5).
+const { tailor, answers, review, files } = createTailorServices({
   available: async () => hasAICredentials(await getSettings()),
   tailor: async (messages, jobId) => {
     const r = await askAIFull(TASKS.tailorResume, messages, jobId);
     return { data: r.data, promptVersion: r.promptVersion, provider: r.provider, model: r.model, usd: r.usd };
   },
+  letter: async (messages, jobId) => {
+    const r = await askAIFull(TASKS.tailorCoverLetter, messages, jobId);
+    return { data: r.data, promptVersion: r.promptVersion, provider: r.provider, model: r.model, usd: r.usd };
+  },
   answer: (messages, job) => askAI(TASKS.screeningAnswers, messages, undefined, job),
+}, {
+  zip: async (parts) => {
+    const zip = new JSZip();
+    for (const [path, xml] of Object.entries(parts)) zip.file(path, xml);
+    return zip.generateAsync({ type: 'uint8array' });
+  },
+  readDocx: async (bytes) => {
+    const file = (await JSZip.loadAsync(bytes)).file('word/document.xml');
+    return file ? file.async('string') : null;
+  },
+  // Uncompressed, so the ATS check can read the text back.
+  newPdf: () => new jsPDF({ unit: 'pt', format: 'letter', compress: false }),
+  letterDocxParts: (input) => buildCoverLetterDocxParts(input),
+  populateLetterPdf: (doc, input) => populateCoverLetterPdf(doc, input),
 });
+
+/** REVIEW_LIST: jobs with a tailored resume or an application, newest first. */
+function handleReviewList() {
+  return review.list();
+}
+
+/** Runs a tailoring step, turning its plain-words errors into { ok: false, error }. */
+async function tailorStep(fn) {
+  try {
+    return { ok: true, ...(await fn()) };
+  } catch (err) {
+    if (err instanceof TailorError || err instanceof ReviewError) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
+/**
+ * TAILOR_BUILD_FILE: the resume or cover letter as DOCX or PDF. A file that
+ * fails the ATS re-extraction check is not returned; its problems are.
+ */
+async function handleBuildFile({ jobId, kind, format, today }) {
+  const v = await review.view(jobId);
+  if (!v.resume) return { ok: false, error: 'Tailor the resume first.' };
+  let built;
+  if (kind === 'resume') {
+    built = await files.resume(v.resume, format, new Set(v.application.approvedSkillIds), v.job.company);
+  } else {
+    if (!v.letter) return { ok: false, error: 'Write the cover letter first.' };
+    built = await files.letter(v.letter, v.resume.resume.contact, v.job.company, today, format);
+  }
+  if (!built.check.ok) {
+    log.warn('file failed the ATS check', { kind, format, problems: built.check.problems.length });
+    return { ok: false, error: `This ${format.toUpperCase()} didn't pass the ATS check.`, problems: built.check.problems };
+  }
+  return { ok: true, file: { bytesBase64: uint8ArrayToBase64(built.bytes), mime: built.mime, filename: built.filename } };
+}
 
 /** Reads newly found postings for scoring, without holding up the reply. */
 function readSoon() {
@@ -1282,15 +1339,24 @@ const handlers = {
   'JOB_SOURCE_REMOVE': (msg) => discovery.removeSource(msg.id),
 
   // ── Tailoring (P5.1): pages only ───────────────────────────────────────
-  'TAILOR_RESUME': async (msg) => {
-    try {
-      return { ok: true, artifact: await tailor.tailor(msg.jobId) };
-    } catch (err) {
-      if (err instanceof TailorError) return { ok: false, error: err.message };
-      throw err;
-    }
-  },
-  'TAILOR_GET': async (msg) => ({ latest: (await tailor.latest(msg.jobId)) ?? null }),
+  'TAILOR_RESUME': (msg) => tailorStep(async () => ({ artifact: await tailor.tailor(msg.jobId) })),
+  'TAILOR_COVER_LETTER': (msg) => tailorStep(async () => ({ artifact: await tailor.coverLetter(msg.jobId) })),
+  'TAILOR_BUILD_FILE': (msg) => handleBuildFile(msg),
+  'REVIEW_LIST': () => handleReviewList(),
+  'REVIEW_GET': (msg) => tailorStep(async () => ({ view: await review.view(msg.jobId) })),
+  'REVIEW_SET_SKILLS': (msg) => tailorStep(async () => ({ application: await review.setSkills(msg.jobId, msg.approvedSkillIds) })),
+  // Opens the stored posting's apply page (never a URL from a model or a
+  // page) and starts AutoFill there; the user reviews and submits.
+  'REVIEW_OPEN_AND_FILL': (msg) => tailorStep(async () => {
+    const v = await review.view(msg.jobId);
+    return { open: await openAndFill(v.job.applyUrl || v.job.url) };
+  }),
+  'REVIEW_MARK_APPLIED': (msg) => tailorStep(async () => {
+    const application = await review.markApplied(msg.jobId);
+    // The classic Applied list too, until /records replaces it (P8).
+    await handleMarkApplied({ title: application.job.title, company: application.job.company, url: application.job.url });
+    return { application };
+  }),
 
   // ── Profile coach (P2.5, P2.6): pages only ─────────────────────────────
   'COACH_GET': async () => {
@@ -1481,7 +1547,19 @@ const handlers = {
     return { rawResumeBase64: data.base64 || null, fileType: data.fileType || null };
   },
 
-  'MARK_APPLIED': (msg) => handleMarkApplied(msg.jobData),
+  // Also records the application against the job in the user's list, with
+  // the form's submitted values, when the page belongs to one (P5.5).
+  'MARK_APPLIED': async (msg, sender) => {
+    const result = await handleMarkApplied(msg.jobData);
+    if (sender && sender.url) {
+      try {
+        await review.markAppliedFromPage(sender.url, msg.submitted ?? []);
+      } catch (err) {
+        log.warn('recording the application failed', { error: err });
+      }
+    }
+    return result;
+  },
 
   'GET_APPLIED_JOBS': (msg) => getAppliedJobs(),
 

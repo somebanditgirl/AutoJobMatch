@@ -50,6 +50,27 @@ export function readValue(ref: FieldRef): string {
   }
 }
 
+/**
+ * Every field's value for the application record (P5.5): what the form
+ * holds when the user marks it applied. Checkboxes read Yes/No; uploads give
+ * the file name, never the file. Empty fields are left out.
+ */
+export function submittedValues(fields: readonly FieldDescriptor[], refs: ReadonlyMap<string, FieldRef>): { label: string; value: string }[] {
+  const out: { label: string; value: string }[] = [];
+  for (const field of fields) {
+    if (out.length >= 300) break;
+    const ref = refs.get(field.id);
+    if (!ref) continue;
+    let value: string;
+    if (ref.kind === 'checkbox') value = ref.el instanceof HTMLInputElement && ref.el.checked ? 'Yes' : 'No';
+    else if (ref.kind === 'file') value = ref.el instanceof HTMLInputElement ? Array.from(ref.el.files ?? []).map((f) => f.name).join(', ') : '';
+    else value = readValue(ref);
+    if (!value) continue;
+    out.push({ label: (field.label || field.hints.name || field.id).slice(0, 1_000), value: value.slice(0, LEARN_VALUE_MAX) });
+  }
+  return out;
+}
+
 /** Fields the user touched that have a value worth suggesting. Pure apart from reading the DOM. */
 export function collectLearned(
   fields: readonly FieldDescriptor[],

@@ -18,6 +18,7 @@ import { stillAllowed } from '../profile/inference';
 import type { Claim, Contact } from '../profile/claims';
 import { normalizeSkill } from '../profile/normalize';
 import { wrapUntrusted } from '../llm/prompts/untrusted';
+import { formatDates } from '../builders/layout';
 import { reasonText, verifyLine, type Reason, type VerifyContext } from './verify';
 
 export const TAILOR_RESUME_PROMPT_VERSION = 1;
@@ -111,12 +112,12 @@ export function buildSkeleton(claims: readonly Claim[], contact: Contact, promis
   const resume: TailoredResume = {
     contact: { name: contact.name, email: contact.email, phone: contact.phone, location: contact.location, linkedin: contact.linkedin, website: contact.website },
     summary: null,
-    roles: roles.map(({ c, d }) => ({ claimId: c.id, company: d.company, title: d.title, location: d.location, dates: d.dates.raw, bullets: [], fallback: false })),
+    roles: roles.map(({ c, d }) => ({ claimId: c.id, company: d.company, title: d.title, location: d.location, dates: formatDates(d.dates), bullets: [], fallback: false })),
     projects: confirmed.flatMap((c) => (c.data.kind === 'project' ? [{ claimId: c.id, name: c.data.name, description: c.data.description, technologies: c.data.technologies }] : [])),
     education: confirmed
       .flatMap((c) => (c.data.kind === 'education' ? [{ c, d: c.data }] : []))
       .sort((a, b) => endKey(b.d.dates.end).localeCompare(endKey(a.d.dates.end)))
-      .map(({ c, d }) => ({ claimId: c.id, school: d.school, degree: d.degree, dates: d.dates.raw })),
+      .map(({ c, d }) => ({ claimId: c.id, school: d.school, degree: d.degree, dates: formatDates(d.dates) })),
     credentials: confirmed.flatMap((c) => (c.data.kind === 'credential' ? [{ claimId: c.id, name: c.data.name }] : [])),
     skills: [],
   };

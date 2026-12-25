@@ -13,7 +13,7 @@ function fakeChrome(initial: Record<string, unknown> = {}) {
     data,
     listeners,
     runtime: {
-      sendMessage: vi.fn(() => Promise.resolve({ success: true, data: { resumes: [], claims: [], conflicts: [] } })),
+      sendMessage: vi.fn((m: { type: string }) => Promise.resolve({ success: true, data: m.type === 'REVIEW_LIST' ? [] : { resumes: [], claims: [], conflicts: [] } })),
       getURL: (p: string) => `chrome-extension://test/${p}`,
     },
     storage: {
@@ -87,7 +87,10 @@ describe('web app shell', () => {
     expect(h2?.textContent).toBe('Review');
     expect(document.activeElement).toBe(h2);
     expect(root.querySelector('nav a[aria-current="page"]')?.textContent).toBe('Review');
-    expect(root.textContent).toContain('P5.5');
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(root.textContent).toContain('Nothing here yet');
   });
 
   it('renders the shipped Profile view instead of a placeholder', async () => {

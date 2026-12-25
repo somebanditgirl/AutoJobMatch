@@ -8,6 +8,7 @@ import { JobsView } from './jobs/JobsView';
 import { OnboardingView } from './onboarding/OnboardingView';
 import { PreferencesView } from './preferences/PreferencesView';
 import { ProfileView } from './profile/ProfileView';
+import { ReviewView } from './review/ReviewView';
 import { CLASSIC_PAGE_HREF, ROUTES, hrefFor, legacyHref, parseHash, type ParsedHash, type Route, type RouteId } from './routes';
 import { THEMES, THEME_LABELS, applyTheme, loadTheme, onThemeChanged, saveTheme, type Theme } from '../theme';
 
@@ -18,6 +19,7 @@ const VIEWS: Partial<Record<RouteId, ComponentType>> = {
   coach: CoachView,
   preferences: PreferencesView,
   jobs: JobsView,
+  review: ReviewView,
 };
 
 function useHashRoute(): ParsedHash {

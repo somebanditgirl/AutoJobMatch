@@ -220,7 +220,13 @@ import { KV_STORE } from '../storage/dataDb';
 import { DEFAULT_PROMISCUITY } from '../core/profile/inference';
 import type { Contact } from '../core/profile/claims';
 
+import { fileService, type FileDeps, type FileService } from './tailor/fileService';
+import { reviewService, type ReviewService } from './tailor/reviewService';
+import { applicationStore } from '../storage/applicationStore';
+
 export { TailorError } from './tailor/tailorService';
+export { ReviewError } from './tailor/reviewService';
+export { openAndFill } from './injection/openAndFill';
 
 async function defaultContact(): Promise<Contact> {
   const resumes = await profileStore(dataDb()).resumes.list();
@@ -228,9 +234,17 @@ async function defaultContact(): Promise<Contact> {
   return main?.contact ?? { name: '', email: '', phone: '', location: '', linkedin: '', website: '' };
 }
 
-export function createTailorServices(ai: TailorAi & AnswerAi): { tailor: TailorService; answers: AnswerService } {
+export interface TailorServices {
+  tailor: TailorService;
+  answers: AnswerService;
+  review: ReviewService;
+  files: FileService;
+}
+
+export function createTailorServices(ai: TailorAi & AnswerAi, fileDeps: FileDeps): TailorServices {
   const profile = profileStore(dataDb());
   const jobs = jobStore(dataDb());
+  const artifacts = artifactStore(dataDb());
   const coachSettings = kvRecord(dataDb(), KV_STORE, COACH_SETTINGS_KEY, COACH_RECORDS.settings);
   const tailor = tailorService({
     job: (id) => jobs.jobs.get(id),
@@ -238,11 +252,23 @@ export function createTailorServices(ai: TailorAi & AnswerAi): { tailor: TailorS
     claims: () => profile.claims.list(),
     contact: defaultContact,
     promiscuity: async () => (await coachSettings.get())?.promiscuity ?? DEFAULT_PROMISCUITY,
-    artifacts: artifactStore(dataDb()),
+    artifacts,
     ai,
     now: () => Date.now(),
     log,
   });
   const answers = answerService({ claims: () => profile.claims.list(), contact: defaultContact, ai, now: () => Date.now() });
-  return { tailor, answers };
+  const review = reviewService({
+    job: (id) => jobs.jobs.get(id),
+    // Every stored job; the list is pruned to postings still open (P3.3).
+    jobs: () => jobs.jobs.recent(Number.MAX_SAFE_INTEGER),
+    claims: () => profile.claims.list(),
+    latestResume: (id) => artifacts.latestResume(id),
+    latestLetter: (id) => artifacts.latestLetter(id),
+    artifactIndex: () => artifacts.index(),
+    applications: applicationStore(dataDb()),
+    approveInferred: (ids, now) => profile.claims.approveInferred(ids, now),
+    now: () => Date.now(),
+  });
+  return { tailor, answers, review, files: fileService(fileDeps) };
 }
