@@ -390,13 +390,13 @@ Measured by `tests/unit/fillExit.test.ts`. A required file upload or consent box
 |---|---|---|
 | P5.1 | Tailoring on claims with `sourceClaimIds` (default resume as the base template); factuality verifier | L |
 | P5.2 | Style lint; screening-answer generator with deterministic factual answers | M |
-| P5.3 | Resume/cover-letter builders (reuse `docxBullets` and the cover-letter libs); ATS re-extraction check | M |
+| P5.3 | Resume/cover-letter builders (reuse the cover-letter libs; the panel's DOCX bullet replacement is retired in P5.4); ATS re-extraction check | M |
 | P5.4 | Injection fixture suite in CI for all templates | S |
 | P5.5 | `/review`: tailored resume and answers with each line's source claims, inferred skills to tick, **Open and fill**, and **Mark applied**, which records the job, the artifact versions and the submitted values | M |
 
 **Exit (MVP):** every artifact passes verification or is regenerated or dropped; the injection suite passes; a user can go from a discovered job to a submitted, recorded application on all 3 ATSs.
 
-PR order: P5.1–P5.2, then P5.3 with P5.5, then P5.4 last. The injection suite covers every prompt template, so it lands with the retirement of the panel's old tailoring prompts (Improve bullets, custom bullet, tailored DOCX, panel cover letter), which `/review` replaces, and with job analysis moved onto delimited prompts. Uploads are attached by the user from `/review`'s downloads for the MVP (see backlog).
+PR order: P5.1–P5.2, then P5.3 with P5.5, then P5.4 last. The injection suite covers every prompt template, so it lands with the retirement of the panel's old tailoring prompts (Improve bullets, custom bullet, tailored DOCX, panel cover letter), which `/review` replaces, and with job analysis moved onto delimited prompts. The suite (`tests/unit/promptInjection.test.ts`) fails for any task in `TASKS` without a case. Uploads are attached by the user from `/review`'s downloads for the MVP (see backlog).
 
 ### Phase 6: Background fill, blockers and inbox (post-MVP)
 | ID | Task | Size |
