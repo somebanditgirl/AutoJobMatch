@@ -4,7 +4,7 @@
       "count": 1
     },
     "no-unused-vars": {
-      "count": 6
+      "count": 5
     }
   },
   "content.js": {
@@ -12,7 +12,7 @@
       "count": 11
     },
     "no-unused-vars": {
-      "count": 4
+      "count": 2
     }
   },
   "profile.js": {

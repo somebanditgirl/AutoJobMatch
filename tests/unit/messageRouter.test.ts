@@ -162,7 +162,7 @@ describe('admitMessage', () => {
   });
 
   it('rejects malformed payloads', () => {
-    expect(admit({ type: 'BUILD_COVER_LETTER_FILE', format: 'exe', text: 'x' }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
+    expect(admit({ type: 'TAILOR_BUILD_FILE', jobId: 'j', kind: 'resume', format: 'exe' }, page)).toMatchObject({ ok: false, reason: 'invalid_message' });
     expect(admit({ type: 'FILL_PLAN', fields: 'not-an-array' }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
     expect(admit({ type: 'FILL_PLAN', fields: [{ id: 'x', kind: 'script' }] }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
     expect(admit({ type: 'DELETE_JOB', jobId: { $ne: null } }, content)).toMatchObject({ ok: false, reason: 'invalid_message' });
@@ -179,6 +179,12 @@ describe('admitMessage', () => {
     expect(admit({ type: 'OPEN_PROFILE_TAB', hash: '../../evil' }, content).ok).toBe(false);
   });
 
+  it('drops the retired panel tailoring messages (P5.4)', () => {
+    for (const type of ['GENERATE_COVER_LETTER', 'BUILD_COVER_LETTER_FILE', 'REWRITE_BULLETS', 'REWRITE_SINGLE_BULLET', 'GENERATE_TAILORED_RESUME', 'GENERATE_CUSTOM_BULLET', 'INCREMENT_RESUME_COUNTER']) {
+      expect(admit({ type, jobDescription: 'JD' }, content).ok, type).toBe(false);
+    }
+  });
+
   it('rejects messages from other extensions before parsing', () => {
     expect(admit({ type: 'GET_PROVIDERS' }, { ...page, id: 'nope' })).toEqual({ ok: false, reason: 'foreign_sender', type: 'GET_PROVIDERS' });
   });
@@ -187,11 +193,7 @@ describe('admitMessage', () => {
     const cases: [unknown, typeof page | typeof content][] = [
       [{ type: 'SAVE_JOB', jobData: { title: 'Eng', company: 'Acme', location: '', salary: '', score: 72, url: 'https://x.test/j', date: '2026-12-12' } }, content],
       [{ type: 'MARK_APPLIED', jobData: { title: null, company: 'Acme', score: 0 } }, content],
-      [{ type: 'GENERATE_COVER_LETTER', jobDescription: 'JD', analysis: { matchingSkills: ['ts'], matchScore: 80 }, jobMeta: { title: 'Eng', company: 'Acme' } }, content],
-      [{ type: 'BUILD_COVER_LETTER_FILE', format: 'pdf', text: 'Body', header: { name: 'A', contactLine: 'a@x.test' }, today: 'Dec 12, 2026', jobMeta: { company: 'Acme', title: 'Eng' } }, content],
-      [{ type: 'GENERATE_TAILORED_RESUME', rewrittenBullets: [{ original: 'a', improved: 'b' }], customBullets: [{ targetSection: 'experience', targetIdx: 0, text: 't' }], missingSkills: [] }, content],
-      [{ type: 'GENERATE_CUSTOM_BULLET', description: 'd', targetRole: 'Eng at Acme', jobDescription: 'JD', missingSkills: ['x'], excludedSkills: [] }, content],
-      [{ type: 'REWRITE_SINGLE_BULLET', originalBullet: 'o', currentEdit: '', jobDescription: 'JD', missingSkills: [], excludedSkills: [] }, content],
+      [{ type: 'OPEN_REVIEW', jobData: { title: 'Eng', company: 'Acme', description: 'JD' } }, content],
       [{ type: 'GENERATE_AUTOFILL', formFields: [{ question_id: 'q1', label: 'Name', type: 'text' }] }, content],
       [{ type: 'SAVE_RAW_RESUME', rawResumeBase64: null, fileType: 'pdf' }, page],
       [{ type: 'SAVE_SETTINGS', settings: { provider: 'anthropic', apiKey: 'k', model: 'm', temperature: 0.3, keys: {} } }, page],

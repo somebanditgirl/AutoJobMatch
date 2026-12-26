@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { PROVIDERS } from '../../aiService.js';
 import { supportsStructuredOutput } from '../../src/core/llm/anthropicModels';
 import { parseModelJson, toWireSchema } from '../../src/core/llm/schema';
-import { DROPDOWN_SKIP, TASKS, dropdownTask, nullsToEmpty } from '../../src/core/llm/tasks';
+import { TASKS, nullsToEmpty } from '../../src/core/llm/tasks';
 import type { ProviderConfig } from '../../src/core/llm/types';
 import { buildRequest, readResponse, rejectsStructuredOutput, withSchemaInstruction, type WireInput } from '../../src/core/llm/wire';
 
@@ -42,7 +42,7 @@ describe('toWireSchema', () => {
   });
 
   it('converts every task schema, with no unsupported keywords anywhere', () => {
-    for (const task of [...Object.values(TASKS), dropdownTask(['Yes', 'No'])]) {
+    for (const task of Object.values(TASKS)) {
       const json = JSON.stringify(toWireSchema(task.schema));
       expect(json, task.id).not.toMatch(/"(minLength|maxLength|minimum|maximum|minItems|maxItems|default|pattern|\$schema)"/);
       expect(json, task.id).not.toMatch(/"additionalProperties":true/);
@@ -64,14 +64,6 @@ describe('parseModelJson', () => {
 });
 
 describe('tasks', () => {
-  it('constrains a dropdown choice to the page options plus SKIP', () => {
-    const t = dropdownTask(['Yes', 'No', 'Yes', ' ', 'SKIP']);
-    expect(t.schema.safeParse({ choice: 'Yes' }).success).toBe(true);
-    expect(t.schema.safeParse({ choice: DROPDOWN_SKIP }).success).toBe(true);
-    expect(t.schema.safeParse({ choice: 'Maybe' }).success).toBe(false);
-    expect(toWireSchema(t.schema).properties).toEqual({ choice: { type: 'string', enum: ['SKIP', 'Yes', 'No'] } });
-  });
-
   it('fills absent resume fields with defaults and rejects a wrong shape', () => {
     const r = TASKS.parseResume.schema.parse({ name: 'A', skills: ['Go'] });
     expect(r.experience).toEqual([]);
@@ -79,13 +71,13 @@ describe('tasks', () => {
     expect(TASKS.parseResume.schema.safeParse({ skills: 'Go' }).success).toBe(false);
   });
 
-  it('analysis v2 reads the posting and gives no score of its own', () => {
+  it('analysis reads the posting and gives no score of its own', () => {
     const base = { recommendations: [], insights: { strengths: '', gaps: '', keywords: [] } };
     const r = TASKS.analyzeJob.schema.parse({ ...base, job: { mustHaves: ['Go'] }, matchScore: 99 });
     expect(r).not.toHaveProperty('matchScore');
     expect(r.job).toMatchObject({ mustHaves: ['Go'], seniority: 'unknown', minYears: null, sponsorship: 'unknown' });
     expect(TASKS.analyzeJob.schema.safeParse({ ...base, job: { seniority: 'wizard' } }).success).toBe(false);
-    expect(TASKS.analyzeJob.promptVersion).toBe(2);
+    expect(TASKS.analyzeJob.promptVersion).toBe(3);
   });
 
   it('nullsToEmpty replaces nulls at any depth', () => {
