@@ -795,3 +795,17 @@ ul.plain {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* /review (P5.5) */
+.lines { margin: 4px 0 8px; padding-left: 20px; }
+.lines > li { margin-bottom: 6px; }
+.role { margin: 10px 0; }
+.sources { margin: 2px 0 4px; font-size: 0.9em; }
+.sources summary { cursor: pointer; color: var(--jm-text-secondary); }
+.sources ul { margin: 4px 0; padding-left: 18px; }
+.ticks { border: 1px solid var(--jm-border); border-radius: var(--jm-radius-sm); padding: var(--jm-space-2) var(--jm-space-3); margin: var(--jm-space-2) 0; }
+.ticks .check { display: block; margin: 6px 0; }
+.submitted { margin: 6px 0; }
+.submitted > div { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr; gap: 8px; padding: 2px 0; }
+.submitted dt { color: var(--jm-text-secondary); }
+.submitted dd { margin: 0; overflow-wrap: anywhere; }

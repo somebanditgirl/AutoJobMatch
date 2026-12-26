@@ -11,6 +11,7 @@ import { CRITERION_LABELS } from '../../../core/scoring/rubric';
 import { send } from '../api';
 import { hrefFor } from '../routes';
 import { errorText } from '../profile/act';
+import { reviewHref } from '../review/ReviewView';
 
 const POLL_MS = 4_000;
 
@@ -239,6 +240,11 @@ function JobRow({ item }: { item: ListedJob }) {
       <div class="job-body">
         <a href={job.url} target="_blank" rel="noopener noreferrer">{job.title}</a>
         <span class="muted">{meta.join(' · ')}</span>
+        {job.closedAt === null && (
+          <span>
+            <a class="btn btn-sm btn-secondary" href={reviewHref(job.id)}>Review</a>
+          </span>
+        )}
         <span class="muted job-when">
           {job.origin === 'manual' ? 'Saved from the panel' : 'Found'} {new Date(job.firstSeenAt).toLocaleDateString()}
           {job.closedAt !== null ? ` · closed ${new Date(job.closedAt).toLocaleDateString()}` : ''}

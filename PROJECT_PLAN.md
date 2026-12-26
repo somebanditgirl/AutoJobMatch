@@ -396,6 +396,8 @@ Measured by `tests/unit/fillExit.test.ts`. A required file upload or consent box
 
 **Exit (MVP):** every artifact passes verification or is regenerated or dropped; the injection suite passes; a user can go from a discovered job to a submitted, recorded application on all 3 ATSs.
 
+PR order: P5.1–P5.2, then P5.3 with P5.5, then P5.4 last. The injection suite covers every prompt template, so it lands with the retirement of the panel's old tailoring prompts (Improve bullets, custom bullet, tailored DOCX, panel cover letter), which `/review` replaces, and with job analysis moved onto delimited prompts. Uploads are attached by the user from `/review`'s downloads for the MVP (see backlog).
+
 ### Phase 6: Background fill, blockers and inbox (post-MVP)
 | ID | Task | Size |
 |---|---|---|
@@ -454,6 +456,8 @@ Scope moved out of the main phases (owner decisions, 2026-12-20: each phase ship
 | P4.3 | Ashby's button-style Yes/No questions and async location picker, checked against live forms | The fixture models Yes/No as radios; until then those fields are listed for the user or filled as text |
 | P5.1 | Role-track base templates: the matching resume's layout is the template for each job | The default resume is the template for the MVP |
 | P5.5 | Side-by-side diff of generated text against claims in `/review` | A per-line list of source claims is enough to check |
+| P5.5 | Attach the tailored resume and cover letter to the form's upload fields during Open and fill | The user attaches the downloaded files; attaching needs file bytes in the content script and per-ATS upload handling |
+| P5.5 | Screening answers listed in `/review` before the form is opened | The questions are only known once the form is open; the panel's review list shows each answer with its source |
 | P6.4 | Daily email digest, delivery (D2) and catch-up | Needs the inbox; OAuth verification or a third-party email key is a large cost for a summary |
 | P8.2 | `/analytics` funnel and breakdowns | Needs months of records to mean anything |
 | P8.3 | Adapter health monitoring (selector failure rates → auto-demote + notify) | P7.4's safety valve covers autonomous risk; full metrics later |

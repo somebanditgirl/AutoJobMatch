@@ -9,7 +9,7 @@ import { pickAdapter, type AtsAdapter, type AtsId } from './adapters';
 import { probeBlockers } from './blockers';
 import { detectFields, type FieldRef } from './detect';
 import { findValidationErrors, type FieldError } from './errors';
-import { createLearner, elementsOf, type LearnedField } from './learn';
+import { createLearner, elementsOf, submittedValues, type LearnedField } from './learn';
 import { applyValues } from './setters';
 import { waitFor } from './wait';
 
@@ -40,6 +40,8 @@ export interface FillApi {
    * suggestions (also done on submit). Resolves to the number sent.
    */
   learn: () => number;
+  /** The form's current values, for the application record when the user marks it applied. */
+  submitted: () => { label: string; value: string }[];
 }
 
 /** Delivers learned fields to the service worker. Fire and forget: nothing waits on it. */
@@ -110,5 +112,9 @@ export function createFillApi(
     errors: () => findValidationErrors(root, refs, adapter, labels),
     probe: () => probeBlockers(doc),
     learn: () => learner.flush(),
+    submitted: () => {
+      const { fields, refs } = snapshot();
+      return submittedValues(fields, refs);
+    },
   };
 }

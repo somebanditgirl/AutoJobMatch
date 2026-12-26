@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { detectFields } from '../../src/content/fill/detect';
-import { collectLearned, createLearner, isSubmitClick, readValue, type LearnedField } from '../../src/content/fill/learn';
+import { collectLearned, createLearner, isSubmitClick, readValue, submittedValues, type LearnedField } from '../../src/content/fill/learn';
 import { applyValues } from '../../src/content/fill/setters';
 import { learnFromForm, sourceLabel } from '../../src/background/qa/learnService';
 import type { FieldDescriptor } from '../../src/core/fill/kinds';
@@ -244,6 +244,19 @@ describe('page-side learner', () => {
     const { fields, refs } = snapshot();
     type('#why', 'x'.repeat(4_001));
     expect(collectLearned(fields, refs, new Set([$('#why')]), new WeakMap())).toEqual([]);
+  });
+
+  it('snapshots every filled field for the application record, checkboxes as Yes/No', () => {
+    load(FORM);
+    type('#why', 'Your payments work.');
+    ($('#office') as HTMLSelectElement).value = 'r';
+    ($('#terms') as HTMLInputElement).checked = true;
+    const { fields, refs } = snapshot();
+    expect(submittedValues(fields, refs)).toEqual([
+      { label: 'Why do you want to work here?', value: 'Your payments work.' },
+      { label: 'Preferred office', value: 'Remote' },
+      { label: 'I agree to the terms', value: 'Yes' },
+    ]);
   });
 
   it('recognizes submit clicks', () => {

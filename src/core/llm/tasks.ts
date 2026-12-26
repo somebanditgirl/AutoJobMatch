@@ -2,6 +2,7 @@
 // version (AGENTS §5.4). The prompt builders live in aiService.js (and
 // src/core/qa for Q&A); bump `promptVersion` whenever a builder or a schema
 // changes, so artifacts can be traced to the prompt that made them.
+import { COVER_LETTER_PROMPT_VERSION, coverLetterReplySchema } from '../tailor/coverLetter';
 import { z } from 'zod';
 import type { LlmTask } from './types';
 import { deepenReplySchema, DEEPEN_PROMPT_VERSION } from '../interview/deepen';
@@ -73,6 +74,7 @@ export const TASKS = {
   // AutoFill's open questions (P5.2): confirmed claims only, verified; replaces the v1 `autofill` task.
   screeningAnswers: task({ id: 'screening_answers', promptVersion: SCREENING_PROMPT_VERSION, tier: 'reasoning', schema: screeningReplySchema, maxTokens: 4_096, temperature: 0.2 }),
   tailorResume: task({ id: 'tailor_resume', promptVersion: TAILOR_RESUME_PROMPT_VERSION, tier: 'reasoning', schema: tailorReplySchema, maxTokens: 6_000, temperature: 0.2 }),
+  tailorCoverLetter: task({ id: 'tailor_cover_letter', promptVersion: COVER_LETTER_PROMPT_VERSION, tier: 'reasoning', schema: coverLetterReplySchema, maxTokens: 2_500, temperature: 0.3 }),
   coverLetter: task({ id: 'cover_letter', promptVersion: 1, tier: 'reasoning', schema: coverLetterSchema, maxTokens: 1_500, temperature: 0.4 }),
   rewriteBullets: task({ id: 'rewrite_bullets', promptVersion: 1, tier: 'reasoning', schema: bulletRewriteSchema, maxTokens: 4_096, temperature: 0.2 }),
   rewriteBullet: task({ id: 'rewrite_bullet', promptVersion: 1, tier: 'reasoning', schema: bulletSchema, maxTokens: 512, temperature: 0.4 }),

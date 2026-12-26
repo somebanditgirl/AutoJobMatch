@@ -277,6 +277,23 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     shows without reloading. Untick **Learn from applications I fill in
     myself** and repeat: nothing is added.
 
+39. **Review, files and Mark applied (P5.3, P5.5)** — with an AI provider
+    set and at least one confirmed role, open **Jobs** and click
+    **Review** on a Greenhouse, Lever or Ashby job. Click **Tailor
+    resume**: lines appear under Summary and Experience, each with
+    **Sources** listing confirmed facts; dates read "Jan 2021 – Present"
+    style throughout. If the AI suggested skills, they're listed unticked;
+    tick one. Click **Download DOCX** and **Download PDF**: both open in a
+    word processor or viewer, one column, contact details at the top, the
+    ticked skill under Skills. Click **Write cover letter**, then download
+    both formats. Click **Open and fill**: the application page opens and
+    the panel's AutoFill review list appears; apply, attach the downloaded
+    files, but don't submit a real application (use Mark applied in the
+    panel instead). Back in Review, reload: **Applied** shows the resume
+    and letter versions and "What you submitted" lists the form's values;
+    the ticked skill is now confirmed on Profile. On a LinkedIn job, Open
+    and fill only opens the page.
+
 ## Per-site sanity checks (do at least one of each per batch)
 
 | Site | Smoke check |

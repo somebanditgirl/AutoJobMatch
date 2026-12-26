@@ -141,7 +141,7 @@ describe('admitMessage', () => {
 
   it('keeps tailoring page-only and validates the open questions a content script sends', () => {
     expect(admit({ type: 'TAILOR_RESUME', jobId: 'lever:acme:1' }, content)).toMatchObject({ ok: false, reason: 'forbidden' });
-    expect(admit({ type: 'TAILOR_GET', jobId: 'lever:acme:1' }, page).ok).toBe(true);
+    expect(admit({ type: 'REVIEW_GET', jobId: 'lever:acme:1' }, page).ok).toBe(true);
     const q = { question_id: 'q1', question_text: 'Why us?', field_type: 'textarea' };
     const r = admit({ type: 'GENERATE_AUTOFILL', formFields: [q] }, content);
     expect(r.ok && r.message).toMatchObject({ formFields: [{ ...q, required: false, available_options: [], max_length: null }], job: null });

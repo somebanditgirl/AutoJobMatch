@@ -3187,9 +3187,14 @@
     // Answers the user typed into this page's form become Q&A suggestions
     // (src/content/fill/learn.ts). Also happens on submit; sends only what's new.
     try { globalThis.__ajmFill?.learn(); } catch (_) { /* learning is best effort */ }
+    // The form's values, recorded with the application when this job is in
+    // the user's Jobs list (P5.5). Stays on the device.
+    let submitted = [];
+    try { submitted = globalThis.__ajmFill?.submitted() || []; } catch (_) { /* no form here */ }
     try {
       await sendMessage({
         type: 'MARK_APPLIED',
+        submitted,
         jobData: {
           title: currentAnalysis.title,
           company: currentAnalysis.company,
