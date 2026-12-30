@@ -402,9 +402,19 @@
       <p>Fill entire job application forms in one click using your resume and pre-saved Q&amp;A answers.</p>
     </div>
     <div class="feature-card">
+      <div class="feature-icon">✍️</div>
+      <h3>Resume Improver</h3>
+      <p>Rewrite your resume bullets to match each job, or describe something you did and get a polished bullet for it.</p>
+    </div>
+    <div class="feature-card">
       <div class="feature-icon">📄</div>
-      <h3>Tailored Resume &amp; Cover Letter</h3>
-      <p>A resume and cover letter for each job, written only from facts you confirmed and checked line by line, then downloaded as <code>.docx</code> or <code>.pdf</code>.</p>
+      <h3>Tailored Resume</h3>
+      <p>Download a customized DOCX resume for each application with your improved bullets already inserted.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">✉️</div>
+      <h3>Cover Letter Generator</h3>
+      <p>Generate a tailored cover letter, then export as <code>.docx</code> or <code>.pdf</code> with full letterhead.</p>
     </div>
     <div class="feature-card">
       <div class="feature-icon">📌</div>
@@ -463,6 +473,7 @@
         <h3><span class="step-icon">👤</span> Upload your resume in Profile</h3>
         <p>Open the panel and click the <strong>Profile</strong> tab. Upload your resume as a <strong>PDF or DOCX</strong> file.</p>
         <p>The AI will parse it automatically — filling in your name, contact info, skills, work experience, and education. Review and edit anything that wasn't parsed correctly.</p>
+        <div class="step-tip">💡 Upload a DOCX if you want to use the Tailored Resume download feature — it edits your actual file to insert improved bullets.</div>
       </div>
     </div>
 
@@ -509,14 +520,31 @@
     <div class="step">
       <div class="step-num">7</div>
       <div class="step-body">
-        <h3><span class="step-icon">📄</span> Tailor your resume and cover letter (optional)</h3>
-        <p>After analyzing a job, click <strong>Tailor resume &amp; cover letter</strong>. The job opens on the web app's <strong>Review</strong> page. The resume and cover letter there are written only from the facts you confirmed on your Profile; every line shows the facts it rests on, and a line that adds anything those facts don't say is left out.</p>
-        <p>Download each as DOCX or PDF. Before you get a file, its text is read back the way an applicant-tracking system would, and a file that doesn't come through cleanly isn't offered.</p>
+        <h3><span class="step-icon">✍️</span> Improve your resume bullets (optional)</h3>
+        <p>After analyzing a job, click <strong>Improve Resume Bullets</strong>. The AI rewrites each bullet in your resume to better match the language and priorities of that specific role, and the projected score next to the ring shows how much the tailoring helps.</p>
+        <p>You'll see a before/after comparison for each bullet. You can:</p>
+        <ul style="margin: 8px 0 8px 20px; font-size:14px; color: var(--mid);">
+          <li>Edit the rewritten version directly in the panel</li>
+          <li>Click ↻ to regenerate with a different angle</li>
+          <li>Toggle skill chips to include or exclude specific skills from the rewrite</li>
+          <li>Check/uncheck bullets to include them in the tailored resume download</li>
+        </ul>
+        <div class="step-tip">💡 You can also add brand-new bullets from scratch using the custom bullet generator at the bottom — describe what you did in plain language and the AI polishes it.</div>
       </div>
     </div>
 
     <div class="step">
       <div class="step-num">8</div>
+      <div class="step-body">
+        <h3><span class="step-icon">📄</span> Download a tailored resume (optional)</h3>
+        <p>After improving bullets, click <strong>Generate Tailored Resume</strong>. The extension edits your original DOCX file directly — replacing bullet text and inserting new ones — while preserving all formatting.</p>
+        <p>The downloaded file is automatically named after the company (e.g. <code>resume_Acme_Corp.docx</code>).</p>
+        <div class="step-warn">⚠️ Requires a DOCX resume (not PDF). Review the downloaded file before sending — always double-check that insertions landed in the right place.</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">9</div>
       <div class="step-body">
         <h3><span class="step-icon">📌</span> Track your applications</h3>
         <p>Every job you analyze is saved to the <strong>Job tracker</strong> automatically, and when you submit an application the extension usually detects it and marks the job as applied on its own — there's also a <strong>Mark as Applied</strong> button for when it can't. Land back on a job you've already done and a banner tells you when you applied.</p>
@@ -543,6 +571,10 @@
     <div class="tip-card">
       <div class="tip-emoji">🎯</div>
       <p><strong>Analyze before autofilling.</strong> Running Analyze Job first gives the AI context about the specific role, making autofill answers more relevant.</p>
+    </div>
+    <div class="tip-card">
+      <div class="tip-emoji">🔄</div>
+      <p><strong>Regenerate bullets freely.</strong> Each click of ↻ tries a different angle. Edit the result in the panel before generating the tailored resume.</p>
     </div>
     <div class="tip-card">
       <div class="tip-emoji">🧩</div>
@@ -585,7 +617,7 @@
 <div class="page">
 
   <div class="meta">
-    <strong>Privacy Policy</strong> &nbsp;·&nbsp; Last updated: December 26, 2026 &nbsp;·&nbsp; Extension version 1.0.7
+    <strong>Privacy Policy</strong> &nbsp;·&nbsp; Last updated: December 13, 2026 &nbsp;·&nbsp; Extension version 1.0.7
   </div>
 
   <div class="highlight-box">
@@ -594,14 +626,14 @@
 
   <div class="policy-section">
     <h2><span class="ph">📋</span> 1. What This Extension Does</h2>
-    <p>AutoJobMatch is a Chrome browser extension that helps job seekers analyze job postings against their resume with a transparent match score, look up an employer's H1B / PERM sponsorship history, auto-fill job applications, tailor resumes and cover letters from facts the user confirmed (with <code>.docx</code> / <code>.pdf</code> export), and track applications in a job tracker. All processing happens locally in your browser, through the AI API provider you select and configure, or through the H1B lookup described in Section 3.</p>
+    <p>AutoJobMatch is a Chrome browser extension that helps job seekers analyze job postings against their resume with a transparent match score, look up an employer's H1B / PERM sponsorship history, auto-fill job applications, generate cover letters (with <code>.docx</code> / <code>.pdf</code> export), improve and tailor resume bullets, download tailored resumes, and track applications in a job tracker. All processing happens locally in your browser, through the AI API provider you select and configure, or through the H1B lookup described in Section 3.</p>
   </div>
 
   <div class="policy-section">
     <h2><span class="ph">💾</span> 2. Data We Collect and Store</h2>
     <p>AutoJobMatch stores the following data <strong>locally on your device</strong>, in IndexedDB databases that belong to the extension. Web pages, and the scripts the extension runs on job pages, cannot read them. Only your theme choice, a panel display setting and the on/off switch for learning from your applications are kept in Chrome's <code>chrome.storage.local</code>. This data never leaves your device except as described in Section 3.</p>
     <ul>
-      <li><strong>Resume data</strong> — your name, contact info, skills, work experience, education, and any other content from your uploaded resume (PDF or DOCX). The original file you upload is also stored locally.</li>
+      <li><strong>Resume data</strong> — your name, contact info, skills, work experience, education, and any other content from your uploaded resume (PDF or DOCX). If you upload a DOCX file, the raw file bytes are also stored locally to enable tailored resume generation.</li>
       <li><strong>Q&amp;A answers</strong> — pre-configured answers to common job application questions (work authorization, demographics, salary expectations, etc.).</li>
       <li><strong>Answers learned from your applications</strong> — when you submit an application you filled in yourself, or click Mark applied, on a page where AutoJobMatch is running, the answers you typed are saved as Q&amp;A suggestions with the site's name, for you to accept or dismiss. Uploads, checkboxes, contact details and sensitive questions (work authorization, sponsorship, salary, demographics, disability, veteran status, criminal history, relocation) are never saved. Nothing learned is sent anywhere. You can turn this off on the Q&amp;A tab.</li>
       <li><strong>AI provider settings</strong> — the provider you selected, your API key, chosen model, temperature, and any custom model id you typed in. As a convenience, AutoJobMatch also remembers one API key per provider, so switching back to a provider doesn't need the key again; saved keys are never shown, only their last four characters. Keys are only transmitted to the AI provider's own servers. A "Clear saved keys" link in Settings wipes the remembered keys at any time.</li>
@@ -609,6 +641,7 @@
       <li><strong>H1B / PERM data cache</strong> — recently fetched employer sponsorship data is cached locally to avoid redundant lookups. No personal information about you is stored in this cache — only public employer-level approval counts.</li>
       <li><strong>Tailored resumes, cover letters and applications</strong> (web app, Review) — up to 10 versions of each job's tailored resume and cover letter, with the AI model that wrote them and the lines the fact check left out; the skill suggestions you ticked; and, when you click Mark applied in the panel on an application page for a job in your Jobs list, the values in that form (labels and what you entered, file names but not files).</li>
       <li><strong>Job tracker data</strong> — the jobs you've analyzed, saved, or applied to, including job title, company, location, salary, match score, the job URL, and the notes you write for each job.</li>
+      <li><strong>Resume bullet preferences</strong> — your per-bullet skill inclusion and exclusion choices when using the Resume Bullet Improver. These are used only to guide AI generation.</li>
       <li><strong>LinkedIn profile import</strong> — if you click <strong>Import from LinkedIn</strong>, the profile AutoJobMatch parsed from your own LinkedIn profile, its URL, and when you imported it. This is kept in an IndexedDB database that only the extension's background service worker reads. You can delete it from the LinkedIn card, or copy it into a resume slot, which then stores it like any resume.</li>
       <li><strong>Q&amp;A suggestions</strong> — answers suggested by <strong>Suggest answers from my data</strong>, stored next to your Q&amp;A list until you accept or dismiss them. AutoFill uses an answer only after you accept it.</li>
       <li><strong>AI usage records</strong> — for each day (kept for 31 days), the number of tokens and the estimated cost of each type of AI action, and the estimated cost per job page (its address, for the last 200 jobs), so Settings can show your spend against your daily budget. No prompt or reply text is stored.</li>
@@ -621,12 +654,16 @@
     <h2><span class="ph">🌐</span> 3. Data Sent Externally</h2>
     <p>The only data transmitted outside your device is sent to the <strong>AI provider you configure</strong> for the AI actions below. Most run when you trigger them; reading job postings runs in the background. The following send data to your chosen AI provider's API:</p>
     <ul>
-      <li><strong>Analyze Job</strong> — sends the job description (up to 8,000 characters) and the active resume's summary, skills, experience, education, certifications and projects. Your name and contact details are not sent. The AI lists what the posting asks for and gives advice; the match score is then worked out on your device from your profile and preferences.</li>
+      <li><strong>Analyze Job</strong> — sends the job description and relevant resume sections. The AI lists what the posting asks for and gives advice; the match score is then worked out on your device from your profile and preferences.</li>
       <li><strong>Reading job postings</strong> (web app, Jobs) — for jobs found on the boards you watch, or saved from the panel, that pass your filters, sends the posting's title, company, location and text to list its requirements, seniority, industry, benefits and visa sponsorship. Nothing about you is sent. Up to 30 postings are read per check, within your daily AI budget; jobs your filters remove are never sent. Scores are then worked out on your device. Without an AI provider, nothing is sent and scores leave out skills.</li>
       <li><strong>AutoFill Application</strong> — sends the open questions it couldn't fill or compute from your own data, with the facts you confirmed on your Profile (roles, achievements, education, credentials, skills) and the job's title, company and requirements, to generate answers. Your contact details, your Q&amp;A bank, unconfirmed facts, and sensitive questions (work authorization, sponsorship, salary, relocation, criminal history, demographics) with your answers to them are never sent.</li>
       <li><strong>Tailor resume</strong> (web app, Review) — sends the job's title, company and requirements, and the facts you confirmed on your Profile (roles, achievements, projects, education, credentials, skills, plus skill suggestions the AI made earlier, marked as unconfirmed), to choose and reword your bullets. Your contact details are never sent; they're added to the file on your device.</li>
       <li><strong>Write cover letter</strong> (web app, Review) — sends the job's title, company and requirements and the facts you confirmed on your Profile. Contact details and unconfirmed facts are never sent.</li>
-      <li><strong>Suggest Q&amp;A answers</strong> — sends the questions that simple rules couldn't answer, and your resume (and imported LinkedIn) data without your email address or phone number, to suggest answers. Questions about work authorization, sponsorship, salary, demographics, disability, veteran status, criminal history, relocation and clearance are never sent.</li>
+      <li><strong>Generate Cover Letter</strong> (panel) — sends the job description and your resume profile to generate a tailored cover letter.</li>
+      <li><strong>Improve Resume Bullets</strong> — sends individual resume bullet points, the job description, and your skill inclusion/exclusion preferences so the AI respects which skills to reference or avoid.</li>
+      <li><strong>Generate Tailored Resume</strong> — uses locally stored bullet improvements to edit your DOCX file. No additional AI call is made at download time.</li>
+      <li><strong>Add Custom Bullet</strong> — sends your rough description, target role, job description, and skill preferences to generate a polished bullet point.</li>
+      <li><strong>Suggest Q&amp;A answers</strong> — sends the questions that simple rules couldn't answer, and your resume (and imported LinkedIn) data without contact details, to suggest answers. Questions about work authorization, sponsorship, salary, demographics, disability, veteran status, criminal history, relocation and clearance are never sent.</li>
       <li><strong>Import from LinkedIn</strong> — sends the text read from your LinkedIn profile pages to turn it into a structured profile.</li>
       <li><strong>Upload a resume</strong> (classic profile page or web app) — sends the resume's text to turn it into a structured profile.</li>
       <li><strong>Suggest skills</strong> (web app, Profile coach) — sends your confirmed facts (job titles and dates but not employers, achievements as written, skills, projects, degrees, certifications) and the skills you said no to, to suggest skills you probably have. Runs when you ask, after onboarding, when you move the slider, and at browser startup if your profile changed. Set the slider to 0% to turn it off.</li>

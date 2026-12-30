@@ -305,7 +305,9 @@
           <button class="jm-btn jm-btn-secondary" id="jmAutofill">AutoFill Application</button>
           <button class="jm-btn jm-btn-success" id="jmSaveJob" style="display:none">Save Job</button>
           <button class="jm-btn jm-btn-applied" id="jmMarkApplied" style="display:none">Mark as Applied</button>
-          <button class="jm-btn jm-btn-outline" id="jmTailorBtn" style="display:none" title="Opens this job's tailored resume and cover letter in AutoJobMatch">&#128196; Tailor resume &amp; cover letter</button>
+          <button class="jm-btn jm-btn-outline" id="jmCoverLetterBtn" style="display:none">&#9993; Cover Letter</button>
+          <button class="jm-btn jm-btn-outline" id="jmRewriteBulletsBtn" style="display:none">&#9997; Improve Resume Bullets</button>
+          <button class="jm-btn jm-btn-outline" id="jmTailoredResumeBtn" style="display:none">&#128196; Generate Tailored Resume</button>
         </div>
 
         <div class="jm-autofill-warning" id="jmAutofillWarning" style="display:none">
@@ -366,6 +368,50 @@
         </div>
         <div class="jm-trunc-notice" id="jmResumeTruncNotice">
           &#9888; Note: Your resume was truncated for analysis. Consider shortening it for better results.
+        </div>
+
+        <!-- Cover letter output -->
+        <div class="jm-section" id="jmCoverLetterSection" style="display:none">
+          <div class="jm-section-head">
+            <h3>Cover Letter</h3>
+            <div class="jm-section-head-actions">
+              <button class="jm-btn jm-btn-secondary jm-copy-btn" id="jmCopyCoverLetter">Copy</button>
+              <div class="jm-download-wrap">
+                <button class="jm-btn jm-btn-secondary" id="jmDownloadCoverLetter" type="button" aria-haspopup="menu" aria-expanded="false">Download &#9662;</button>
+                <div class="jm-download-menu" id="jmDownloadCoverLetterMenu" role="menu" hidden>
+                  <button class="jm-download-item" type="button" data-fmt="docx" role="menuitem">.docx</button>
+                  <button class="jm-download-item" type="button" data-fmt="pdf"  role="menuitem">.pdf</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="jm-cover-letter" id="jmCoverLetterText"></div>
+        </div>
+
+        <!-- Bullet rewriter output -->
+        <div class="jm-section" id="jmBulletSection" style="display:none">
+          <h3>Improved Resume Bullets</h3>
+          <div id="jmBulletList"></div>
+          <div class="jm-add-bullet-area" id="jmAddBulletArea" style="display:none;">
+            <button class="jm-add-bullet-trigger" id="jmAddBulletTrigger">+ Add Custom Bullet</button>
+            <div class="jm-add-bullet-form" id="jmAddBulletForm">
+              <label style="font-size:11px;font-weight:600;color:var(--jm-text-secondary);display:block;margin-bottom:4px;">Add under:</label>
+              <select class="jm-add-bullet-select" id="jmAddBulletTarget"></select>
+              <label style="font-size:11px;font-weight:600;color:var(--jm-text-secondary);display:block;margin-bottom:4px;">Describe what you did:</label>
+              <textarea class="jm-add-bullet-input" id="jmAddBulletInput" placeholder="e.g. built a dashboard for tracking sales metrics using React and D3..."></textarea>
+              <div class="jm-add-bullet-actions">
+                <button class="jm-btn jm-btn-primary" id="jmAddBulletGenerate" style="font-size:11px;padding:5px 14px;">Generate</button>
+                <button class="jm-btn jm-btn-secondary" id="jmAddBulletCancel" style="font-size:11px;padding:5px 14px;">Cancel</button>
+              </div>
+            </div>
+          </div>
+          <button class="jm-btn jm-btn-outline" id="jmTailoredResumeBtnBottom" style="display:none;margin-top:10px;width:100%;">&#128196; Generate Tailored Resume</button>
+        </div>
+
+        <!-- Tailored resume output -->
+        <div class="jm-section" id="jmTailoredResumeSection" style="display:none">
+          <h3>Tailored Resume</h3>
+          <div id="jmTailoredResumeStatus" class="jm-resume-status-card"></div>
         </div>
 
         <!-- Job notes (always visible) -->
@@ -752,8 +798,8 @@
         border-radius: 10px;
         border: 1px solid var(--jm-border);
       }
-      /* Sections that contain card children — no card bg */
-      #jmAutofillPreview {
+      /* Sections that contain card children (bullets, cover letter) — no card bg */
+      #jmBulletSection, #jmCoverLetterSection, #jmAutofillPreview {
         background: none;
         border: none;
         padding: 0;
@@ -795,6 +841,42 @@
       .jm-preview-row.jm-needs-input { background: #fffbeb; border-color: #fde68a; }
       .jm-preview-row.jm-needs-input .jm-preview-val { color: #92400e; }
       .jm-preview-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+      /* Tailored Resume Section */
+      #jmTailoredResumeSection {
+        background: none;
+        border: none;
+        padding: 0;
+        overflow: visible;
+      }
+      .jm-resume-status-card {
+        background: var(--jm-card-bg);
+        border: 1px solid var(--jm-border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        font-size: 13px;
+        line-height: 1.6;
+        color: var(--jm-text);
+      }
+      .jm-resume-status-card.success { border-left: 3px solid var(--jm-success, #16a34a); }
+      .jm-resume-status-card.error { border-left: 3px solid #dc2626; }
+      .jm-resume-status-card .jm-resume-stat-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+        font-size: 13px;
+      }
+      .jm-resume-status-card .jm-resume-stat-row:last-child { margin-bottom: 0; }
+      .jm-resume-status-card .jm-resume-warn {
+        font-size: 11px;
+        color: #b45309;
+        background: #fef3c7;
+        border-radius: 6px;
+        padding: 6px 10px;
+        margin-top: 8px;
+        line-height: 1.5;
+      }
 
       .jm-section h3 {
         font-size: 11px;
@@ -1177,6 +1259,351 @@
         display: none;
       }
 
+      /* Cover letter */
+      .jm-cover-letter {
+        background: var(--jm-card-bg);
+        border: 1px solid var(--jm-border);
+        border-radius: 8px;
+        padding: 12px 14px;
+        font-size: 12.5px;
+        line-height: 1.7;
+        color: var(--jm-text);
+        white-space: pre-wrap;
+        max-height: 260px;
+        overflow-y: auto;
+        margin-bottom: 8px;
+      }
+      /* Action button group inside a section head (Copy + Download dropdown) */
+      .jm-section-head-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      /* Download dropdown — sits to the right of the Copy button */
+      .jm-download-wrap {
+        position: relative;
+        display: inline-block;
+      }
+      .jm-download-menu {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        min-width: 120px;
+        margin-top: 4px;
+        background: var(--jm-bg);
+        border: 1px solid var(--jm-border);
+        border-radius: 4px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 10;
+        padding: 4px 0;
+      }
+      .jm-download-menu[hidden] {
+        display: none;
+      }
+      .jm-download-item {
+        display: block;
+        width: 100%;
+        padding: 8px 12px;
+        text-align: left;
+        background: none;
+        border: none;
+        color: var(--jm-text);
+        cursor: pointer;
+        font-size: 13px;
+        font-family: inherit;
+      }
+      .jm-download-item:hover:not(:disabled) {
+        background: var(--jm-hover-bg);
+      }
+      .jm-download-item:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .jm-copy-btn {
+        font-size: 12px;
+        padding: 5px 12px;
+        float: right;
+        margin-top: -2px;
+      }
+      .jm-section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      .jm-section-head h3 { margin-bottom: 0; }
+
+      /* Bullet rewriter */
+      .jm-bullet-item {
+        background: var(--jm-card-bg);
+        border: 1px solid var(--jm-border);
+        border-radius: 12px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .jm-bullet-item.jm-custom-bullet { border-left: 3px solid var(--jm-primary); }
+      .jm-bullet-item.jm-excluded { opacity: 0.4; }
+      .jm-bullet-item.jm-excluded .jm-bullet-after { text-decoration: line-through; }
+
+      .jm-bullet-job {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        color: var(--jm-primary);
+        white-space: normal;
+        word-wrap: break-word;
+        line-height: 1.3;
+      }
+
+      .jm-bullet-before {
+        font-size: 11px;
+        color: var(--jm-text-muted);
+        text-decoration: line-through;
+        margin: 10px 0 8px;
+        line-height: 1.5;
+        padding: 8px 10px;
+        background: rgba(128,128,128,0.04);
+        border-radius: 6px;
+      }
+
+      .jm-bullet-after {
+        font-size: 12px;
+        color: var(--jm-text);
+        margin-bottom: 10px;
+        line-height: 1.6;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--jm-border);
+        background: rgba(128,128,128,0.02);
+        transition: border-color 0.15s, background 0.15s;
+        outline: none;
+      }
+      .jm-bullet-after:hover {
+        border-color: var(--jm-primary);
+        background: rgba(128,128,128,0.04);
+      }
+      .jm-bullet-after:focus {
+        border-color: var(--jm-primary);
+        background: var(--jm-card-bg);
+        box-shadow: 0 0 0 2px rgba(59,130,246,0.1);
+      }
+
+      /* Skills button & panel */
+      .jm-bullet-skills-btn {
+        font-size: 10px;
+        padding: 3px 8px;
+        cursor: pointer;
+        background: none;
+        border: 1px solid var(--jm-border);
+        border-radius: 5px;
+        color: var(--jm-text-secondary);
+        transition: all 0.15s;
+        margin-left: auto;
+        white-space: nowrap;
+      }
+      .jm-bullet-skills-btn:hover {
+        border-color: var(--jm-primary);
+        color: var(--jm-primary);
+      }
+      .jm-bullet-skills-btn.jm-active {
+        border-color: var(--jm-primary);
+        color: var(--jm-primary);
+        background: rgba(59,130,246,0.08);
+      }
+
+      .jm-bullet-skills-panel {
+        display: none;
+        margin: 8px 0 4px;
+        padding: 10px 12px;
+        background: rgba(128,128,128,0.03);
+        border: 1px solid var(--jm-border);
+        border-radius: 8px;
+      }
+      .jm-bullet-skills-panel.jm-open { display: block; }
+
+      .jm-bullet-skills-label {
+        font-size: 9px;
+        font-weight: 700;
+        color: var(--jm-text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        margin-bottom: 8px;
+      }
+
+      .jm-bullet-skills-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .jm-skill-chip {
+        font-size: 10px;
+        padding: 4px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+        border: 1px solid rgba(59,130,246,0.3);
+        color: var(--jm-primary);
+        background: rgba(59,130,246,0.06);
+        transition: all 0.15s;
+        user-select: none;
+        line-height: 1.2;
+      }
+      .jm-skill-chip:hover {
+        border-color: var(--jm-primary);
+        background: rgba(59,130,246,0.12);
+      }
+      .jm-skill-chip.jm-excluded-skill {
+        border-color: var(--jm-border);
+        color: var(--jm-text-muted);
+        background: transparent;
+        text-decoration: line-through;
+        opacity: 0.45;
+      }
+      /* Add bullet area */
+      .jm-add-bullet-area {
+        margin-top: 14px;
+        padding: 14px;
+        border: 1px dashed var(--jm-border);
+        border-radius: 10px;
+        background: var(--jm-card-bg);
+      }
+      .jm-add-bullet-area.jm-open { border-style: solid; border-color: var(--jm-primary); }
+      .jm-add-bullet-trigger {
+        width: 100%;
+        padding: 8px;
+        border: none;
+        background: none;
+        color: var(--jm-primary);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: center;
+      }
+      .jm-add-bullet-trigger:hover { text-decoration: underline; }
+      .jm-add-bullet-form { display: none; }
+      .jm-add-bullet-form.jm-open { display: block; }
+      .jm-add-bullet-select {
+        width: 100%;
+        padding: 8px 10px;
+        font-size: 12px;
+        border: 1px solid var(--jm-border);
+        border-radius: 8px;
+        background: var(--jm-card-bg);
+        color: var(--jm-text);
+        margin-bottom: 8px;
+      }
+      .jm-add-bullet-input {
+        width: 100%;
+        padding: 10px;
+        font-size: 12px;
+        border: 1px solid var(--jm-border);
+        border-radius: 8px;
+        background: var(--jm-card-bg);
+        color: var(--jm-text);
+        resize: vertical;
+        min-height: 60px;
+        font-family: inherit;
+        outline: none;
+        line-height: 1.5;
+      }
+      .jm-add-bullet-input:focus { border-color: var(--jm-primary); }
+      .jm-add-bullet-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+      /* "New" tag for custom bullets */
+      .jm-bullet-custom-tag {
+        font-size: 9px;
+        background: var(--jm-primary);
+        color: white;
+        padding: 3px 8px;
+        border-radius: 5px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        line-height: 1;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+
+      /* Bullet action buttons (Copy, Refresh) */
+      .jm-bullet-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding-top: 4px;
+      }
+      .jm-bullet-copy {
+        font-size: 10px;
+        padding: 4px 10px;
+        border-radius: 5px;
+      }
+      .jm-bullet-refresh {
+        font-size: 12px;
+        padding: 4px 8px;
+        cursor: pointer;
+        background: none;
+        border: 1px solid var(--jm-border);
+        border-radius: 5px;
+        color: var(--jm-text-secondary);
+        transition: all 0.15s;
+      }
+      .jm-bullet-refresh:hover {
+        border-color: var(--jm-primary);
+        color: var(--jm-primary);
+        background: rgba(59,130,246,0.06);
+      }
+      .jm-bullet-refresh:disabled { opacity: 0.4; cursor: not-allowed; }
+      @keyframes jm-spin-refresh { to { transform: rotate(360deg); } }
+      .jm-bullet-refresh.jm-spinning { animation: jm-spin-refresh 0.8s linear infinite; }
+
+      /* Bullet header row */
+      .jm-bullet-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .jm-bullet-toggle-wrap {
+        position: relative;
+        flex-shrink: 0;
+      }
+      .jm-bullet-toggle { width: 14px; height: 14px; accent-color: var(--jm-primary); cursor: pointer; }
+      .jm-bullet-toggle-wrap::before {
+        content: attr(data-tip);
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 0;
+        background: #1e293b;
+        color: #f1f5f9;
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.4;
+        padding: 6px 10px;
+        border-radius: 6px;
+        white-space: nowrap;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 10;
+      }
+      .jm-bullet-toggle-wrap::after {
+        content: '';
+        position: absolute;
+        bottom: calc(100% + 2px);
+        left: 7px;
+        border: 5px solid transparent;
+        border-top-color: #1e293b;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 10;
+      }
+      .jm-bullet-toggle-wrap:hover::before,
+      .jm-bullet-toggle-wrap:hover::after {
+        opacity: 1;
+      }
+      .jm-bullet-item.jm-excluded { opacity: 0.45; }
+      .jm-bullet-item.jm-excluded .jm-bullet-after { text-decoration: line-through; }
+
       /* Job notes */
       .jm-notes-section {
         border-top: 1px solid var(--jm-border);
@@ -1312,7 +1739,28 @@
     panel.querySelector('#jmSaveJob').addEventListener('click', saveJob);
 
     panel.querySelector('#jmMarkApplied').addEventListener('click', markApplied);
-    panel.querySelector('#jmTailorBtn').addEventListener('click', openReview);
+    panel.querySelector('#jmCoverLetterBtn').addEventListener('click', generateCoverLetter);
+    panel.querySelector('#jmRewriteBulletsBtn').addEventListener('click', rewriteBullets);
+    panel.querySelector('#jmTailoredResumeBtn').addEventListener('click', generateTailoredResume);
+    panel.querySelector('#jmTailoredResumeBtnBottom').addEventListener('click', generateTailoredResume);
+
+    // Add custom bullet UI
+    panel.querySelector('#jmAddBulletTrigger').addEventListener('click', () => {
+      const form = shadowRoot.getElementById('jmAddBulletForm');
+      const area = shadowRoot.getElementById('jmAddBulletArea');
+      const trigger = shadowRoot.getElementById('jmAddBulletTrigger');
+      form.classList.add('jm-open');
+      area.classList.add('jm-open');
+      trigger.style.display = 'none';
+      populateAddBulletDropdown();
+    });
+    panel.querySelector('#jmAddBulletCancel').addEventListener('click', () => {
+      shadowRoot.getElementById('jmAddBulletForm').classList.remove('jm-open');
+      shadowRoot.getElementById('jmAddBulletArea').classList.remove('jm-open');
+      shadowRoot.getElementById('jmAddBulletTrigger').style.display = '';
+      shadowRoot.getElementById('jmAddBulletInput').value = '';
+    });
+    panel.querySelector('#jmAddBulletGenerate').addEventListener('click', generateCustomBullet);
     // Autofill preview gate (C5)
     panel.querySelector('#jmApplyFill').addEventListener('click', applyAutofill);
     panel.querySelector('#jmCancelFill').addEventListener('click', cancelAutofill);
@@ -1336,6 +1784,69 @@
       _visaSectionOpen = e.target.open;
       try { chrome.storage.local.set({ [VISA_OPEN_KEY]: _visaSectionOpen }); } catch (_) {}
     });
+    panel.querySelector('#jmCopyCoverLetter').addEventListener('click', () => {
+      const text = shadowRoot.getElementById('jmCoverLetterText').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = shadowRoot.getElementById('jmCopyCoverLetter');
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = orig; }, 1500);
+      }).catch(() => {});
+    });
+
+    // ── Cover letter Download dropdown ──
+    const downloadBtn  = panel.querySelector('#jmDownloadCoverLetter');
+    const downloadMenu = panel.querySelector('#jmDownloadCoverLetterMenu');
+
+    function closeDownloadMenu() {
+      if (!downloadMenu) return;
+      downloadMenu.hidden = true;
+      downloadBtn.setAttribute('aria-expanded', 'false');
+    }
+    function openDownloadMenu() {
+      if (!downloadMenu) return;
+      downloadMenu.hidden = false;
+      downloadBtn.setAttribute('aria-expanded', 'true');
+    }
+
+    if (downloadBtn && downloadMenu) {
+      downloadBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (downloadMenu.hidden) openDownloadMenu();
+        else closeDownloadMenu();
+      });
+
+      // Outside-click closes the menu. We listen on the shadow root so we
+      // only see clicks inside our shadow DOM — page clicks come through as
+      // a separate event on document, which is fine since they don't
+      // intersect with the menu's coordinates anyway.
+      shadowRoot.addEventListener('mousedown', (e) => {
+        if (downloadMenu.hidden) return;
+        if (!e.composedPath().includes(downloadBtn) &&
+            !e.composedPath().includes(downloadMenu)) {
+          closeDownloadMenu();
+        }
+      });
+
+      // Escape closes and returns focus to the trigger.
+      downloadMenu.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeDownloadMenu(); downloadBtn.focus(); }
+      });
+      downloadBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !downloadMenu.hidden) {
+          closeDownloadMenu();
+        }
+      });
+
+      panel.querySelectorAll('.jm-download-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          const fmt = item.dataset.fmt;
+          if (fmt === 'docx' || fmt === 'pdf') {
+            downloadCoverLetter(fmt);
+          }
+        });
+      });
+    }
 
     panel.querySelector('#jmNotesInput').addEventListener('blur', saveJobNotes);
     panel.querySelector('#jmNotesInput').addEventListener('input', saveJobNotes);
@@ -1745,8 +2256,8 @@
 
       // Hide all result sections so the panel is clean for the new resume
       ['jmScoreSection','jmMatchingSection','jmMissingSection','jmRecsSection',
-       'jmInsightsSection','jmKeywordsSection',
-       'jmSaveJob','jmMarkApplied','jmTailorBtn'
+       'jmInsightsSection','jmKeywordsSection','jmCoverLetterSection','jmBulletSection',
+       'jmSaveJob','jmMarkApplied','jmCoverLetterBtn','jmRewriteBulletsBtn'
       ].forEach(id => {
         const el = shadowRoot.getElementById(id);
         if (el) el.style.display = 'none';
@@ -2433,7 +2944,9 @@
       shadowRoot.getElementById('jmSaveJob').style.display = 'flex';
       const cachedAppliedBtn = shadowRoot.getElementById('jmMarkApplied');
       if (cachedAppliedBtn.textContent !== 'Applied') cachedAppliedBtn.style.display = 'flex';
-      shadowRoot.getElementById('jmTailorBtn').style.display = 'flex';
+      shadowRoot.getElementById('jmCoverLetterBtn').style.display = 'flex';
+      shadowRoot.getElementById('jmRewriteBulletsBtn').style.display = 'flex';
+      shadowRoot.getElementById('jmTailoredResumeBtn').style.display = 'flex';
       btn.textContent = 'Re-Analyze';
       setStatus('Showing cached results.', 'success');
       setTimeout(clearStatus, 2000);
@@ -2492,13 +3005,19 @@
       shadowRoot.getElementById('jmTruncNotice').style.display = response.jdTruncated ? 'block' : 'none';
       shadowRoot.getElementById('jmResumeTruncNotice').style.display = response.truncated ? 'block' : 'none';
 
-      // Show the save, applied and tailor buttons
+      // Show save, applied, cover letter, bullet rewriter buttons
       shadowRoot.getElementById('jmSaveJob').style.display = 'flex';
       const appliedBtn = shadowRoot.getElementById('jmMarkApplied');
       if (appliedBtn.textContent !== 'Applied') {
         appliedBtn.style.display = 'flex';
       }
-      shadowRoot.getElementById('jmTailorBtn').style.display = 'flex';
+      shadowRoot.getElementById('jmCoverLetterBtn').style.display = 'flex';
+      shadowRoot.getElementById('jmRewriteBulletsBtn').style.display = 'flex';
+      shadowRoot.getElementById('jmTailoredResumeBtn').style.display = 'flex';
+      // Reset any previous AI output sections
+      shadowRoot.getElementById('jmCoverLetterSection').style.display = 'none';
+      shadowRoot.getElementById('jmBulletSection').style.display = 'none';
+      shadowRoot.getElementById('jmTailoredResumeSection').style.display = 'none';
     } catch (err) {
       setStatus('Error: ' + err.message, 'error');
     } finally {
@@ -2948,29 +3467,577 @@
   }
 
 
-  // ─── Tailoring (P5.4) ──────────────────────────────────────────
-  // Tailored resumes and cover letters are made, checked and downloaded on
-  // the web app's Review page, where every line shows the facts it comes
-  // from. The panel only opens it; the worker picks the job from this
-  // page's URL and saves it to Jobs first if it isn't there yet.
+  // ─── Cover letter ─────────────────────────────────────────────
 
-  async function openReview() {
-    const btn = shadowRoot.getElementById('jmTailorBtn');
-    btn.disabled = true;
+  /**
+   * Format a Date as "May 11, 2026" — used in the cover-letter file body.
+   */
+  function formatLongDate(d) {
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  /**
+   * Join the user's present contact fields with " · " for the cover-letter
+   * letterhead. Empty fields are skipped — the line is omitted entirely if
+   * every field is empty.
+   */
+  function buildContactLine(profile) {
+    if (!profile) return '';
+    const fields = [profile.email, profile.phone, profile.linkedin, profile.location, profile.website];
+    return fields.map(f => (f || '').trim()).filter(Boolean).join(' · ');
+  }
+
+  /**
+   * Builds and downloads the cover letter as either .docx or .pdf.
+   * Returns silently on success (browser download chrome appears).
+   * On error, surfaces via setStatus().
+   */
+  async function downloadCoverLetter(format) {
+    const text = (shadowRoot.getElementById('jmCoverLetterText')?.textContent || '').trim();
+    if (!text)                  { setStatus('Cover letter is empty', 'error'); return; }
+    if (!currentAnalysis)       { setStatus('Generate the cover letter first', 'error'); return; }
+
+    const downloadBtn  = shadowRoot.getElementById('jmDownloadCoverLetter');
+    const items        = shadowRoot.querySelectorAll('.jm-download-item');
+    // Keep the label's nodes (not its HTML) so it can be restored as-is.
+    const originalLabel = downloadBtn ? [...downloadBtn.childNodes] : [];
+
+    // Disable while building
+    if (downloadBtn) { downloadBtn.disabled = true; downloadBtn.innerHTML = '<span class="jm-spinner"></span> Working...'; }
+    items.forEach(i => { i.disabled = true; });
+
     try {
-      const { found } = await sendMessage({
-        type: 'OPEN_REVIEW',
-        jobData: {
-          title: extractJobTitle() || currentAnalysis?.title || '',
-          company: extractCompany() || currentAnalysis?.company || '',
-          description: extractJobDescription(),
+      const profile = await sendMessage({ type: 'GET_PROFILE' });
+      const result  = await sendMessage({
+        type:    'BUILD_COVER_LETTER_FILE',
+        format,
+        text,
+        header:  {
+          name:        (profile?.name || '').trim(),
+          contactLine: buildContactLine(profile),
+        },
+        today:   formatLongDate(new Date()),
+        jobMeta: {
+          company: currentAnalysis.company || '',
+          title:   currentAnalysis.title   || '',
         },
       });
-      if (!found) setStatus('This page could not be added to your jobs, so Review opened its list.', 'error');
+
+      if (!result || !result.bytesBase64) {
+        throw new Error('No bytes returned from background');
+      }
+
+      // chrome.runtime.sendMessage JSON-serializes the envelope, so the
+      // background hands us bytes as a base64 string. Decode into a real
+      // Uint8Array so the Blob contains binary, not "[object Object]".
+      const binary = atob(result.bytesBase64);
+      const bytes  = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+      const blob = new Blob([bytes], { type: result.mime });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = result.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      // Revoke after a tick so the browser has time to start the download.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setStatus('Could not generate cover letter file: ' + (err?.message || err), 'error');
+    } finally {
+      if (downloadBtn) { downloadBtn.disabled = false; downloadBtn.replaceChildren(...originalLabel); }
+      items.forEach(i => { i.disabled = false; });
+      // Close menu after action (mirrors success and error paths).
+      const menu = shadowRoot.getElementById('jmDownloadCoverLetterMenu');
+      if (menu) { menu.hidden = true; downloadBtn?.setAttribute('aria-expanded', 'false'); }
+    }
+  }
+
+  /**
+   * Generates a tailored cover letter for the current job via the AI and
+   * displays it in the Cover Letter section of the panel.
+   * Requires a completed analysis (currentAnalysis must be non-null).
+   * @async
+   */
+  async function generateCoverLetter() {
+    const btn = shadowRoot.getElementById('jmCoverLetterBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="jm-spinner"></span> Writing...';
+    try {
+      if (!currentAnalysis) throw new Error('Analyze the job first.');
+      const jd = extractJobDescription();
+      // Re-scrape company fresh (cached value may be stale or wrong)
+      const freshCompany = extractCompany() || currentAnalysis.company || '';
+      const freshTitle = extractJobTitle() || currentAnalysis.title || '';
+      const clResult = await sendMessage({
+        type: 'GENERATE_COVER_LETTER',
+        jobDescription: jd,
+        analysis: {
+          matchingSkills: currentAnalysis.matchingSkills,
+          matchScore: currentAnalysis.matchScore
+        },
+        jobMeta: {
+          title: freshTitle,
+          company: freshCompany,
+          location: currentAnalysis.location || '',
+          salary: currentAnalysis.salary || ''
+        }
+      });
+      // Support both old string and new object response format
+      const text = typeof clResult === 'string' ? clResult : clResult.text;
+      const clTruncated = typeof clResult === 'object' && clResult.truncated;
+      shadowRoot.getElementById('jmCoverLetterText').textContent = text;
+      const section = shadowRoot.getElementById('jmCoverLetterSection');
+      section.style.display = 'block';
+      scrollPanelTo(section);
     } catch (err) {
       setStatus('Error: ' + err.message, 'error');
     } finally {
       btn.disabled = false;
+      btn.innerHTML = '&#9993; Cover Letter';
+    }
+  }
+
+  // ─── Bullet rewriter ──────────────────────────────────────────
+
+  /**
+   * Requests AI-rewritten resume bullets targeted at the current job's missing skills.
+   * Shows the Improved Resume Bullets section immediately (before AI responds) so the
+   * user can see a loading state, then populates it with before/after pairs.
+   * Each bullet has a Copy button to copy the improved version to clipboard.
+   * @async
+   */
+  async function rewriteBullets() {
+    const btn = shadowRoot.getElementById('jmRewriteBulletsBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="jm-spinner"></span> Analyzing...';
+    const section = shadowRoot.getElementById('jmBulletSection');
+    const list = shadowRoot.getElementById('jmBulletList');
+    list.innerHTML = '';
+    section.style.display = 'block';
+    try {
+      if (!currentAnalysis) throw new Error('Analyze the job first.');
+      const jd = extractJobDescription();
+      const bullets = await sendMessage({
+        type: 'REWRITE_BULLETS',
+        jobDescription: jd,
+        missingSkills: currentAnalysis.missingSkills || []
+      });
+
+      if (!Array.isArray(bullets) || bullets.length === 0) {
+        list.innerHTML = '<p style="font-size:12px;color:var(--jm-text-secondary);">No bullet improvements generated. Your resume experience section may be empty or the AI could not suggest improvements.</p>';
+      } else {
+        bullets.forEach(b => {
+          const item = document.createElement('div');
+          item.className = 'jm-bullet-item';
+          // Static skeleton only; the AI text is filled in by fillBulletCard.
+          item.innerHTML = `
+            <div class="jm-bullet-header">
+              <span class="jm-bullet-toggle-wrap" data-tip="Uncheck to exclude from tailored resume"><input type="checkbox" class="jm-bullet-toggle" checked></span>
+              <div class="jm-bullet-job"></div>
+              <button class="jm-bullet-skills-btn" title="Manage missing skills for this bullet">Skills</button>
+            </div>
+            <div class="jm-bullet-skills-panel">
+              <div class="jm-bullet-skills-label">Missing skills to include (click to exclude)</div>
+              <div class="jm-bullet-skills-list"></div>
+            </div>
+            <div class="jm-bullet-before"></div>
+            <div class="jm-bullet-after" contenteditable="true" spellcheck="false" title="Click to edit — changes are used when regenerating or generating tailored resume"></div>
+            <div class="jm-bullet-actions">
+              <button class="jm-btn jm-btn-secondary jm-bullet-copy">Copy</button>
+              <button class="jm-bullet-refresh" title="Regenerate this bullet">&#8635;</button>
+            </div>`;
+          fillBulletCard(item, {
+            job: b.job || '',
+            before: b.original || '',
+            after: b.improved || '',
+            skills: currentAnalysis.missingSkills || [],
+          });
+          // Include/exclude toggle
+          item.querySelector('.jm-bullet-toggle').addEventListener('change', (e) => {
+            item.classList.toggle('jm-excluded', !e.target.checked);
+            e.target.closest('.jm-bullet-toggle-wrap').dataset.tip = e.target.checked
+              ? 'Uncheck to exclude from tailored resume'
+              : 'Check to include in tailored resume';
+          });
+
+          // Skills panel toggle
+          item.querySelector('.jm-bullet-skills-btn').addEventListener('click', () => {
+            const panel = item.querySelector('.jm-bullet-skills-panel');
+            const btn = item.querySelector('.jm-bullet-skills-btn');
+            panel.classList.toggle('jm-open');
+            btn.classList.toggle('jm-active');
+          });
+
+          // Skill chip toggle (click to include/exclude)
+          item.querySelectorAll('.jm-skill-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+              chip.classList.toggle('jm-excluded-skill');
+            });
+          });
+
+          // Copy button
+          item.querySelector('.jm-bullet-copy').addEventListener('click', () => {
+            const currentText = item.querySelector('.jm-bullet-after').textContent;
+            navigator.clipboard.writeText(currentText).then(() => {
+              const cb = item.querySelector('.jm-bullet-copy');
+              cb.textContent = 'Copied!';
+              setTimeout(() => { cb.textContent = 'Copy'; }, 1500);
+            }).catch(() => {});
+          });
+
+          // Regenerate — uses only the included skills for this bullet
+          item.querySelector('.jm-bullet-refresh').addEventListener('click', async (e) => {
+            const refreshBtn = e.currentTarget;
+            refreshBtn.disabled = true;
+            refreshBtn.classList.add('jm-spinning');
+            try {
+              const jd = extractJobDescription();
+              const original = item.querySelector('.jm-bullet-before').textContent;
+              const currentEdit = item.querySelector('.jm-bullet-after').textContent.trim();
+              const bulletSkills = [];
+              const excludedSkills = [];
+              item.querySelectorAll('.jm-skill-chip').forEach(chip => {
+                if (chip.classList.contains('jm-excluded-skill')) {
+                  excludedSkills.push(chip.dataset.skill);
+                } else {
+                  bulletSkills.push(chip.dataset.skill);
+                }
+              });
+              const newBullet = await sendMessage({
+                type: 'REWRITE_SINGLE_BULLET',
+                originalBullet: original,
+                currentEdit: currentEdit !== original ? currentEdit : '',
+                jobDescription: jd,
+                missingSkills: bulletSkills,
+                excludedSkills
+              });
+              item.querySelector('.jm-bullet-after').textContent = newBullet;
+            } catch (err) {
+              item.querySelector('.jm-bullet-after').textContent = 'Error: ' + err.message;
+            } finally {
+              refreshBtn.disabled = false;
+              refreshBtn.classList.remove('jm-spinning');
+            }
+          });
+          list.appendChild(item);
+        });
+        // Show add custom bullet area and bottom generate button
+        shadowRoot.getElementById('jmAddBulletArea').style.display = 'block';
+        shadowRoot.getElementById('jmTailoredResumeBtnBottom').style.display = 'flex';
+      }
+    } catch (err) {
+      list.replaceChildren(h('p', { style: { fontSize: '12px', color: '#dc2626' } }, `Error: ${err.message}`));
+    } finally {
+      scrollPanelTo(section);
+      btn.disabled = false;
+      btn.innerHTML = '&#9997; Improve Resume Bullets';
+    }
+  }
+
+  // ─── Tailored resume generator ───────────────────────────────
+
+  /**
+   * Generates a tailored DOCX resume by sending rewritten bullets to the
+   * background service worker, which edits the DOCX directly using JSZip.
+   * Downloads the modified DOCX file.
+   * @async
+   */
+  async function generateTailoredResume() {
+    const btn = shadowRoot.getElementById('jmTailoredResumeBtn');
+    const section = shadowRoot.getElementById('jmTailoredResumeSection');
+    const status = shadowRoot.getElementById('jmTailoredResumeStatus');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="jm-spinner"></span> Generating...';
+    section.style.display = 'block';
+    status.className = 'jm-resume-status-card';
+    status.innerHTML = '';
+
+    try {
+      if (!currentAnalysis) throw new Error('Analyze the job first.');
+
+      // Collect only CHECKED bullets from the UI (both rewritten and custom)
+      const bulletItems = shadowRoot.querySelectorAll('.jm-bullet-item');
+      const rewrittenBullets = [];
+      const customBullets = [];
+      bulletItems.forEach(item => {
+        // Skip excluded bullets (unchecked checkbox adds jm-excluded class)
+        if (item.classList.contains('jm-excluded')) return;
+        const checkbox = item.querySelector('.jm-bullet-toggle');
+        if (checkbox && !checkbox.checked) return;
+        const improved = item.querySelector('.jm-bullet-after')?.textContent || '';
+        if (!improved) return;
+
+        if (item.classList.contains('jm-custom-bullet')) {
+          // Custom bullet — needs to be inserted, not replaced
+          customBullets.push({
+            text: improved,
+            targetSection: item.dataset.targetSection || '',
+            targetIdx: parseInt(item.dataset.targetIdx || '0', 10),
+          });
+        } else {
+          // Rewritten bullet — replaces existing text
+          const original = item.querySelector('.jm-bullet-before')?.textContent || '';
+          if (original && original !== improved) {
+            rewrittenBullets.push({ original, improved });
+          }
+        }
+      });
+
+      if (rewrittenBullets.length === 0 && customBullets.length === 0) {
+        throw new Error('No bullets selected. Click "Improve Resume Bullets" first and check the ones you want to include.');
+      }
+
+      status.className = 'jm-resume-status-card';
+      status.innerHTML = '<span style="color:var(--jm-text-secondary);font-size:12px;">Editing your resume...</span>';
+
+      // Send to background for DOCX editing
+      const result = await sendMessage({
+        type: 'GENERATE_TAILORED_RESUME',
+        rewrittenBullets,
+        customBullets,
+        missingSkills: currentAnalysis.missingSkills || []
+      });
+
+      // Build filename: {originalName}_{company or autoId}.docx
+      const company = (currentAnalysis.company || '').replace(/[^a-zA-Z0-9 ]/g, '').trim().replace(/\s+/g, '_');
+      const baseName = (result.originalFileName || 'resume').replace(/\.docx$/i, '');
+      let downloadName;
+      if (company) {
+        downloadName = `${baseName}_${company}.docx`;
+      } else {
+        const counter = await sendMessage({ type: 'INCREMENT_RESUME_COUNTER' });
+        downloadName = `${baseName}_${counter}.docx`;
+      }
+
+      // Convert base64 to blob and trigger download
+      const binaryString = atob(result.base64);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      const blob = new Blob([bytes.buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = downloadName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      const totalSelected = rewrittenBullets.length + customBullets.length;
+      const totalAll = shadowRoot.querySelectorAll('.jm-bullet-item').length;
+      const skipped = totalAll > totalSelected ? totalAll - totalSelected : 0;
+
+      status.className = 'jm-resume-status-card success';
+      status.style.color = '';
+
+      const replaced = Number(result.replacedCount) || 0;
+      const total    = Number(result.totalBullets) || 0;
+      const inserted = Number(result.insertedCount) || 0;
+      const strong   = (text) => h('strong', null, text);
+      status.replaceChildren(
+        h('div', { className: 'jm-resume-stat-row' },
+          h('span', { style: { fontSize: '16px' } }, '\u2713'),
+          h('span', null, strong('Resume downloaded'), ' as ', strong(downloadName))),
+        h('div', { className: 'jm-resume-stat-row', style: { color: 'var(--jm-text-secondary)', fontSize: '12px' } },
+          h('span', null, 'Replaced ', strong(replaced), ' of ', strong(total), ' bullets'),
+          inserted > 0 ? h('span', null, '\u00B7 Inserted ', strong(inserted), ' new') : null,
+          skipped > 0 ? h('span', null, '\u00B7 ', strong(skipped), ' excluded') : null),
+        replaced < total
+          ? h('div', { style: { fontSize: '11px', color: 'var(--jm-text-secondary)', marginTop: '4px' } },
+              `${total - replaced} bullet(s) could not be matched — the text may be split differently in the DOCX.`)
+          : null,
+        h('div', { className: 'jm-resume-warn' }, '\u26A0 Review the downloaded resume for accuracy before submitting.'),
+      );
+    } catch (err) {
+      status.className = 'jm-resume-status-card error';
+      status.style.color = '';
+      if (err.message === 'DOCX_REQUIRED' || err.message.includes('DOCX_REQUIRED')) {
+        // Each resume slot keeps its own file; this one has no .docx.
+        status.replaceChildren(h('div', { className: 'jm-resume-stat-row' },
+          h('span', { style: { fontSize: '16px' } }, '\u26A0'),
+          h('span', null, 'This resume has no .docx file. In ', h('strong', null, 'Profile'), ', select it and upload it as ', h('strong', null, '.docx'), '.')));
+      } else {
+        status.replaceChildren(h('div', { className: 'jm-resume-stat-row' },
+          h('span', { style: { fontSize: '16px' } }, '\u26A0'),
+          h('span', { style: { color: '#dc2626' } }, err.message)));
+      }
+    } finally {
+      scrollPanelTo(section);
+      btn.disabled = false;
+      btn.innerHTML = '&#128196; Generate Tailored Resume';
+    }
+  }
+
+  // ─── Custom bullet generator ─────────────────────────────────
+
+  /**
+   * Populates the "Add under" dropdown with jobs and projects from the user's profile.
+   */
+  async function populateAddBulletDropdown() {
+    const select = shadowRoot.getElementById('jmAddBulletTarget');
+    select.innerHTML = '';
+    try {
+      const profile = await sendMessage({ type: 'GET_PROFILE' });
+      if (profile?.experience) {
+        profile.experience.forEach((exp, i) => {
+          const opt = document.createElement('option');
+          opt.value = `exp_${i}`;
+          opt.textContent = `${exp.title || 'Role'} at ${exp.company || 'Company'}`;
+          opt.dataset.section = 'experience';
+          opt.dataset.idx = String(i);
+          select.appendChild(opt);
+        });
+      }
+      if (profile?.projects) {
+        profile.projects.forEach((proj, i) => {
+          const opt = document.createElement('option');
+          opt.value = `proj_${i}`;
+          opt.textContent = `Project: ${proj.name || proj.title || 'Untitled'}`;
+          opt.dataset.section = 'projects';
+          opt.dataset.idx = String(i);
+          select.appendChild(opt);
+        });
+      }
+    } catch (_) {
+      const opt = document.createElement('option');
+      opt.textContent = 'Could not load profile';
+      select.appendChild(opt);
+    }
+  }
+
+  /**
+   * Generates a polished bullet from the user's rough description using AI,
+   * then adds it to the bullet list as a custom bullet tagged with the selected job/project.
+   */
+  async function generateCustomBullet() {
+    const input = shadowRoot.getElementById('jmAddBulletInput');
+    const select = shadowRoot.getElementById('jmAddBulletTarget');
+    const genBtn = shadowRoot.getElementById('jmAddBulletGenerate');
+    const description = input.value.trim();
+
+    if (!description) return;
+
+    genBtn.disabled = true;
+    genBtn.textContent = 'Generating...';
+
+    try {
+      const jd = extractJobDescription();
+      const selectedOption = select.options[select.selectedIndex];
+      const targetLabel = selectedOption?.textContent || 'Unknown';
+
+      const polishedBullet = await sendMessage({
+        type: 'GENERATE_CUSTOM_BULLET',
+        description,
+        targetRole: targetLabel,
+        jobDescription: jd,
+        missingSkills: currentAnalysis?.missingSkills || []
+      });
+
+      // Create a new bullet item in the list
+      const list = shadowRoot.getElementById('jmBulletList');
+      const item = document.createElement('div');
+      item.className = 'jm-bullet-item jm-custom-bullet';
+      // Store the target info for DOCX insertion
+      item.dataset.customTarget = selectedOption?.value || '';
+      item.dataset.targetSection = selectedOption?.dataset.section || '';
+      item.dataset.targetIdx = selectedOption?.dataset.idx || '';
+
+      // Static skeleton only; the text is filled in by fillBulletCard.
+      item.innerHTML = `
+        <div class="jm-bullet-header">
+          <span class="jm-bullet-toggle-wrap" data-tip="Uncheck to exclude from tailored resume"><input type="checkbox" class="jm-bullet-toggle" checked></span>
+          <div class="jm-bullet-job"></div>
+          <span class="jm-bullet-custom-tag">New</span>
+          <button class="jm-bullet-skills-btn" title="Manage missing skills for this bullet">Skills</button>
+        </div>
+        <div class="jm-bullet-skills-panel">
+          <div class="jm-bullet-skills-label">Missing skills to include (click to exclude)</div>
+          <div class="jm-bullet-skills-list"></div>
+        </div>
+        <div class="jm-bullet-before" style="text-decoration:none;color:var(--jm-text-muted);font-style:italic;"></div>
+        <div class="jm-bullet-after" contenteditable="true" spellcheck="false" title="Click to edit"></div>
+        <div class="jm-bullet-actions">
+          <button class="jm-btn jm-btn-secondary jm-bullet-copy">Copy</button>
+          <button class="jm-bullet-refresh" title="Regenerate this bullet">&#8635;</button>
+        </div>`;
+      fillBulletCard(item, {
+        job: targetLabel,
+        before: description,
+        after: polishedBullet,
+        skills: currentAnalysis?.missingSkills || [],
+      });
+
+      // Wire events (same as regular bullets)
+      item.querySelector('.jm-bullet-toggle').addEventListener('change', (e) => {
+        item.classList.toggle('jm-excluded', !e.target.checked);
+        e.target.closest('.jm-bullet-toggle-wrap').dataset.tip = e.target.checked
+          ? 'Uncheck to exclude from tailored resume'
+          : 'Check to include in tailored resume';
+      });
+      item.querySelector('.jm-bullet-skills-btn').addEventListener('click', () => {
+        item.querySelector('.jm-bullet-skills-panel').classList.toggle('jm-open');
+        item.querySelector('.jm-bullet-skills-btn').classList.toggle('jm-active');
+      });
+      item.querySelectorAll('.jm-skill-chip').forEach(chip => {
+        chip.addEventListener('click', () => chip.classList.toggle('jm-excluded-skill'));
+      });
+      item.querySelector('.jm-bullet-copy').addEventListener('click', () => {
+        navigator.clipboard.writeText(item.querySelector('.jm-bullet-after').textContent).then(() => {
+          const cb = item.querySelector('.jm-bullet-copy');
+          cb.textContent = 'Copied!';
+          setTimeout(() => { cb.textContent = 'Copy'; }, 1500);
+        }).catch(() => {});
+      });
+      item.querySelector('.jm-bullet-refresh').addEventListener('click', async (e) => {
+        const refreshBtn = e.currentTarget;
+        refreshBtn.disabled = true;
+        refreshBtn.classList.add('jm-spinning');
+        try {
+          const bulletSkills = [];
+          const excludedSkills = [];
+          item.querySelectorAll('.jm-skill-chip').forEach(chip => {
+            if (chip.classList.contains('jm-excluded-skill')) {
+              excludedSkills.push(chip.dataset.skill);
+            } else {
+              bulletSkills.push(chip.dataset.skill);
+            }
+          });
+          const newBullet = await sendMessage({
+            type: 'GENERATE_CUSTOM_BULLET',
+            description,
+            targetRole: targetLabel,
+            jobDescription: extractJobDescription(),
+            missingSkills: bulletSkills,
+            excludedSkills
+          });
+          item.querySelector('.jm-bullet-after').textContent = newBullet;
+        } catch (err) {
+          item.querySelector('.jm-bullet-after').textContent = 'Error: ' + err.message;
+        } finally {
+          refreshBtn.disabled = false;
+          refreshBtn.classList.remove('jm-spinning');
+        }
+      });
+
+      list.appendChild(item);
+
+      // Reset the form
+      input.value = '';
+      shadowRoot.getElementById('jmAddBulletForm').classList.remove('jm-open');
+      shadowRoot.getElementById('jmAddBulletArea').classList.remove('jm-open');
+      shadowRoot.getElementById('jmAddBulletTrigger').style.display = '';
+    } catch (err) {
+      input.value += '\n\nError: ' + err.message;
+    } finally {
+      genBtn.disabled = false;
+      genBtn.textContent = 'Generate';
     }
   }
 
@@ -3097,6 +4164,19 @@
     return el;
   }
 
+  /**
+   * Fills the dynamic parts of a bullet card whose static skeleton was just
+   * set (job label, before/after text, missing-skill chips). All of it is AI
+   * or profile text, so it goes in as text and dataset values only.
+   */
+  function fillBulletCard(item, { job, before, after, skills }) {
+    item.querySelector('.jm-bullet-job').textContent = job;
+    item.querySelector('.jm-bullet-skills-list').replaceChildren(...(skills || []).map(skill =>
+      h('span', { className: 'jm-skill-chip', dataset: { skill: String(skill) } }, skill)));
+    item.querySelector('.jm-bullet-before').textContent = before;
+    item.querySelector('.jm-bullet-after').textContent = after;
+  }
+
   // ─── Initialize ───────────────────────────────────────────────
   // Build the panel and toggle button immediately on script inject.
   // The panel starts hidden (no .open class); it is shown on first togglePanel() call.
@@ -3179,8 +4259,8 @@
       [
         'jmScoreSection', 'jmMatchingSection', 'jmMissingSection', 'jmRecsSection',
         'jmInsightsSection', 'jmKeywordsSection', 'jmTruncNotice', 'jmResumeTruncNotice',
-        'jmAutofillWarning', 'jmAutofillPreview',
-        'jmJobInfo', 'jmSaveJob', 'jmMarkApplied', 'jmTailorBtn',
+        'jmAutofillWarning', 'jmAutofillPreview', 'jmCoverLetterSection', 'jmBulletSection',
+        'jmJobInfo', 'jmSaveJob', 'jmMarkApplied', 'jmCoverLetterBtn', 'jmRewriteBulletsBtn',
         'jmVisaChip', 'jmH1bChip', 'jmVisaSection'
       ].forEach(id => {
         const el = shadowRoot.getElementById(id);

@@ -19,17 +19,11 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
    Matching skills + missing skills + recommendations all render.
 4. **Re-analyze** — click **Re-Analyze**. New score replaces the old one.
 5. **Notes save** — type into Notes, switch tabs, come back. Notes persist.
-6. **Tailor** — after Analyze, the panel shows **Tailor resume & cover
-   letter** (and no Cover Letter, Improve Resume Bullets or Generate
-   Tailored Resume buttons). Click it: the web app opens on Review for this
-   job.
-7. **Tailor on a new page** — on a job page that isn't in Jobs yet, Analyze
-   and click Tailor: the job is now in **Jobs** (manual) and Review opens
-   for it. Click Tailor again on the same page: the same job opens, with no
-   duplicate in Jobs.
-8. **Tailor without a title** — on a page where the panel finds no job
-   title, Tailor opens Review's list and the panel says the page couldn't
-   be added.
+6. **Cover Letter** — click **Cover Letter**. Letter generates. Copy works.
+7. **Improve Resume Bullets** — click. Bullet cards appear. Edit one. Toggle
+   skill chips on a bullet. Click ↻ to regenerate one bullet.
+8. **Generate Tailored Resume** — click. DOCX downloads. Open it — content
+   matches what you saw on screen.
 9. **AutoFill** — open a Greenhouse job application form (any company on
    `*.greenhouse.io`). Open the panel (toolbar icon, unless Greenhouse is on
    under Job sites) and click **AutoFill Application**. The review lists
@@ -89,7 +83,7 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     and LinkedIn are good tests) and analyze a job so the panel overflows.
     With the pointer over the panel, the wheel and trackpad scroll the panel
     up and down; the page behind it does not move, even at the panel's top
-    or bottom. Over the AutoFill review list, the inner box
+    or bottom. Over the Q&A preview list or cover letter, the inner box
     scrolls first, then the panel. Ctrl+wheel still zooms the page.
 20. **LinkedIn import** — signed in to LinkedIn in this browser, open
     Profile → LinkedIn Profile → **Import from LinkedIn** and accept
@@ -118,10 +112,10 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     Search the file for your key, email, phone and name: none appear.
     **Clear** empties it (export again: no entries).
 24. **LLM router** — with a valid key, run Test connection, Analyze, AutoFill,
-    **Tailor resume** and **Write cover letter** on Review, and **Suggest
-    answers** on the Q&A tab. Each works as before. Export the
+    Cover Letter, Rewrite bullets (all, one, and a custom bullet) and
+    **Suggest answers** on the Q&A tab. Each works as before. Export the
     debug log: there is one `llm call` entry per call with `task` (e.g.
-    `analyze_job@3`), `provider`, `model`, `mode`, `requests`,
+    `analyze_job@1`), `provider`, `model`, `mode`, `requests`,
     `inputTokens` and `outputTokens`, and no prompt or reply text. Repeat
     Test connection and Analyze with another provider (e.g. OpenAI or Groq).
 25. **AI usage and budget** — after a few AI actions, Settings → **AI usage
@@ -141,20 +135,23 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
 27. **Delete resume** — with two resumes in slots (upload a DOCX to the
     second), select the first and click **Delete resume**, then confirm.
     The slot shows its default name with no ● and the page switches to the
-    other resume; Analyze still works with it. Delete
+    other resume; **Generate Tailored Resume** still works for it. Delete
     that one too: the form is blank and the upload prompt is back. Q&A
     answers, applied and saved jobs are unchanged. Cancel at the prompt
     changes nothing.
-28. **Analyze reads the active slot** — with different resumes in Resume 1
-    and Resume 2, switch slots in the panel and click **Re-Analyze** each
-    time: the strengths and gaps follow the active resume.
+28. **Each resume tailors its own DOCX** — upload a DOCX to Resume 1 and a
+    different DOCX to Resume 2. Analyze a job and **Generate Tailored
+    Resume** with each one active: each download is based on that resume's
+    own file. Upload a PDF to Resume 3 and try it: the panel says this
+    resume has no .docx file. Load the LinkedIn import into Resume 2: it
+    asks for a .docx too.
 29. **Web app shell** — right-click the toolbar icon → **Options**: the web
     app opens in a full tab at Profile. The sidebar lists six sections
     (Onboarding, Profile, Profile coach, Preferences, Jobs, Review) and,
     below them, a **Classic profile page** link that opens `profile.html`.
     Click a few: the heading, the highlighted nav item and the tab title
-    follow, and Back/Forward move between them. Jobs and Review open their
-    pages. Type `#/nope` or `#/inbox` in the address bar:
+    follow, and Back/Forward move between them. Jobs and Review say which
+    plan task builds them. Type `#/nope` or `#/inbox` in the address bar:
     "Page not found". Switch the theme to Dark, then open the classic
     profile page (its header also links to the web app): it is Dark too.
     Change it there and the web app tab follows without a reload.
@@ -296,19 +293,12 @@ the batch (`git revert <sha>`) — every batch is one commit, easy to roll back.
     and letter versions and "What you submitted" lists the form's values;
     the ticked skill is now confirmed on Profile. On a LinkedIn job, Open
     and fill only opens the page.
-40. **Prompt checks (P5.4)** — `npm test` runs the injection suite
-    (`tests/unit/promptInjection.test.ts`), one case per AI task. In the
-    extension: Analyze still shows recommendations, strengths, gaps and
-    keywords; **Suggest answers** on the Q&A tab still suggests answers for
-    open questions, including ones under **Learned**; Tailor resume and
-    Write cover letter on Review still work. AI usage shows older panel rows
-    (cover letters, bullet rewrites, custom bullets) marked "retired".
 
 ## Per-site sanity checks (do at least one of each per batch)
 
 | Site | Smoke check |
 |---|---|
-| LinkedIn | Analyze + Tailor (Review opens) + Mark Applied |
+| LinkedIn | Analyze + Cover Letter + Mark Applied |
 | Indeed | Analyze + Score |
 | Greenhouse | AutoFill + Score |
 | Lever | AutoFill + Score |

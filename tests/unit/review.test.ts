@@ -1,8 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { admitMessage } from '../../src/background/messaging/router';
-import { reviewService, jobForPage, reviewHash, urlKey, ReviewError } from '../../src/background/tailor/reviewService';
-import { reviewHref } from '../../src/ui/app/review/ReviewView';
+import { reviewService, jobForPage, urlKey, ReviewError } from '../../src/background/tailor/reviewService';
 import { tailorService, type LetterCall, type TailorCall } from '../../src/background/tailor/tailorService';
 import type { Job } from '../../src/core/jobs/job';
 import type { Claim, ClaimData, ClaimStatus, Contact } from '../../src/core/profile/claims';
@@ -167,20 +166,6 @@ describe('reviewService', () => {
     expect((await svc.markApplied(JOB.id)).submitted).toHaveLength(1);
   });
 
-  it("finds the panel page's job for the Tailor button, capturing it only when missing (P5.4)", async () => {
-    const { svc } = await reviewSetup();
-    const capture = vi.fn(() => Promise.resolve({ ...JOB, id: 'manual:x' }));
-    expect(await svc.jobIdForPage('https://jobs.lever.co/initech/1', capture)).toBe(JOB.id);
-    expect(capture).not.toHaveBeenCalled();
-    expect(await svc.jobIdForPage('https://example.com/careers/9', capture)).toBe('manual:x');
-    expect(await svc.jobIdForPage('https://example.com/careers/9', () => Promise.resolve(null))).toBeNull();
-  });
-
-  it('opens the same Review address the web app links to', () => {
-    expect(reviewHash(JOB.id)).toBe(reviewHref(JOB.id));
-    expect(reviewHash(null)).toBe('#/review');
-  });
-
   it('lists jobs with artifacts or applications', async () => {
     const { svc } = await reviewSetup();
     expect(await svc.list()).toEqual([expect.objectContaining({ jobId: JOB.id, title: 'Backend Engineer', resumeVersion: 1, letterVersion: null, status: 'draft' })]);
@@ -228,11 +213,6 @@ describe('review messages', () => {
       expect(admit(m, content), m.type).toMatchObject({ ok: false, reason: 'forbidden' });
     }
     expect(admit({ type: 'TAILOR_BUILD_FILE', jobId: 'j', kind: 'resume', format: 'exe' }, page).ok).toBe(false);
-  });
-
-  it('lets the panel open Review for its own page', () => {
-    expect(admit({ type: 'OPEN_REVIEW', jobData: { title: 'T', company: 'C' } }, content).ok).toBe(true);
-    expect(admit({ type: 'OPEN_REVIEW' }, content).ok).toBe(false);
   });
 
   it('lets the panel send submitted values with Mark applied, capped', () => {
