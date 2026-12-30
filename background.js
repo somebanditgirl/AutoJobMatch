@@ -50,6 +50,11 @@ import JSZip from './libs/jszip.esm.js';
 import { jsPDF } from './libs/jspdf.es.min.js';
 import {
   PROVIDERS,        // Array of supported provider descriptors (id, name, models, …)
+  buildJobAnalysisPrompt,   // Builds the prompt that scores/analyses a JD against the user's profile
+  buildCoverLetterPrompt,   // Builds the prompt that writes a tailored cover letter
+  buildBulletRewritePrompt, // Builds the prompt that rewrites resume bullets to target a specific JD
+  buildSingleBulletRewritePrompt, // Builds the prompt to regenerate a single bullet
+  buildCustomBulletPrompt, // Builds the prompt to create a new bullet from a description
   buildTestPrompt,          // Builds a minimal "ping" prompt used to validate AI connectivity
   DEFAULT_MODEL,        // Fallback model identifier when the user has not configured one
   DEFAULT_TEMPERATURE,  // Fallback temperature value (typically 0 or 0.7)
@@ -62,7 +67,17 @@ import {
 // see tests/unit/urlKey-parity.test.js — change both copies together.
 import { normalizeUrlForCache } from './lib/urlKey.mjs';
 
-// Cover-letter file builders, used by /review's downloads (fileService).
+// DOCX paragraph helpers extracted to lib/docxBullets.mjs for testability.
+// The duplicate-bullet bug (I7) is fixed inside replaceBulletsInDocXml.
+import {
+  extractParagraphText,
+  normalizeForMatch,
+  replaceBulletsInDocXml,
+  replaceParagraphText,
+} from './lib/docxBullets.mjs';
+
+// Cover-letter file generation — pure builders + filename sanitizer.
+import { buildCoverLetterFilename } from './lib/coverLetterFilename.mjs';
 import { buildCoverLetterDocxParts } from './lib/coverLetterDocx.mjs';
 import { populateCoverLetterPdf } from './lib/coverLetterPdf.mjs';
 import { normalizeAnthropicModel } from './src/core/llm/anthropicModels';
@@ -70,7 +85,6 @@ import { normalizeGeminiModel } from './src/core/llm/geminiModels';
 import { suggestQaAnswers } from './src/core/qa/suggest';
 import { learnFromForm, QA_LEARN_KEY } from './src/background/qa/learnService';
 import { buildResumeParsePrompt } from './src/core/llm/prompts/parseResume';
-import { ANALYZE_PROFILE_MAX, ANALYZE_TEXT_MAX, analysisProfileSlice, buildJobAnalysisPrompt, postCheckAnalysis } from './src/core/llm/prompts/analyzeJob';
 import { chromeImportDeps, importLinkedInProfile } from './src/background/linkedin/importProfile';
 import {
   deleteLinkedIn,
@@ -121,7 +135,6 @@ import {
   createTailorServices,
   TailorError,
   ReviewError,
-  reviewHash,
   openAndFill,
 } from './src/background/legacyBridge';
 
@@ -528,10 +541,16 @@ async function handleAnalyzeJob(jobDescription, jobTitle, company, job) {
   const profile = await getProfile();
   if (!profile) throw new Error('No resume profile found. Upload your resume first.');
 
-  // The prompt sends at most ANALYZE_TEXT_MAX characters of the posting and
-  // no contact details from the profile (src/core/llm/prompts/analyzeJob.ts).
-  const messages = buildJobAnalysisPrompt(profile, { description: jobDescription, title: jobTitle, company });
-  const reply = postCheckAnalysis(await askAI(TASKS.analyzeJob, messages, settings, job));
+  // Truncate long job descriptions to avoid exceeding model context windows.
+  // 8 000 chars is a conservative limit that leaves room for the system prompt
+  // and the profile data that are also injected into the same request.
+  const maxLen = 8000;
+  const truncatedJD = jobDescription.length > maxLen
+    ? jobDescription.substring(0, maxLen) + '\n...[truncated]'
+    : jobDescription;
+
+  const messages = buildJobAnalysisPrompt(profile, truncatedJD, jobTitle, company);
+  const reply = await askAI(TASKS.analyzeJob, messages, settings, job);
   // The score is the rubric's (P3.4), from what the model read out of the
   // posting and the user's claims and preferences; the model only advises.
   const { score, reasons } = await scoring.scorePosting(
@@ -550,8 +569,8 @@ async function handleAnalyzeJob(jobDescription, jobTitle, company, job) {
     filterReasons: reasons.map((r) => r.text),
   };
   // Annotate the result so the UI can inform the user that analysis was partial
-  if (jobDescription.length > ANALYZE_TEXT_MAX) parsed.jdTruncated = true;
-  if (analysisProfileSlice(profile).length >= ANALYZE_PROFILE_MAX) parsed.truncated = true;
+  if (jobDescription.length > maxLen) parsed.jdTruncated = true;
+  if (jobDescription.length > maxLen) parsed.truncated = true;
   return parsed;
 }
 
@@ -779,6 +798,300 @@ async function handleMarkApplied(jobData) {
 }
 
 /**
+ * Generates a tailored cover letter for a specific job using the AI.
+ *
+ * The job description is truncated to 6 000 characters (slightly less than the
+ * analysis handler's 8 000 limit) because cover letter prompts include more
+ * instructional text that itself consumes context window space.  A higher
+ * temperature (0.4) is used here compared with analysis handlers to produce
+ * more natural, varied prose.
+ *
+ * The raw AI text string is returned directly (not JSON-parsed) because a cover
+ * letter is unstructured prose rather than a machine-readable object.
+ *
+ * @async
+ * @param {string} jobDescription - Raw text of the job posting.
+ * @param {Object} analysis       - Existing analysis object for the job (used to
+ *   highlight matching skills and address gaps in the letter).
+ * @throws {Error} If no API key is configured or no profile has been uploaded.
+ * @returns {Promise<string>} The generated cover letter as a plain text string.
+ */
+async function handleGenerateCoverLetter(jobDescription, analysis, jobMeta, job) {
+  const settings = await getSettings();
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Settings.');
+  const profile = await getProfile();
+  if (!profile) throw new Error('No resume profile found. Upload your resume first.');
+
+  // Cover letter prompts are verbose; use a smaller truncation limit than
+  // job analysis to leave more budget for instructions and the profile blob.
+  const maxLen = 6000;
+  const truncatedJD = jobDescription.length > maxLen
+    ? jobDescription.substring(0, maxLen) + '\n...[truncated]'
+    : jobDescription;
+
+  const messages = buildCoverLetterPrompt(profile, truncatedJD, analysis, jobMeta);
+  const { coverLetter } = await askAI(TASKS.coverLetter, messages, settings, job);
+  const result = { text: coverLetter };
+  if (jobDescription.length > maxLen) result.truncated = true;
+  return result;
+}
+
+/**
+ * Rewrites the user's resume experience bullets to better target a specific job.
+ *
+ * Before calling the AI, this function validates that the profile contains at
+ * least one experience entry with a non-trivial description.  Without existing
+ * bullets there is nothing to rewrite, and the AI would produce fabricated
+ * content rather than reformulated real content.
+ *
+ * The router validates the reply against TASKS.rewriteBullets' schema and
+ * reports a truncated reply as its own error.
+ *
+ * @async
+ * @param {string}   jobDescription - Raw text of the target job posting.
+ * @param {string[]} missingSkills  - Skills identified as gaps in the job analysis,
+ *   used to guide which bullets to emphasise or rewrite.
+ * @throws {Error} If no API key is configured, no profile exists, or the profile
+ *   has no experience descriptions to rewrite.
+ * @returns {Promise<Object>} Structured object containing rewritten bullet arrays
+ *   keyed by experience entry.
+ */
+async function handleRewriteBullets(jobDescription, missingSkills, job) {
+  const settings = await getSettings();
+  if (!hasAICredentials(settings)) throw new Error('No API key configured. Go to Settings.');
+  const profile = await getProfile();
+  if (!profile) throw new Error('No resume profile found. Upload your resume first.');
+
+  // Guard: ensure the profile has at least one experience entry with a real
+  // description.  A description shorter than 10 chars is treated as effectively
+  // empty (e.g. placeholder or whitespace).
+  const hasExperience = Array.isArray(profile.experience) &&
+    profile.experience.some(e => e.description && e.description.trim().length > 10);
+  if (!hasExperience) {
+    throw new Error('No experience bullets found in your resume profile. Make sure your resume was parsed correctly with job descriptions.');
+  }
+
+  const messages = buildBulletRewritePrompt(profile, jobDescription, missingSkills);
+  const { bullets } = await askAI(TASKS.rewriteBullets, messages, settings, job);
+  return nullsToEmpty(bullets);
+}
+
+// Note: extractParagraphText / replaceParagraphText / normalizeForMatch
+// are now imported from lib/docxBullets.mjs above. The bullet-matching
+// loop also lives there (replaceBulletsInDocXml) so the duplicate-bullet
+// dedup is testable.
+
+/**
+ * Generates a tailored DOCX resume by editing the original uploaded DOCX.
+ * Replaces experience bullets with rewritten versions and appends missing
+ * skills. Returns the modified DOCX as base64.
+ *
+ * @async
+ * @param {Array}    rewrittenBullets - Array of {original, improved} objects.
+ * @param {string[]} missingSkills    - Skills identified as gaps.
+ * @param {Array}    [customBullets]  - Array of {text, targetSection, targetIdx} for new bullets.
+ * @returns {Promise<{base64: string, replacedCount: number, totalBullets: number, insertedCount: number}>}
+ */
+async function handleGenerateTailoredResume(rewrittenBullets, missingSkills, customBullets) {
+  const profile = await getProfile();
+  if (!profile) throw new Error('No resume profile found. Upload your resume first.');
+
+  // The active resume's own file, never another resume's (userData fileFor).
+  const raw = await (await store()).rawResume.active();
+  const rawResumeBase64 = raw.base64;
+  const resumeFileType = raw.fileType;
+  if (!rawResumeBase64 || resumeFileType !== 'docx') {
+    throw new Error('DOCX_REQUIRED');
+  }
+
+  // Decode base64 to ArrayBuffer
+  const binaryString = atob(rawResumeBase64);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+
+  // Unzip the DOCX
+  const zip = await JSZip.loadAsync(bytes.buffer);
+  const docXmlFile = zip.file('word/document.xml');
+  if (!docXmlFile) throw new Error('Invalid DOCX file — word/document.xml not found.');
+
+  let docXml = await docXmlFile.async('string');
+
+  // Replace bullets — pure helper handles dedup so duplicate bullets across
+  // roles each find their own paragraph instead of stacking on the first one.
+  const bulletResult = replaceBulletsInDocXml(docXml, rewrittenBullets || []);
+  docXml = bulletResult.docXml;
+  let replacedCount = bulletResult.replacedCount;
+
+  // Add missing skills to the skills paragraph by appending to the last text run
+  // (to preserve formatting — the first run is often bold like "Skills:")
+  if (missingSkills && missingSkills.length > 0 && profile.skills) {
+    const paragraphRegex = /<w:p[ >][\s\S]*?<\/w:p>/g;
+    let match;
+    while ((match = paragraphRegex.exec(docXml)) !== null) {
+      const paraXml = match[0];
+      const paraText = extractParagraphText(paraXml);
+      const skillsFound = profile.skills.filter(s =>
+        paraText.toLowerCase().includes(s.toLowerCase())
+      );
+      if (skillsFound.length >= 3) {
+        const newSkills = missingSkills.filter(s =>
+          !paraText.toLowerCase().includes(s.toLowerCase())
+        );
+        if (newSkills.length > 0) {
+          const appendText = ', ' + newSkills.join(', ');
+          const escaped = appendText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          // Find the last <w:t>...</w:t> and append to it
+          const lastTIndex = paraXml.lastIndexOf('</w:t>');
+          if (lastTIndex !== -1) {
+            const newParaXml = paraXml.substring(0, lastTIndex) + escaped + paraXml.substring(lastTIndex);
+            docXml = docXml.replace(paraXml, newParaXml);
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // Insert custom bullets after the last bullet of their target job/project
+  let insertedCount = 0;
+
+  // Build a list of all company/title names to detect section boundaries
+  const allSectionNames = [];
+  if (profile.experience) {
+    profile.experience.forEach(exp => {
+      if (exp.company) allSectionNames.push(exp.company.toLowerCase());
+      if (exp.title) allSectionNames.push(exp.title.toLowerCase());
+    });
+  }
+  if (profile.projects) {
+    profile.projects.forEach(proj => {
+      const name = proj.name || proj.title || '';
+      if (name) allSectionNames.push(name.toLowerCase());
+    });
+  }
+  // Common resume section headers that signal a new section
+  const sectionHeaders = ['education', 'skills', 'projects', 'certifications', 'awards',
+    'publications', 'volunteer', 'interests', 'references', 'summary', 'objective',
+    'technical skills', 'core competencies', 'professional development'];
+
+  if (customBullets && customBullets.length > 0) {
+    // Build lookup of other experience entries for boundary detection
+    const otherEntries = [];
+    if (profile.experience) {
+      profile.experience.forEach((exp, i) => {
+        otherEntries.push({
+          idx: i, section: 'experience',
+          company: (exp.company || '').toLowerCase(),
+          title: (exp.title || '').toLowerCase(),
+        });
+      });
+    }
+    if (profile.projects) {
+      profile.projects.forEach((proj, i) => {
+        otherEntries.push({
+          idx: i, section: 'projects',
+          company: '',
+          title: (proj.name || proj.title || '').toLowerCase(),
+        });
+      });
+    }
+
+    for (const custom of customBullets) {
+      // Get both company and title for the target entry
+      let targetCompany = '';
+      let targetTitle = '';
+      if (custom.targetSection === 'experience' && profile.experience?.[custom.targetIdx]) {
+        const exp = profile.experience[custom.targetIdx];
+        targetCompany = (exp.company || '').toLowerCase();
+        targetTitle = (exp.title || '').toLowerCase();
+      } else if (custom.targetSection === 'projects' && profile.projects?.[custom.targetIdx]) {
+        const proj = profile.projects[custom.targetIdx];
+        targetTitle = (proj.name || proj.title || '').toLowerCase();
+      }
+
+      if ((!targetCompany && !targetTitle) || !custom.text) continue;
+
+      // Collect all paragraphs first
+      const paragraphRegex = /<w:p[ >][\s\S]*?<\/w:p>/g;
+      const allParas = [];
+      let match;
+      while ((match = paragraphRegex.exec(docXml)) !== null) {
+        allParas.push({
+          xml: match[0],
+          text: extractParagraphText(match[0]),
+          index: match.index,
+          end: match.index + match[0].length,
+        });
+      }
+
+      // Find the paragraph that contains the target company or title
+      let targetParaIdx = -1;
+      for (let i = 0; i < allParas.length; i++) {
+        const lower = allParas[i].text.toLowerCase();
+        // Match if paragraph contains company AND/OR title
+        const hasCompany = targetCompany && lower.includes(targetCompany);
+        const hasTitle = targetTitle && lower.includes(targetTitle);
+        if (hasCompany || hasTitle) {
+          targetParaIdx = i;
+          break;
+        }
+      }
+
+      if (targetParaIdx === -1) continue;
+
+      // Scan forward from target paragraph to find the last bullet in this section
+      let lastContentParaIdx = -1;
+      for (let i = targetParaIdx + 1; i < allParas.length; i++) {
+        const lower = allParas[i].text.toLowerCase().trim();
+        if (!lower) continue; // skip empty
+
+        // Check if this paragraph belongs to a DIFFERENT entry
+        const hitsOtherEntry = otherEntries.some(entry => {
+          // Skip the target entry itself
+          if (entry.section === custom.targetSection && entry.idx === custom.targetIdx) return false;
+          // Check if this paragraph has another entry's company or title
+          return (entry.company && lower.includes(entry.company)) ||
+                 (entry.title && lower.includes(entry.title));
+        });
+
+        // Check section headers
+        const hitsSectionHeader = sectionHeaders.some(h =>
+          lower === h || lower.startsWith(h + ':') || lower.startsWith(h + ' ')
+        );
+
+        if (hitsOtherEntry || hitsSectionHeader) break;
+
+        // Track as content if it's a real bullet (not just a date or short label)
+        if (allParas[i].text.trim().length > 15) {
+          lastContentParaIdx = i;
+        }
+      }
+
+      if (lastContentParaIdx !== -1) {
+        const para = allParas[lastContentParaIdx];
+        const newPara = replaceParagraphText(para.xml, custom.text);
+        docXml = docXml.substring(0, para.end) + newPara + docXml.substring(para.end);
+        insertedCount++;
+      }
+    }
+  }
+
+  // Save modified XML and generate DOCX
+  zip.file('word/document.xml', docXml);
+  const modifiedDocx = await zip.generateAsync({ type: 'base64' });
+
+  return {
+    base64: modifiedDocx,
+    replacedCount,
+    totalBullets: rewrittenBullets.length,
+    insertedCount,
+    originalFileName: profile.resumeFileName || 'resume'
+  };
+}
+
+/**
  * Removes a job from the applied-jobs list by its ID.
  *
  * @async
@@ -842,6 +1155,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 /**
+ * Builds either a .docx or .pdf cover-letter file from raw text + letterhead
+ * input. Returns the bytes (+ mime + final filename) for the content script
+ * to wrap in a Blob and trigger a download.
+ *
+ * Pure builders live in lib/coverLetter{Filename,Docx,Pdf}.mjs; this function
+ * is only the integration layer that wraps JSZip / jsPDF and applies the
+ * cover-letter-shape contract.
+ *
+ * Input message shape:
+ *   {
+ *     format: 'docx' | 'pdf',
+ *     text:        string, // raw cover-letter body, paragraphs separated by \n\n
+ *     header:      { name, contactLine },
+ *     today:       string, // e.g. "May 11, 2026" — used in the file body
+ *     jobMeta:     { company, title }, // used to build the filename
+ *   }
+ */
+/**
  * Base64-encode a Uint8Array. We can't return a Uint8Array directly through
  * chrome.runtime.sendMessage — the message envelope is JSON-serialized, which
  * turns a Uint8Array into a plain object like {"0": 80, "1": 75, ...}. The
@@ -858,6 +1189,70 @@ function uint8ArrayToBase64(u8) {
     binary += String.fromCharCode.apply(null, u8.subarray(i, i + chunkSize));
   }
   return btoa(binary);
+}
+
+async function handleBuildCoverLetterFile(msg) {
+  const { format, text, header, today, jobMeta } = msg;
+  if (format !== 'docx' && format !== 'pdf') {
+    throw new Error(`Unsupported format: ${format}`);
+  }
+  if (!text || !text.trim()) {
+    throw new Error('Cover letter text is empty');
+  }
+
+  const paragraphs = String(text).split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+
+  const fullName    = (header?.name || '').trim();
+  const companyName = (jobMeta?.company || '').trim();
+
+  // Recipient block: "Hiring Manager" + the company name (if we have one).
+  // Caller doesn't supply a specific hiring-manager name today; the generic
+  // "Hiring Manager" is the safe default that matches the salutation.
+  const recipient = ['Hiring Manager'];
+  if (companyName) recipient.push(companyName);
+
+  const builderInput = {
+    name:        fullName,
+    contactLine: header?.contactLine || '',
+    today:       today || '',
+    recipient,
+    salutation:  'Dear Hiring Manager,',
+    paragraphs,
+    signOff:     'Sincerely,',
+    signature:   fullName,
+  };
+
+  const dateObj = new Date();
+  const filename = buildCoverLetterFilename(
+    jobMeta?.company || '',
+    jobMeta?.title   || '',
+    dateObj,
+    format,
+  );
+
+  if (format === 'docx') {
+    const parts = buildCoverLetterDocxParts(builderInput);
+    const zip = new JSZip();
+    for (const [path, xml] of Object.entries(parts)) {
+      zip.file(path, xml);
+    }
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    return {
+      bytesBase64: uint8ArrayToBase64(bytes),
+      mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      filename,
+    };
+  }
+
+  // format === 'pdf'
+  const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+  populateCoverLetterPdf(doc, builderInput);
+  const bytes = new Uint8Array(doc.output('arraybuffer'));
+  return {
+    bytesBase64: uint8ArrayToBase64(bytes),
+    mime: 'application/pdf',
+    filename,
+  };
 }
 
 /**
@@ -1117,23 +1512,25 @@ const handlers = {
 
   'GET_SAVED_JOBS': (msg) => getSavedJobs(),
 
-  // The panel's Tailor button (P5.4): opens /review for the sender's page,
-  // capturing it into Jobs first when it isn't there. The job comes from the
-  // sender's own URL and the page opened is always the extension's own.
-  'OPEN_REVIEW': async (msg, sender) => {
-    const jobId = await review.jobIdForPage(sender.url || '', () =>
-      discovery
-        .capture({ ...msg.jobData, url: sender.url })
-        .then((captured) => {
-          if (captured) readSoon(); // read and score it, as Save does
-          return captured;
-        })
-        .catch((e) => {
-          log.warn('job capture failed', { error: e });
-          return null;
-        }));
-    await chrome.tabs.create({ url: chrome.runtime.getURL('app.html' + reviewHash(jobId)) });
-    return { opened: true, found: jobId !== null };
+  'GENERATE_COVER_LETTER': (msg, sender) => handleGenerateCoverLetter(msg.jobDescription, msg.analysis, msg.jobMeta, jobKeyOf(sender)),
+  'BUILD_COVER_LETTER_FILE': (msg) => handleBuildCoverLetterFile(msg),
+
+  'REWRITE_BULLETS': (msg, sender) => handleRewriteBullets(msg.jobDescription, msg.missingSkills, jobKeyOf(sender)),
+
+  'REWRITE_SINGLE_BULLET': async (msg, sender) => {
+    const messages = buildSingleBulletRewritePrompt(msg.originalBullet, msg.jobDescription, msg.missingSkills, msg.currentEdit, msg.excludedSkills);
+    return (await askAI(TASKS.rewriteBullet, messages, undefined, jobKeyOf(sender))).bullet;
+  },
+
+  'GENERATE_TAILORED_RESUME': (msg) => handleGenerateTailoredResume(msg.rewrittenBullets, msg.missingSkills, msg.customBullets),
+
+  'GENERATE_CUSTOM_BULLET': async (msg, sender) => {
+    const messages = buildCustomBulletPrompt(msg.description, msg.targetRole, msg.jobDescription, msg.missingSkills, msg.excludedSkills);
+    return (await askAI(TASKS.customBullet, messages, undefined, jobKeyOf(sender))).bullet;
+  },
+
+  'INCREMENT_RESUME_COUNTER': async () => {
+    return (await store()).nextResumeNumber();
   },
 
   // Uploads go to the active slot. A null file with no type clears the slot's file.

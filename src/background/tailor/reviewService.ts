@@ -96,9 +96,6 @@ export function jobForPage(jobs: readonly Job[], pageUrl: string): Job | undefin
   return best?.job;
 }
 
-/** The web app's hash for a job's Review page (the list when null); same shape as the UI's reviewHref. */
-export const reviewHash = (jobId: string | null): string => (jobId === null ? '#/review' : `#/review?job=${encodeURIComponent(jobId)}`);
-
 const jobRef = (job: Job): Application['job'] => ({ title: job.title.slice(0, 300), company: job.company.slice(0, 300), url: job.url });
 
 /** Inferred skills a resume offers for ticking. */
@@ -212,16 +209,6 @@ export function reviewService(deps: ReviewDeps) {
     markAppliedFromPage: async (pageUrl: string, submitted: readonly { label: string; value: string }[]): Promise<Application | null> => {
       const job = jobForPage(await deps.jobs(), pageUrl);
       return job ? markApplied(job, 'panel', submitted) : null;
-    },
-    /**
-     * The job for a page the panel is on, for its Tailor button. A page that
-     * isn't in the list yet is captured first (`capture`); null when neither
-     * works, e.g. a page without a title.
-     */
-    jobIdForPage: async (pageUrl: string, capture: () => Promise<Job | null>): Promise<string | null> => {
-      const found = jobForPage(await deps.jobs(), pageUrl);
-      if (found) return found.id;
-      return (await capture())?.id ?? null;
     },
     /** The ticked inferred skills for a job's files. */
     approved: async (jobId: string): Promise<Set<string>> => new Set((await deps.applications.get(jobId))?.approvedSkillIds ?? []),

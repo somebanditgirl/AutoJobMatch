@@ -17,11 +17,14 @@ import { MAX_INTERVIEW_EVERY_DAYS, MIN_INTERVIEW_EVERY_DAYS } from '../core/inte
 // job descriptions and forms; small enough to stop a page from pushing
 // megabytes into prompts or storage.
 const JD_MAX = 200_000;
+const TEXT_MAX = 20_000;
 const SHORT_MAX = 1_000;
 const LIST_MAX = 500;
 
 const jd = z.string().max(JD_MAX);
+const text = z.string().max(TEXT_MAX);
 const short = z.string().max(SHORT_MAX);
+const skillList = z.array(short).max(LIST_MAX);
 const blob = z.looseObject({});
 const optionalShort = short.nullish();
 const recordId = z.string().min(1).max(100);
@@ -200,8 +203,6 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('SAVE_JOB'), jobData: jobRecord }),
   z.object({ type: z.literal('DELETE_JOB'), jobId: short }),
   z.object({ type: z.literal('GET_SAVED_JOBS') }),
-  // The panel's Tailor button (P5.4): the job is the sender's page; jobData only fills in a new capture.
-  z.object({ type: z.literal('OPEN_REVIEW'), jobData: jobRecord }),
   z.object({
     type: z.literal('MARK_APPLIED'),
     jobData: jobRecord,
@@ -236,6 +237,46 @@ export const messageSchema = z.discriminatedUnion('type', [
   // The fill plan (P4.2): the fields a content script found; values come back for those only.
   z.object({ type: z.literal('FILL_PLAN'), fields: z.array(fieldDescriptorSchema).max(MAX_FIELDS) }),
   z.object({ type: z.literal('AUTOFILL_IN_FRAMES') }),
+
+  // ── Documents ──────────────────────────────────────────────────────────
+  z.object({
+    type: z.literal('GENERATE_COVER_LETTER'),
+    jobDescription: jd,
+    analysis: blob.nullish(),
+    jobMeta: blob.nullish(),
+  }),
+  z.object({
+    type: z.literal('BUILD_COVER_LETTER_FILE'),
+    format: z.enum(['docx', 'pdf']),
+    text,
+    header: z.looseObject({ name: optionalShort, contactLine: optionalShort }).nullish(),
+    today: optionalShort,
+    jobMeta: z.looseObject({ company: optionalShort, title: optionalShort }).nullish(),
+  }),
+  z.object({ type: z.literal('REWRITE_BULLETS'), jobDescription: jd, missingSkills: skillList.nullish() }),
+  z.object({
+    type: z.literal('REWRITE_SINGLE_BULLET'),
+    originalBullet: text,
+    currentEdit: text.nullish(),
+    jobDescription: jd,
+    missingSkills: skillList.nullish(),
+    excludedSkills: skillList.nullish(),
+  }),
+  z.object({
+    type: z.literal('GENERATE_TAILORED_RESUME'),
+    rewrittenBullets: z.array(blob).max(LIST_MAX),
+    missingSkills: skillList.nullish(),
+    customBullets: z.array(blob).max(LIST_MAX).nullish(),
+  }),
+  z.object({
+    type: z.literal('GENERATE_CUSTOM_BULLET'),
+    description: text,
+    targetRole: optionalShort,
+    jobDescription: jd.nullish(),
+    missingSkills: skillList.nullish(),
+    excludedSkills: skillList.nullish(),
+  }),
+  z.object({ type: z.literal('INCREMENT_RESUME_COUNTER') }),
 
   // ── Per-page data (P1.3): the worker keys these by the sender's URL ─────
   z.object({ type: z.literal('GET_CACHED_ANALYSIS') }),
@@ -275,9 +316,13 @@ export type MessageType = Message['type'];
 export const CONTENT_SCRIPT_ALLOWED: ReadonlySet<MessageType> = new Set<MessageType>([
   'ANALYZE_JOB',
   'AUTOFILL_IN_FRAMES',
+  'BUILD_COVER_LETTER_FILE',
   'DELETE_JOB',
   'FILL_PLAN',
   'GENERATE_AUTOFILL',
+  'GENERATE_COVER_LETTER',
+  'GENERATE_CUSTOM_BULLET',
+  'GENERATE_TAILORED_RESUME',
   'GET_APPLIED_JOBS',
   'GET_CACHED_ANALYSIS',
   'GET_JOB_NOTES',
@@ -285,10 +330,12 @@ export const CONTENT_SCRIPT_ALLOWED: ReadonlySet<MessageType> = new Set<MessageT
   'GET_SAVED_JOBS',
   'GET_SLOT_SUMMARY',
   'H1B_LOOKUP',
+  'INCREMENT_RESUME_COUNTER',
   'MARK_APPLIED',
   'OPEN_PROFILE_TAB',
-  'OPEN_REVIEW',
   'QA_LEARN',
+  'REWRITE_BULLETS',
+  'REWRITE_SINGLE_BULLET',
   'SAVE_JOB',
   'SAVE_JOB_NOTES',
   'SET_CACHED_ANALYSIS',

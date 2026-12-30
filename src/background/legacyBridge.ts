@@ -225,7 +225,7 @@ import { reviewService, type ReviewService } from './tailor/reviewService';
 import { applicationStore } from '../storage/applicationStore';
 
 export { TailorError } from './tailor/tailorService';
-export { ReviewError, reviewHash } from './tailor/reviewService';
+export { ReviewError } from './tailor/reviewService';
 export { openAndFill } from './injection/openAndFill';
 
 async function defaultContact(): Promise<Contact> {
