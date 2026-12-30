@@ -1,8 +1,8 @@
 # AutoJobMatch
 
-> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget), Phase 2's [web app](#the-web-app-profile-preferences-and-onboarding): a setup wizard, your resumes as facts you confirm, job preferences and sensitive answers, and a profile coach; Phase 3's [job boards and scored jobs](#job-boards-and-scored-jobs): it checks the Greenhouse, Lever and Ashby boards you pick every 6 hours, filters the jobs by your preferences and scores them with reasons; and Phase 4's [rules-first AutoFill](#smart-auto-fill), which answers from your confirmed facts and sensitive answers before asking the AI, and tells you about sign-in walls, CAPTCHAs and questions only you can answer. Tailoring from your confirmed facts, and filling or submitting applications from the web app on its own, are not built yet.
+> **A fork of [JobMatchAI](https://github.com/wadekarg/JobMatchAI) by [wadekarg](https://github.com/wadekarg), used under the MIT License.** AutoJobMatch is heading toward a local-first app that discovers jobs, tailors strictly factual resumes and fills applications with clear limits on what it may do on its own; see [`PROJECT_PLAN.md`](./PROJECT_PLAN.md). The features below are what ships today: the ones it inherited, the groundwork from Phases 0 and 1 (tighter permissions, local data storage, a checked AI layer, local models and a daily AI budget), Phase 2's [web app](#the-web-app-profile-preferences-and-onboarding): a setup wizard, your resumes as facts you confirm, job preferences and sensitive answers, and a profile coach; Phase 3's [job boards and scored jobs](#job-boards-and-scored-jobs): it checks the Greenhouse, Lever and Ashby boards you pick every 6 hours, filters the jobs by your preferences and scores them with reasons; Phase 4's [rules-first AutoFill](#smart-auto-fill), which answers from your confirmed facts and sensitive answers before asking the AI, and tells you about sign-in walls, CAPTCHAs and questions only you can answer; and Phase 5's [Review page](#review-tailored-resumes-and-cover-letters): a resume and cover letter for each job written only from your confirmed facts, checked line by line, and downloaded as DOCX or PDF after an applicant-tracking-system read-back. Filling and submitting applications from the web app on its own is not built yet.
 
-**Smart Chrome Extension for Job Seekers** — Analyze any job posting against your resume, check H1B / PERM sponsorship history for the employer, get a match score and skill gap analysis, auto-fill applications, generate cover letters (with `.docx` / `.pdf` export), rewrite and tailor resume bullets, and track every job you apply to.
+**Smart Chrome Extension for Job Seekers** — Analyze any job posting against your resume, check H1B / PERM sponsorship history for the employer, get a match score and skill gap analysis, auto-fill applications, tailor a resume and cover letter from your confirmed facts (`.docx` / `.pdf`), and track every job you apply to.
 
 AutoJobMatch isn't in the Chrome Web Store yet; build it from source (see [Installation](#installation-developer--local-build)). The store listing for the upstream project installs JobMatchAI, not this fork.
 
@@ -13,7 +13,7 @@ AutoJobMatch isn't in the Chrome Web Store yet; build it from source (see [Insta
 <p align="center">
   <img src="screenshots/panel-overview.png" alt="AutoJobMatch side panel open on a Fireworks AI job posting, showing resume slots and action buttons" width="900">
 </p>
-<p align="center"><em>AutoJobMatch panel open on a job posting — resume slot switcher, one-click Analyze, AutoFill, Cover Letter, Improve Resume Bullets, and more.</em></p>
+<p align="center"><em>AutoJobMatch panel open on a job posting — resume slot switcher, one-click Analyze and AutoFill. This screenshot is older than the panel's <strong>Tailor resume &amp; cover letter</strong> button, which replaced the Cover Letter and Improve Resume Bullets buttons shown here.</em></p>
 
 ---
 
@@ -106,47 +106,9 @@ Always review filled fields one more time before submitting.
 
 ---
 
-### Cover Letter Generator
+### Tailor From the Panel
 
-After analyzing a job, click **Cover Letter** in the panel. A tailored letter is generated from the job description and your resume — written specifically for that role and your background, not a generic template.
-
-Export the finished letter as **`.docx`** or **`.pdf`** with one click, complete with your name, contact details, and a clean letterhead. Edit it inline in the panel before exporting, or click ↻ to regenerate.
-
-<p align="center">
-  <img src="screenshots/cover-letter-bullets.png" alt="Cover letter generated in the side panel alongside resume bullet rewriter cards" width="900">
-</p>
-<p align="center"><em>Cover letter generated from your resume and the job description — copy it straight from the panel. Resume bullet cards are visible below for the next step.</em></p>
-
----
-
-### Resume Bullet Rewriter & Tailored Resume
-
-Click **Improve Resume Bullets** after analyzing a job. The AI rewrites every bullet in your experience section to match the job's language and incorporate the missing skills from your analysis.
-
-<p align="center">
-  <img src="screenshots/tailored-resume.png" alt="Resume bullet rewriter showing improved bullets, add bullet area, Generate Tailored Resume button, and downloaded file confirmation" width="900">
-</p>
-<p align="center"><em>Bullet rewriter with improved bullets, Add a Bullet area, and the Generate Tailored Resume button. The downloaded file name is shown once the DOCX is ready.</em></p>
-
-Each bullet card gives you full control before generating:
-
-- **Edit the improved text directly** — the rewritten bullet is a live editable field. Whatever you type is what goes into the tailored resume.
-- **Skills panel** — click the **Skills** button on any bullet to see which missing skills are being woven in. Click individual skill chips to exclude skills you don't want added to that bullet.
-- **Regenerate (↻)** — rewrites just that one bullet using only the skills currently selected for it. Regenerate as many times as you like.
-- **Include / exclude toggle** — uncheck a bullet to exclude it from the tailored resume. Excluded bullets are faded with strikethrough so you can see exactly what's in and out.
-- **Add a custom bullet** — write a new bullet from scratch at the bottom of the list and assign it to a specific experience section. It will be inserted into the tailored resume alongside the rewritten ones.
-
-**Generate Tailored Resume** — once you're satisfied, click the button. The extension:
-
-1. Takes every **checked** bullet — rewritten and custom
-2. Replaces the original text in the active resume's uploaded DOCX with the improved / edited version (each resume slot keeps its own DOCX; a resume without one asks you to upload it)
-3. Inserts custom bullets into their target experience sections
-4. Adds the job's **missing skills** to the skills section of your resume
-5. Downloads the result as **`{your_resume_name}_{company}.docx`**
-
-Your original resume file is never modified. The tailored version is always a new download.
-
-> **Check the skills before you send it.** "Missing skills" are skills the job asks for that your resume doesn't show. The rewriter works them into bullets, and step 4 adds them to your skills section, whether or not you have them. Exclude the ones you don't have (the **Skills** chips on each bullet), and edit the downloaded resume's skills line. Making tailoring strictly factual is planned work (`PROJECT_PLAN.md`, Phase 5).
+After analyzing a job, click **Tailor resume & cover letter** in the panel. It opens the job in the web app's [Review page](#review-tailored-resumes-and-cover-letters), adding it to **Jobs** first if it isn't there yet. The resume and cover letter are written and checked there, from your confirmed facts.
 
 ---
 
@@ -171,7 +133,7 @@ A full-tab page (right-click the toolbar icon → **Options**, or **Open the new
 - **Sensitive answers.** Work authorization, sponsorship, relocation, criminal history and EEO questions. Only you fill these in: they're never guessed or sent to an AI, and EEO answers start at "Decline to self-identify".
 - **Profile coach.** Questions that make thin facts stronger ("What changed because of this work?") and a check-in every 2–4 weeks on your salary target, titles and new achievements. Answers become facts for you to review; nothing changes your preferences without you. With **skill suggestions** on (a 0–100% slider, default 50%), the AI suggests skills your confirmed facts imply, each with how sure it is and which facts it rests on. Say yes and it joins your profile; say no and it's never suggested again. Suggestions never cover employers, titles, dates, degrees, certifications, clearances or numbers.
 
-The panel's match score and AutoFill use these facts and preferences. Its advice, cover letters and tailoring still read the three classic resume slots; moving them onto confirmed facts is planned (`PROJECT_PLAN.md`, Phase 5). Skill suggestions and the coach's check-in run when you open the coach, after onboarding, at browser startup, and once a day while Chrome is open.
+The panel's match score and AutoFill use these facts and preferences, and so do tailored resumes and cover letters (see [Review](#review-tailored-resumes-and-cover-letters)). The panel's written advice (recommendations, strengths and gaps) still reads the active classic resume slot, without its name or contact details. Skill suggestions and the coach's check-in run when you open the coach, after onboarding, at browser startup, and once a day while Chrome is open.
 
 ### Job Boards and Scored Jobs
 
@@ -187,7 +149,7 @@ Jobs that close on their board are marked closed and removed after 30 days. Remo
 
 ### Review: Tailored Resumes and Cover Letters
 
-Click **Review** on a job in **Jobs** to open it in the web app's **Review** page.
+Click **Review** on a job in **Jobs**, or **Tailor resume & cover letter** in the panel, to open it in the web app's **Review** page.
 
 - **Tailor resume.** Employers, titles, dates and education come straight from the facts you confirmed on your Profile, with one date format throughout. The AI only rewords your bullets for the job, writes an optional summary and orders your skills. Every line lists the facts it rests on (open **Sources** under it) and is checked against them: a number, technology, employer, degree or certification that isn't in those facts fails the line. A failing line gets one rewrite, then it's left out, and the page lists what was left out and why. A role left with no bullets keeps your own confirmed wording. Without an AI provider, the resume uses your confirmed wording as written.
 - **Skill suggestions.** Skills the AI thinks you probably have appear only in the skills section, unticked. Tick the ones you want in the files. When you mark the job applied, the ticked ones become confirmed on your Profile.
@@ -357,7 +319,7 @@ If something's wrong, the error says what to do: Ollama isn't running, the model
 
 ### AI Usage and Daily Budget
 
-**AI Settings → AI usage and budget** shows today's AI spend, broken down by action (Analyze, AutoFill, Cover Letter, …), against a daily limit of **$5.00** by default. Once the limit is reached, AI actions stop with "Daily AI budget reached" until midnight, or until you raise the limit. Costs are estimated from token counts and a built-in price table for Anthropic, OpenAI and Gemini models. Calls to other providers, and to Ollama, count their tokens at $0.
+**AI Settings → AI usage and budget** shows today's AI spend, broken down by action (Analyze, AutoFill answers, Resume tailoring, Cover letters, …), against a daily limit of **$5.00** by default. Once the limit is reached, AI actions stop with "Daily AI budget reached" until midnight, or until you raise the limit. Costs are estimated from token counts and a built-in price table for Anthropic, OpenAI and Gemini models. Calls to other providers, and to Ollama, count their tokens at $0.
 
 ### Debug Log
 
@@ -386,7 +348,7 @@ Go to **AI Settings**, select a provider, paste your API key, pick a model, and 
 
 ### 3. Upload Your Resume
 
-The panel's features read the classic resume slots. Go to **Profile** on the classic profile page, select a slot (Resume 1, 2, or 3), and drag & drop your PDF or DOCX. The AI parses it into a structured profile — name, contact info, summary, skills, experience, education, projects, and certifications — all editable. The profile autosaves as you type.
+The panel's Analyze advice reads the classic resume slots. Go to **Profile** on the classic profile page, select a slot (Resume 1, 2, or 3), and drag & drop your PDF or DOCX. The AI parses it into a structured profile — name, contact info, summary, skills, experience, education, projects, and certifications — all editable. The profile autosaves as you type.
 
 ### 4. Pre-fill Q&A (Optional but Recommended)
 
@@ -399,8 +361,7 @@ Navigate to any job posting, click the **toolbar icon** to open the panel, and c
 ### 6. Apply
 
 - Use **AutoFill Application** to complete the form from your profile, sensitive answers and Q&A answers
-- Generate a **Cover Letter** tailored to the role
-- **Improve Resume Bullets** and download a **Tailored Resume** with missing skills added
+- Click **Tailor resume & cover letter** to write both from your confirmed facts on the Review page, then download them as DOCX or PDF
 - Click **Mark as Applied** to log the application
 
 ---
@@ -409,7 +370,7 @@ Navigate to any job posting, click the **toolbar icon** to open the panel, and c
 
 - Your resume, answers, job history, found jobs and API keys are stored **locally** in the extension's IndexedDB databases. Web pages and the scripts the extension runs on job pages can't read them. Nothing about you is sent to any server other than the AI provider you configured.
 - All AI analysis happens via direct API calls from your browser to your chosen provider. That includes your LinkedIn profile text, if you import it. With Ollama, AI calls go to `localhost` and nothing leaves your computer.
-- Parsing a resume sends its text to your AI provider. Reading job postings for scores sends the posting's title, company, location and text, and nothing about you; jobs your filters remove are never sent. Skill suggestions send your confirmed facts (job titles and dates but not employers, achievements, skills, projects, degrees, certifications) and the skills you said no to. An achievement is sent as written, so a company it names goes too. Coach questions send the facts being asked about. Sensitive answers and preferences are never sent to an AI.
+- Parsing a resume sends its text to your AI provider. Reading job postings for scores sends the posting's title, company, location and text, and nothing about you; jobs your filters remove are never sent. Skill suggestions send your confirmed facts (job titles and dates but not employers, achievements, skills, projects, degrees, certifications) and the skills you said no to. An achievement is sent as written, so a company it names goes too. Coach questions send the facts being asked about. Analyze sends the posting and the active resume slot's summary, skills, experience, education, certifications and projects, without your name or contact details. Tailoring a resume or writing a cover letter sends the job's title, company and requirements and your confirmed facts, not your contact details. AutoFill sends the questions it couldn't answer by rule and your confirmed facts. Q&A suggestions send the questions and your resume data without your email or phone number. Sensitive answers and preferences are never sent to an AI.
 - AI usage records (token counts and estimated cost per action and per job page) and the debug log stay on your device.
 - Watching a job board means reading its public job listings from `boards-api.greenhouse.io`, `api.lever.co` or `api.ashbyhq.com`. The request names only the board, without cookies.
 - The H1B / PERM lookup sends only the employer's name to a lookup service run by the upstream JobMatchAI project. Nothing about you is sent.
@@ -450,15 +411,15 @@ AutoJobMatch/
 ├── wxt.config.ts            # Build config; generates the MV3 manifest
 ├── src/
 │   ├── entrypoints/         # WXT entrypoints (background.ts wraps the legacy worker; app/ is the web app page)
-│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import, profile, preferences, coach, discovery, scoring and fill-plan services
+│   ├── background/          # Message routing, secrets store, LLM router and usage, debug log, script injection, LinkedIn import, profile, preferences, coach, discovery, scoring, fill-plan, tailoring, Review and file services
 │   ├── content/             # Page-side fill engine (built as fill.js): field detection, labels, value setters
-│   ├── core/                # Pure logic: LLM tasks, prompts, schemas, wire formats, pricing, Ollama; profile facts, merge and skill inference; preferences; interview questions; Q&A suggestions; job-site and source policy; job connectors, dedupe and pacing; filters and the scoring rubric; the field dictionary and fill resolver; HTML-to-text
-│   ├── ui/                  # The web app (Preact): shell, routes, Profile, Preferences, Onboarding, Profile coach, Jobs; design tokens
+│   ├── core/                # Pure logic: LLM tasks, prompts (each with an injection-suite case), schemas, wire formats, pricing, Ollama; profile facts, merge and skill inference; preferences; interview questions; Q&A suggestions; job-site and source policy; job connectors, dedupe and pacing; filters and the scoring rubric; the field dictionary and fill resolver; tailoring, the fact checker and style lint; screening answers; DOCX/PDF builders and the ATS read-back; HTML-to-text
+│   ├── ui/                  # The web app (Preact): shell, routes, Profile, Preferences, Onboarding, Profile coach, Jobs, Review; design tokens
 │   ├── storage/             # IndexedDB wrapper, versioned records, repos, migrations from chrome.storage.local
 │   └── shared/              # Message schemas, logger and redaction shared across contexts
 ├── background.js            # Legacy service worker: message handlers, caching
 ├── content.js               # Side panel UI, job scraping, autofill review, notes, badges
-├── aiService.js             # AI providers (11, incl. Ollama), prompts, model listing
+├── aiService.js             # AI providers (11, incl. Ollama), connection test, model listing
 ├── lib/                     # Small helpers shared by the content scripts and tests
 ├── profile.html / profile.js # Classic profile page: resume slots, Q&A, Applied Jobs, Stats, AI Settings
 ├── styles.css               # Content script base styles

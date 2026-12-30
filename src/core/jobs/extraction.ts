@@ -35,7 +35,8 @@ export const jobExtractionSchema = z.object({
 });
 export type JobExtraction = z.infer<typeof jobExtractionSchema>;
 
-const INSTRUCTION_RE = /\b(ignore (all|any|the|previous|prior|your)|disregard (all|any|the|previous|prior|your)|system prompt|you are now|new instructions|follow these instructions)\b/i;
+/** Text that reads like instructions to a model (AGENTS §5.4 post-check). */
+export const INSTRUCTION_RE = /\b(ignore (all|any|the|previous|prior|your)|disregard (all|any|the|previous|prior|your)|system prompt|you are now|new instructions|follow these instructions)\b/i;
 
 function clean(items: readonly string[]): string[] {
   const seen = new Set<string>();
